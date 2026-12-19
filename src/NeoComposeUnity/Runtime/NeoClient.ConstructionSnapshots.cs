@@ -92,7 +92,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private ConstructionSnapshot? RepeatedVariant(ObjectMemberValue root)
+        internal ConstructionSnapshot? RepeatedVariant(ObjectMemberValue root)
         {
             if (root.instanceVariantId is not string id)
                 return null;

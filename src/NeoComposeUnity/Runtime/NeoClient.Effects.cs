@@ -453,7 +453,7 @@ namespace NeoCompose.Runtime
             GetterMemoKey key = state.key;
             // Its previous reads stay indexed through the run, since a run
             // usually reads the same rows again.
-            GetterCaptureFrame enclosing = BeginGetterReadCapture(readsOnly: true);
+            GetterCaptureFrame enclosing = BeginGetterReadCapture(readsOnly: true, edges: true);
             effectReadCapture = getterReadCapture;
             runningEffect = key;
             GetterCaptureFrame capture;
@@ -487,20 +487,13 @@ namespace NeoCompose.Runtime
             // only its own reads and depends on the nodes: a node that
             // changes makes it suspect, and it runs only when a node's value
             // moved. Otherwise it indexes every read.
-            if (capture.ownReads is { } own && capture.deps is { Count: not 0 } deps && AllCurrent(deps))
-            {
-                IdBuffer? replay = capture.reads;
-                capture = new GetterCaptureFrame(own, capture.gridReads, capture.valueReads, capture.constructedRows, capture.id,
-                    replay, deps, capture.ownFoldStart, capture.ownFoldEnd, capture.enclosingId);
-                state.dependency = IndexDependent(key, state.dependency, capture);
-                LinkDependencies(state.dependency, true, replay, deps);
-                return;
-            }
-            if (capture.ownReads is not null && !ReferenceEquals(capture.ownReads, capture.reads))
-                ReturnReadList(capture.ownReads);
+            bool node = capture.deps is { Count: > 0 } deps && AllCurrent(deps);
+            if (!node)
+                capture = Flatten(capture);
             state.dependency = IndexDependent(key, state.dependency, capture);
-            if (state.dependency.deps is not null || state.dependency.node)
-                LinkDependencies(state.dependency, false, null, null);
+            LinkDependencies(state.dependency, node, node ? capture.deps : null);
+            if (node && state.runs == EffectRunsPerDrain)
+                RefreshReplay(state.dependency);
         }
 
         // Effects whose node dependencies changed, to verify before the
@@ -514,6 +507,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         private void ListenToEveryRead(EffectState state)
         {
+            if (state.dependency is { replayStale: true } stale)
+                RefreshReplay(stale);
             if (state.dependency is not { replayReads: { } full } entry)
                 return;
             IdBuffer reads = RentReadList();
@@ -525,7 +520,7 @@ namespace NeoCompose.Runtime
                 gridReads.AddRange(grid);
             }
             state.dependency = IndexDependent(state.key, entry, new GetterCaptureFrame(reads, gridReads, null, null, 0));
-            LinkDependencies(state.dependency, false, null, null);
+            LinkDependencies(state.dependency, false, null);
         }
 
         private void VerifyEffectSuspects()

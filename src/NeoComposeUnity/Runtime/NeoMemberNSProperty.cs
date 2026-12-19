@@ -292,7 +292,7 @@ namespace NeoCompose.Runtime
             if (holdsValuelessReads)
                 memoize = false;
             NeoClient.GetterCaptureFrame enclosingCapture = memoize
-                ? client.BeginGetterReadCapture()
+                ? client.BeginGetterReadCapture(edges: !sequence)
                 : default;
             NeoClient.GetterCaptureFrame capture = default;
             object? value = null;

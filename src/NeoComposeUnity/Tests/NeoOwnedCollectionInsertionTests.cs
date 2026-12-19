@@ -165,6 +165,43 @@ namespace NeoCompose.Tests
             Assert.IsTrue(client.sessionValues.Keys.All(ids.Contains), "Prior cached aliases must not leave unescaped retained Session allocations.");
         }
 
+        [Test]
+        public void CachedListReadPublishesOnlyTheSurvivingEdit()
+        {
+            using var client = ControlClient();
+            var holder = (INeoValueReference)Call(client, "MakeRetentionBox")!;
+            client.TryGetValue(NeoValueOwnership.Session, holder.valueId!, out ObjectMemberValue? root);
+            client.TryGetValue(NeoValueOwnership.Session, root!.value!["Lists"], out ArrayMemberValue? outer);
+            string id = outer!.id;
+            var node = client.ValueNode(id);
+            var context = new NSGetterEvaluator.Context(client, null, null);
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch(id)!;
+                Assert.Throws<InvalidOperationException>(() => batch.Stage(b =>
+                {
+                    b.List(NeoValueOwnership.Session, id, context, null);
+                    throw new InvalidOperationException();
+                }));
+                Assert.AreSame(outer, client.ReadValue(id, ref node));
+                Assert.AreSame(batch, client.PendingScriptWrites);
+                Assert.IsFalse(batch.Marked(node!));
+
+                batch.Stage(b => b.List(NeoValueOwnership.Session, id, context, null));
+                batch.Plan.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "other", value = 2 });
+                client.CommitScriptRows();
+                Assert.AreSame(batch, client.PendingScriptWrites);
+                Assert.IsTrue(batch.Marked(node!));
+                _ = client.ReadValue(id, ref node);
+                Assert.IsNull(client.PendingScriptWrites);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void DirectRemovalUsesOnlyLiveAliasesAndPublishesAfterCommit(bool aliasPresent)

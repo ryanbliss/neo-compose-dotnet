@@ -482,20 +482,7 @@ namespace NeoCompose.Runtime
             {
                 return Array.Empty<string>();
             }
-            string listValueId = listRow.id;
-
-            // Ordered lists store ids inline. Unordered lists use the
-            // containment join; their inline array is only the present/null
-            // discriminator.
-            var ids = new List<string>(listRow.value);
-            var seen = new HashSet<string>(ids);
-            foreach (var joinedId in client.GetUnorderedListEntryIds(listValueId))
-            {
-                if (!seen.Add(joinedId))
-                    continue;
-                ids.Add(joinedId);
-            }
-            return ids;
+            return client.JoinedEntries(listRow);
         }
 
         private static Vector3 ReadRowPosition(

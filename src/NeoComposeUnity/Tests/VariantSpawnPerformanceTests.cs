@@ -67,6 +67,196 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void FirstScriptVariantInstallsItsOwnSessionRow()
+        {
+            using var client = Client();
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            long revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                var row = NeoVariantSupport.TryInitializeRow(client, sprout, null, null)!;
+                Assert.AreSame(row, client.sessionValues[row.id]);
+                Assert.AreEqual(revision, client.WriteRevision);
+                Assert.IsTrue(client.TryGetVirtualClassChildValueId(row.id, "Shade", out var id));
+                Assert.AreEqual(0, ((NumberMemberValue)client.ResolveValueRow(id!)!).value);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase("publish")]
+        [TestCase("capture")]
+        [TestCase("reject")]
+        public void FirstScalarOverrideTracksTheLatestPendingValue(string path)
+        {
+            using var client = Client();
+            InvokeProbe(client, "Setup", 1);
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            var crop = client.saveValues.Values.Single(row => row.instanceVariantId == sprout.id);
+            Assert.IsTrue(client.TryGetVirtualClassChildValueId(crop.id, "Shade", out var id));
+            var node = client.ValueNode(id!)!;
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, crop.id, "test-shade", NeoValueOwnership.Save);
+            client.RunTransaction(() =>
+            {
+                client.EnterScriptWrites();
+                try
+                {
+                    for (int value = 1; value <= 2; value++)
+                    {
+                        var next = new NumberMemberValue { id = id!, value = value };
+                        if (value == 1)
+                            Assert.IsTrue(client.TryPinScalar(node, crop.id, next));
+                        else
+                            Assert.IsTrue(client.TryWriteLeaf(NeoValueOwnership.Save, next,
+                                client.members[client.classes[sprout.classId].schema["Shade"]], "value", node));
+                        Assert.IsNull(client.FindMemoizedGetter(key));
+                        var prior = client.BeginGetterReadCapture();
+                        var read = (NumberMemberValue)client.ResolveValueRow(id!)!;
+                        client.MemoizeGetter(key, read.value, null, client.EndGetterReadCapture(prior));
+                        Assert.AreSame(next, read);
+                        Assert.AreEqual(value, client.FindMemoizedGetter(key)?.ReadScalar());
+                        Assert.IsFalse(client.saveValues.ContainsKey(id!));
+                    }
+                    if (path == "reject")
+                    {
+                        client.PendingScriptWrites!.Plan.Set(NeoValueOwnership.Session, new ObjectMemberValue
+                        {
+                            id = "bad-variant",
+                            classId = sprout.classId,
+                            value = new(),
+                            instanceVariantId = "missing-variant"
+                        });
+                        Assert.Catch<System.Exception>(() => client.CommitScriptWrites());
+                        Assert.IsNull(client.FindMemoizedGetter(key));
+                        Assert.IsFalse(client.saveValues.ContainsKey(id!));
+                        return;
+                    }
+                    if (path == "capture")
+                    {
+                        var prior = client.BeginGetterReadCapture();
+                        client.CommitScriptWrites();
+                        client.RecycleGetterCapture(client.EndGetterReadCapture(prior));
+                    }
+                }
+                finally
+                {
+                    client.ExitScriptWrites();
+                }
+            });
+            Assert.AreEqual(path == "reject" ? 0 : 2, ((NumberMemberValue)client.ResolveValueRow(id!)!).value);
+        }
+
+        [Test]
+        public void CapturedPublicationPinsANestedVariantField()
+        {
+            using var client = Client();
+            InvokeProbe(client, "Setup", 1);
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            var crop = client.saveValues.Values.Single(row => row.instanceVariantId == sprout.id);
+            Assert.IsTrue(client.TryGetVirtualClassChildValueId(crop.id, "Data", out var data));
+            Assert.IsTrue(client.TryGetVirtualClassChildValueId(data!, "DaysGrown", out var days));
+            var node = client.ValueNode(days!)!;
+            client.RunTransaction(() =>
+            {
+                client.EnterScriptWrites();
+                try
+                {
+                    var next = new NumberMemberValue { id = days!, value = 7 };
+                    Assert.IsTrue(client.TryPinScalar(node, data!, next));
+                    Assert.AreSame(next, client.ResolveValueRow(days!));
+                    Assert.IsFalse(client.saveValues.ContainsKey(days!));
+                    var prior = client.BeginGetterReadCapture();
+                    try
+                    {
+                        client.CommitScriptWrites();
+                    }
+                    finally
+                    {
+                        client.RecycleGetterCapture(client.EndGetterReadCapture(prior));
+                    }
+                }
+                finally
+                {
+                    client.ExitScriptWrites();
+                }
+            });
+            Assert.AreEqual(7, ((NumberMemberValue)client.saveValues[days!]).value);
+            InvokeProbe(client, "Swap", 0, true);
+            Assert.IsTrue(client.TryGetVirtualClassChildValueId(crop.id, "Data", out var afterData));
+            Assert.IsTrue(client.TryGetVirtualClassChildValueId(afterData!, "DaysGrown", out var afterDays));
+            Assert.AreEqual(7, ((NumberMemberValue)client.ResolveValueRow(afterDays!)!).value);
+        }
+
+        [TestCase("none")]
+        [TestCase("before")]
+        [TestCase("after")]
+        public void RestoredScriptVariantSettlesEarlierLeavesOnlyForObservers(string subscribe)
+        {
+            using NeoClient client = Client();
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            var first = NeoVariantSupport.InitializeNode(client, sprout.classId, sprout);
+            var firstChild = (NeoMemberClassWritable)first.Get<NeoMemberList>("Children").Single();
+            var pivot = firstChild.Get<NeoMemberVector2Writable>("Pivot");
+            pivot.Set(new UnityEngine.Vector2(2, 1));
+            var before = client.WriteRevision;
+            var published = new List<string>();
+            void Subscribe() => client.OnWritableValuesChanged += changes => published.AddRange(changes.Select(change => change.valueId));
+            if (subscribe == "before")
+                Subscribe();
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("unrelated")!;
+                var point = (Vector2MemberValue)client.CloneRowForWrite(pivot.value!);
+                point.value = new NeoVector2Value { x = 2, y = 3 };
+                batch.HoldLeaf(NeoValueOwnership.Session, point, null);
+                string secondId;
+                if (subscribe == "after")
+                {
+                    // Select the remembered recipe before an observer makes
+                    // private installation ineligible at commit time.
+                    var root = (ObjectMemberValue)client.CloneRowForWrite(first.value!);
+                    root.id = System.Guid.NewGuid().ToString();
+                    var plan = new NeoWritePlan(client);
+                    plan.Set(NeoValueOwnership.Session, root, silent: true);
+                    plan.NewVariant = root;
+                    plan.VariantRecipe = client.RepeatedVariant(root);
+                    Assert.IsNotNull(plan.VariantRecipe);
+                    Assert.AreSame(batch, client.PendingScriptWrites);
+                    Assert.AreEqual(before, client.WriteRevision);
+                    secondId = root.id;
+                    Subscribe();
+                    plan.Commit();
+                    Assert.AreSame(root, client.sessionValues[secondId]);
+                }
+                else
+                    secondId = NeoVariantSupport.InitializeNode(client, sprout.classId, sprout).value!.id;
+                Assert.AreNotEqual(first.value!.id, secondId);
+                if (subscribe != "none")
+                {
+                    Assert.IsNull(client.PendingScriptWrites);
+                    Assert.Greater(client.WriteRevision, before);
+                    Assert.That(published.IndexOf(point.id), Is.GreaterThanOrEqualTo(0));
+                    Assert.That(published.IndexOf(secondId), Is.GreaterThan(published.IndexOf(point.id)));
+                    Assert.AreEqual(1, published.Count(id => id == secondId));
+                }
+                else
+                {
+                    Assert.AreSame(batch, client.PendingScriptWrites);
+                    Assert.AreEqual(before, client.WriteRevision);
+                }
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.AreEqual(3, pivot.value!.value!.y);
+        }
+
+        [Test]
         public void RepeatedVariantInitializationsOwnTheirRowsAndNestedFields()
         {
             using NeoClient client = Client();

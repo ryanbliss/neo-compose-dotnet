@@ -1223,7 +1223,7 @@ namespace NeoCompose.Runtime
                                         { keyOf: { pointer: VariablePointer instance, key: ValuePointer { primitive: "Ok" } } }, operand2: ValuePointer { primitive: bool desired }
                                     }
                                 }
-                                && client.PendingScriptWrites == null && scope.TryReadOwnValue(instance, out var holder) && holder is NeoPlacementOutcome reply && reply.Ok != desired)
+                                && scope.TryReadOwnValue(instance, out var holder) && holder is NeoPlacementOutcome reply && reply.Ok != desired)
                                 continue;
                             result = ExecuteIf(client, (IfInstruction)instruction, returnTypeInfo, scope, ctx, options, actionCtx, actionCtx);
                             if (result.IsPaused)
@@ -2673,10 +2673,10 @@ namespace NeoCompose.Runtime
                 {
                     if (pointer.receiver.IsStatic && site.receiverClassId == null && function.IsStatic)
                         return NeoNSFunctionRuntime.RunInner(client, function, null, scope, ctx, options, pointer);
-                    if (pointer.receiver.IsInstance && pointer.receiver.pointer is VariablePointer v && client.PendingScriptWrites == null
+                    if (pointer.receiver.IsInstance && pointer.receiver.pointer is VariablePointer v && !client.HoldsScriptAliases
                         && pointer.memberId != NeoSequenceContract.GetEnumerator && scope.TryReadSlotValue(v, out var receiver)
                         && (site.receiverClassId == null && function.IsExtension && receiver is object?[] { Length: 1 } option && option[0] is string
-                            && receiver.GetType() == typeof(object[]) && !client.HoldsScriptAliases
+                            && receiver.GetType() == typeof(object[])
                             ? function : NSGetterEvaluator.TryBoundReceiver(receiver, ctx, site)) is { CanRunInline: true } target)
                         return NeoNSFunctionRuntime.RunInner(client, target, receiver, scope, ctx, options, pointer);
                 }
@@ -2828,7 +2828,7 @@ namespace NeoCompose.Runtime
                 foreach (Variable binding in instruction.bindings)
                 {
                     if (binding.pointer is VariablePointer variable && scope.ReadObject(variable) is NeoScriptObject { privatePlacement.Grid: not null } attached &&
-                        !scope.MaterializesRoot && !client.HasPendingScriptWrites && client.ReadsUnobserved && attached.privateRevision == client.NodeRevision &&
+                        !scope.MaterializesRoot && attached.HasCurrentPlacement(client) &&
                         attached.tracker == ctx.allocationTracker && attached.trackerGeneration == attached.tracker.Generation)
                     {
                         scope.SetEvaluationValue(binding, attached, 0);
@@ -3693,7 +3693,6 @@ namespace NeoCompose.Runtime
             // that could rebind the list's slot.
             bool rebinds = true;
             if (instruction.args[0] is VariablePointer argument
-                && !ctx.client.HasPendingScriptWrites
                 && scope.TryReadOwnNumber(argument, out double number))
             {
                 entry = NSGetterEvaluator.Box(number);
@@ -4436,7 +4435,7 @@ namespace NeoCompose.Runtime
                 && ReferenceEquals(area.schemaResolution, client.SchemaResolution) && pointer.args.Length == 0
                 && NeoScriptGridQueries.IsAreaQuery(area.memberId) && pointer.receiver.IsInstance
                 && pointer.receiver.pointer is VariablePointer source && pointer.interfaceMember == null
-                && !client.HasPendingScriptWrites && client.ReadsUnobserved && !client.HoldsScriptAliases && ctx.expressionHandlers is ImmediateHandlers
+                && client.ReadsWithoutCapture && !client.HoldsScriptAliases && ctx.expressionHandlers is ImmediateHandlers
                 && scope.TryReadSlotValue(source, out var self) && self is INeoValueReference { valueId: { } origin }
                 && NSGetterEvaluator.MatchesCallReceiver(self, ctx, area.receiverClassId))
                 return client.ScriptGridQueries.Area(origin, NSGetterEvaluator.NativeTypeArguments(direct, pointer, ctx), ctx);
@@ -4480,14 +4479,14 @@ namespace NeoCompose.Runtime
                 }
                 && pointer.args.Length == 1 && pointer.interfaceMember == null && ctx.expressionHandlers is ImmediateHandlers
                 && pointer.args[0] is VariablePointer v && scope.TryReadOwnValue(v, out var item)
-                && NSGetterEvaluator.MatchesCallReceiver(item, ctx, null) && !client.HasPendingScriptWrites)
+                && NSGetterEvaluator.MatchesCallReceiver(item, ctx, null) && !client.HoldsScriptAliases)
             {
                 client.CommitScriptWritesForGrid();
                 return NSGetterEvaluator.Box(new NeoLayerQuery(client, receiver, false, false, ctx).ContainsId(((INeoValueReference)item!).valueId, true));
             }
             if (target is { nativeFunction: { intrinsic: true, signature: { argumentTypes.Length: 0, Dispatch: not NeoFunctionDispatchKind.Asynchronous } } native }
                 && pointer.args.Length == 0 && NeoScriptGridQueries.IsAreaQuery(target.memberId)
-                && receiver is INeoValueReference { valueId: { } rowId } && ctx.client.ReadsUnobserved && !ctx.client.HoldsScriptAliases)
+                && receiver is INeoValueReference { valueId: { } rowId } && ctx.client.ReadsWithoutCapture && !ctx.client.HoldsScriptAliases)
                 return client.ScriptGridQueries.Area(rowId, NSGetterEvaluator.NativeTypeArguments(native, pointer, ctx), ctx);
             if (target?.function is { } resolved)
             {
@@ -6981,9 +6980,9 @@ namespace NeoCompose.Runtime
                         || replaced is not (NumberMemberValue or BoolMemberValue)
                         || parentOwnership == NeoValueOwnership.Asset || client.IsSharedValue(existingId)
                         || childNode is not { live: true } || !ReferenceEquals(childNode.virtualRow, existing)
-                        || client.PendingScriptWrites is { } held && (held.Touches(existingId) || held.Touches(parentRowId)))
+                        || client.PendingScriptWrites is { } held && (held.Touches(existingId, childNode) || held.Touches(parentRowId, parentNode)))
                         return false;
-                    if (!client.HasPendingScriptWrites && ownership == NeoValueOwnership.Save && parentOwnership == ownership
+                    if (ownership == NeoValueOwnership.Save && parentOwnership == ownership
                         && existing.GetType() == replaced.GetType()
                         && targetEnv == null && client.TryPinScalar(childNode, parentRowId, replaced))
                         return true;
@@ -7023,7 +7022,7 @@ namespace NeoCompose.Runtime
                 // A pinned scalar writes its own stable id, even when its parent
                 // is still a sparse constructor default in the same store.
                 if (allowVirtual && parent is null && parentNode is { live: true, virtualRow: ObjectMemberValue sparse }
-                    && parentNode.virtualOwnership == parentOwnership && !client.HasPendingScriptWrites
+                    && parentNode.virtualOwnership == parentOwnership && client.CanReuseRow(parentNode)
                     && ReferenceEquals(client.ReadValue(parentOwnership, parentRowId, ref parentNode), sparse)
                     && client.TryGetValueOwnership(parentRowId, out var actual) && actual == parentOwnership)
                     parent = sparse;
@@ -7071,7 +7070,7 @@ namespace NeoCompose.Runtime
                 // A node is only ever handed on for its own id.
                 if (childNode is not null && childNode.id != childId)
                     childNode = null;
-                storedChild = client.ReadWritableValue(ownership, childId, ref childNode);
+                storedChild = ownership == NeoValueOwnership.Asset ? null : client.ReadOwnRow(ownership, childId, ref childNode);
                 child = storedChild ?? client.ReadValue(ownership, childId, ref childNode);
                 return child is not null;
             }

@@ -76,7 +76,7 @@ namespace NeoCompose.Runtime.NeoScript
                     values = client.CaptureValueReads(Reads);
                     previousHeld = client.HeldMemberReads;
                     client.HeldMemberReads = Reads;
-                    previous = client.BeginGetterReadCapture(readsOnly: true);
+                    previous = client.BeginGetterReadCapture(edges: false, readsOnly: true);
                 }
 
                 public void Dispose()

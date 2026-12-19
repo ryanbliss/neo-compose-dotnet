@@ -49,8 +49,8 @@ namespace NeoCompose.Runtime
                 }
                 return TryWriteLeafOutsideBatch(ownership, next, member, changedField, node);
             }
-            if (scriptWriteBatch?.Touches(next.id) == true)
-                ObserveScriptWrites(next.id);
+            if (scriptWriteBatch != null)
+                ObserveScriptWrites(next.id, node);
             if (!CanWriteLeaf(ownership, next, member, ref node))
                 return false;
 #if NEO_COMPOSE_PROFILING
@@ -98,14 +98,32 @@ namespace NeoCompose.Runtime
         // A held execution must prepare its leaf and wiring writes together.
         // Keep the direct leaf fast path for writes outside that batch.
         private NeoWriteBatch? HeldLeafBatch(
-            NeoValueOwnership ownership, MemberValue next, Member member, ref NeoValueNode? node) =>
-            scriptWriteDepth != 0 && CanWriteLeaf(ownership, next, member, ref node) ? ScriptWriteBatch(next.id) : null;
+            NeoValueOwnership ownership, MemberValue next, Member member, ref NeoValueNode? node)
+        {
+            if (!CanHoldScriptWrites)
+                return null;
+            // A pending first pin is already visible to the assignment, but
+            // its store has no row yet for CanWriteLeaf to replace.
+            if (node is { live: true, save: null } && ownership == NeoValueOwnership.Save && node.id == next.id
+                && next is NumberMemberValue or BoolMemberValue && scriptWriteBatch?.Marked(node) == true
+                && PendingLeaf(next.id, ownership, node, observe: false) != null && CanPinScalar(node, null, next))
+            {
+                CheckRowWrite(ownership, next);
+                return scriptWriteBatch;
+            }
+            if (!CanWriteLeaf(ownership, next, member, ref node))
+                return null;
+            if (StoredRow(node, ownership) != null && !PlacementMayReadLeaf(next)
+                && !virtualFootprintByRoot.ContainsKey(next.id))
+                return HoldScriptWrites();
+            return ScriptWriteBatch(next.id);
+        }
 
         private bool TryWriteLeafOutsideBatch(
             NeoValueOwnership ownership, MemberValue next, Member member, string? changedField, NeoValueNode? node)
         {
-            if (scriptWriteBatch?.Touches(next.id) == true)
-                ObserveScriptWrites(next.id);
+            if (scriptWriteBatch != null)
+                ObserveScriptWrites(next.id, node);
             if (!CanWriteLeaf(ownership, next, member, ref node))
                 return false;
             WriteLeafNow(ownership, next, changedField, node!);
@@ -124,8 +142,8 @@ namespace NeoCompose.Runtime
         /// <param name="node">The caller's node for <paramref name="next"/>'s id, if it holds one; on success, its live node.</param>
         internal bool CanWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, ref NeoValueNode? node, bool unchanged = false)
         {
-            if (scriptWriteBatch?.Touches(next.id) == true)
-                ObserveScriptWrites(next.id);
+            if (scriptWriteBatch?.Touches(next.id, node) == true && PendingLeaf(next.id, ownership, observe: false) == null)
+                ObserveScriptWrites(next.id, node);
             if (!CanWriteLeaf(ownership, next, null, ref node))
                 return false;
             // An existing component kept bit-for-bit cannot move a placement.
@@ -140,11 +158,16 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Stores a field write <see cref="CanWriteStructuredLeaf"/> admitted.
-        /// It commits now even while a script batch is held, as the plan it
-        /// replaces did, and names no changed field, as that plan did not.
+        /// Component edits share the scalar overlay. The next component
+        /// reads the entire staged row, including previous component edits.
         /// </summary>
-        internal void WriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node) =>
-            WriteLeafNow(ownership, next, null, node);
+        internal void WriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node)
+        {
+            if (ScriptWriteBatch(next.id) is { } batch)
+                batch.HoldLeaf(ownership, next, null, component: true);
+            else
+                WriteLeafNow(ownership, next, null, node);
+        }
 
         // Structured writes can change a tile or transform before its grid
         // is built. Their owner is a direct edge. Other inputs (such as
@@ -268,7 +291,7 @@ namespace NeoCompose.Runtime
                 return false;
             foreach (var pair in plan.Rows)
             {
-                if (!ReplacesStoredLeaf(pair.Key.ownership, pair.Value))
+                if (!CanPublishLeaf(pair.Key.ownership, pair.Value, plan.HeldBy != null))
                     return false;
             }
             List<NeoWriteBatch.HeldLeaf> leaves = commitLeavesScratch;
@@ -293,7 +316,7 @@ namespace NeoCompose.Runtime
             INeoPlanCallback? committed = null)
         {
             // The plan resolves the row it replaces, which notes the read.
-            NoteValueRead(next.id);
+            NoteValueRead(next.id, scriptWriteBatch != null ? ExistingValueNode(next.id) : null);
             // A virtual root's replacement releases its footprint through the plan.
             if (ownership == NeoValueOwnership.Asset || baseRevision < foreignWriteRevision || !CommitsLeavesDirectly
                 || virtualFootprintByRoot.ContainsKey(next.id) || nestedReplayRootsByOwner.ContainsKey(next.id)
@@ -391,7 +414,7 @@ namespace NeoCompose.Runtime
                 return false;
             for (int i = 0; i < leaves.Count; i++)
             {
-                if (!ReplacesStoredLeaf(leaves[i].Ownership, leaves[i].Row))
+                if (!CanPublishLeaf(leaves[i].Ownership, leaves[i].Row, held: true))
                     return false;
             }
             batch.TakeLeaves();
@@ -405,12 +428,24 @@ namespace NeoCompose.Runtime
                 commitsUnderScriptBatch--;
                 batch.ReturnLeaves(leaves);
             }
+            // A native read can settle the last leaf before script exit.
+            // Only release a successfully drained batch, after callbacks had
+            // the chance to stage more writes or start their own batch.
+            if (batch.CanParkLeaves)
+            {
+                if (ReferenceEquals(scriptWriteBatch, batch))
+                {
+                    batch.pendingIds = null;
+                    scriptWriteBatch = null;
+                }
+                spareLeaves ??= batch;
+            }
             return true;
         }
 
         /// <summary>
         /// Stores and publishes leaves <see cref="ReplacesStoredLeaf"/>
-        /// admitted, in the order <see cref="CommitPreparedPlan"/> commits a
+        /// admitted, in the order <see cref="TryCommitPreparedPlan"/> commits a
         /// plan's rows. It empties <paramref name="leaves"/> before any
         /// notification that can commit again, so a commit a listener makes
         /// finds <see cref="commitLeavesScratch"/> empty.
@@ -433,8 +468,10 @@ namespace NeoCompose.Runtime
             {
                 SavedValueScope? mutableScope = TakeMutableWriteScope();
                 bool recordListeners = hasListenerSources;
+                bool publishPlan = plan != null;
                 for (int i = 0; i < leaves.Count; i++)
                 {
+                    publishPlan |= !leaves[i].Component;
                     NeoValueOwnership ownership = leaves[i].Ownership;
                     MemberValue next = leaves[i].Row;
                     if (nestedConstructedRows is not null && nestedConstructedRows.TryGetValue(next.id, out var producer))
@@ -468,16 +505,17 @@ namespace NeoCompose.Runtime
                     RecordListenerRow(row.scope, row.before, row.after);
                 HoldGetterChanges();
                 held = true;
-                InvalidateGetterMemoForRows(changed);
-                // These leaves are what a plan would have committed, so they
-                // publish as one. Only a subscriber pays for the empty plan.
-                if (OnWritableValuesPublished is { } published)
+                InvalidateGetterMemoForRows(changed, heldByScript, plan);
+                // Component edits publish their rows. A whole-value edit or
+                // an actual plan also publishes the batch once.
+                if (publishPlan && OnWritableValuesPublished is { } published)
                     published(changed, plan ?? new NeoWritePlan(this));
                 plan?.NotifyCommitted();
                 // A plan's commit callbacks run here; a replacement's run below, as it always has.
                 if (!replacement)
                     committed?.Run();
-                OnWritableValuesChanged?.Invoke(changed);
+                if (publishPlan)
+                    OnWritableValuesChanged?.Invoke(changed);
                 if (replacement)
                 {
                     // As a plan's callbacks run: the replacement is recorded even when the callback fails.
@@ -525,8 +563,15 @@ namespace NeoCompose.Runtime
         /// validation or grid index reads. A first write over an authored or
         /// saved row joins the store's indexes through the plan.
         /// </summary>
-        private bool ReplacesStoredLeaf(NeoValueOwnership ownership, MemberValue? next) =>
-            ReplacesStoredLeaf(ownership, next, out _);
+        private bool CanPublishLeaf(NeoValueOwnership ownership, MemberValue? next, bool held)
+        {
+            if (ReplacesStoredLeaf(ownership, next, out _))
+                return true;
+            // A pending first override still needs the same sparse placement
+            // and default at publication. Otherwise use plan validation.
+            return held && ownership == NeoValueOwnership.Save && next is NumberMemberValue or BoolMemberValue
+                && ExistingValueNode(next.id) is { live: true } node && CanPinScalar(node, null, next);
+        }
 
         /// <param name="previous">The stored row <paramref name="next"/> replaces.</param>
         /// <param name="member">The member <paramref name="next"/> is a value of, which makes an option id array a leaf.</param>
@@ -586,9 +631,7 @@ namespace NeoCompose.Runtime
             if (ownership == NeoValueOwnership.Asset || !IsLeafRow(next, member))
                 return false;
             CheckRowWrite(ownership, next);
-            if (candidateReplay is not null || candidateReadPlan is not null
-                || nestedConstructorCapture is not null || replayAllocationScope is not null
-                || isReplayingVirtualInstance)
+            if (!CanStageWrites)
                 return false;
             if (HasLeafMetadata(next))
                 return false;

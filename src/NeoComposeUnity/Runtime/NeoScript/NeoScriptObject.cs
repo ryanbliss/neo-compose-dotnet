@@ -215,7 +215,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (sharedReadKey is null)
                 return;
             client.MoveGetterReaders(sharedReadKey, rows);
-            if (!client.IsCapturingGetterReads)
+            if (!client.TracksRowReads)
                 return;
             foreach (MemberValue row in rows)
                 client.NoteRowRead(row.id);
@@ -273,7 +273,12 @@ namespace NeoCompose.Runtime.NeoScript
         // The position, grid and revision belong exclusively to the parent.
         internal NeoGeneratedTypesSupport.InlinePlacement? privatePlacement =>
             attachedValueId == null ? null : (storage as ObjectMemberValue)?.inlineFields;
-        internal long privateRevision => privatePlacement?.Revision ?? -1;
+        // The client drops the row from pendingFields on materialization,
+        // replacement or removal. Unrelated commits leave its position intact.
+        internal bool HasCurrentPlacement(NeoClient reader) =>
+            ReferenceEquals(client, reader) && reader.CanReadPrivatePlacement && storage is ObjectMemberValue { inlineFields: { } fields } root
+            && attachedValueId == root.id && (fields.Revision == reader.NodeRevision
+                || reader.pendingFields.TryGetValue(root.id, out var current) && ReferenceEquals(current, root));
         internal readonly NeoScriptAllocationTracker tracker;
         internal readonly int trackerGeneration;
         /// <summary>A host caller explicitly holds this object, rather than only its owning graph.</summary>

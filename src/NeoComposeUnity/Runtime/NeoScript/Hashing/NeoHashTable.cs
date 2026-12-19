@@ -84,15 +84,64 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
         }
 
         internal int Count => count - freeCount;
-        internal bool HasFreeSlots => freeCount != 0;
-
-        // Until a deleted slot is reused, slot order is insertion order.
-        // Expose both halves together without probing the comparer again.
-        internal IEnumerable<KeyValuePair<TKey, TValue>> LiveEntries()
+        // A script cursor follows insertion order, but the hash algorithm
+        // must still reuse slots exactly like .NET. Slot order suffices up
+        // to the first reuse. Links never hold a second key or value.
+        private (int previous, int next)[]? links;
+        private int first = -1;
+        private int last = -1;
+        internal long Insertions
         {
-            for (int i = 0; i < count; i++)
-                if (nexts[i] >= -1)
-                    yield return new KeyValuePair<TKey, TValue>(keyAt[i], valueAt[i]);
+            get; private set;
+        }
+
+        internal int FirstSlot => links == null ? NextSlot(-1) : first;
+
+        internal int NextSlot(int slot)
+        {
+            if (slot >= count)
+                return -1;
+            if (links != null)
+            {
+                do
+                    slot = links[slot].next;
+                while (slot >= 0 && nexts[slot] < -1);
+                return slot;
+            }
+            while (++slot < count)
+                if (nexts[slot] >= -1)
+                    return slot;
+            return -1;
+        }
+
+        internal IEnumerable<int> Slots()
+        {
+            long started = Insertions;
+            for (int i = FirstSlot; i >= 0; i = NextSlot(i))
+            {
+                yield return i;
+                if (Insertions != started)
+                    throw new InvalidOperationException("Collection modified during enumeration.");
+            }
+        }
+
+        private void Append(int index)
+        {
+            if (last < 0)
+                first = index;
+            else
+                links![last].next = index;
+            links![index] = (last, -1);
+            last = index;
+        }
+
+        private void CopyOrder(NeoHashTable<TKey, TValue> source, int[]? compacted = null)
+        {
+            if (source.links == null)
+                return;
+            links = new (int, int)[nexts.Length];
+            for (int i = source.first; i >= 0; i = source.links[i].next)
+                Append(compacted == null ? i : compacted[i]);
         }
 
         /// <summary>
@@ -138,12 +187,13 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                 table.freeList = source.freeList;
                 table.freeCount = source.freeCount;
                 table.count = source.count;
+                table.CopyOrder(source);
                 return table;
             }
             table.Initialize(source.Count);
             if (preserveHashes)
             {
-                table.CompactFrom(source.count, source.hashCodes, source.nexts, source.keyAt, source.valueAt);
+                table.CompactFrom(source);
                 return table;
             }
             for (int i = 0; i < source.count; i++)
@@ -170,7 +220,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                 return table;
             if (sameComparer || ReferenceEquals(comparer, source.Comparer))
             {
-                table.CompactFrom(source.count, source.hashCodes, source.nexts, source.keyAt, source.valueAt);
+                table.CompactFrom(source);
                 return table;
             }
             for (int i = 0; i < source.count; i++)
@@ -195,6 +245,12 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                 freeList = freeList,
                 freeCount = freeCount,
             };
+            if (links != null)
+            {
+                table.links = ((int, int)[])links.Clone();
+                table.first = first;
+                table.last = last;
+            }
             for (int i = 0; i < count; i++)
                 if (nexts[i] >= -1)
                     table.valueAt[i] = project(valueAt[i]);
@@ -229,15 +285,15 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
         /// <summary><c>AddIfNotPresent</c>/<c>TryInsert</c>: true when the key was added (or, overwriting, its value set).</summary>
         internal bool Add(TKey key, TValue value, NeoInsertBehavior behavior) => Insert(key, value, behavior, out _, out _);
 
-        /// <summary>Returns the canonical key without probing the comparer a second time.</summary>
-        internal bool Add(TKey key, TValue value, NeoInsertBehavior behavior, out TKey storedKey) => Insert(key, value, behavior, out _, out storedKey);
+        internal bool AddAt(TKey key, TValue value, NeoInsertBehavior behavior, out int slot) =>
+            Insert(key, value, behavior, out _, out slot);
 
         internal bool GetOrAdd(TKey key, TValue value, out TValue stored) => Insert(key, value, NeoInsertBehavior.None, out stored, out _);
 
-        private bool Insert(TKey key, TValue value, NeoInsertBehavior behavior, out TValue stored, out TKey storedKey)
+        private bool Insert(TKey key, TValue value, NeoInsertBehavior behavior, out TValue stored, out int slot)
         {
             stored = value;
-            storedKey = key;
+            slot = -1;
             CheckKey(key);
             if (buckets is null)
                 Initialize(0);
@@ -249,7 +305,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             {
                 if (hashCodes[i] == hashCode && Comparer.Equals(keyAt[i], key))
                 {
-                    storedKey = keyAt[i];
+                    slot = i;
                     if (behavior == NeoInsertBehavior.Overwrite)
                     {
                         valueAt[i] = value;
@@ -265,6 +321,13 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             int index;
             if (freeCount > 0)
             {
+                if (links == null)
+                {
+                    links = new (int, int)[nexts.Length];
+                    for (int live = 0; live < count; live++)
+                        if (nexts[live] >= -1)
+                            Append(live);
+                }
                 index = freeList;
                 freeCount--;
                 freeList = StartOfFreeList - nexts[index];
@@ -279,6 +342,10 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                 }
                 index = count++;
             }
+            slot = index;
+            Insertions++;
+            if (links != null)
+                Append(index);
             hashCodes[index] = hashCode;
             nexts[index] = table[bucket] - 1;
             keyAt[index] = key;
@@ -292,8 +359,12 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
 
         internal bool Remove(TKey key, out TKey removed) => Remove(key, out removed, out _);
 
-        internal bool Remove(TKey key, out TKey removed, out TValue value)
+        internal bool Remove(TKey key, out TKey removed, out TValue value) =>
+            Remove(key, out removed, out value, out _);
+
+        internal bool Remove(TKey key, out TKey removed, out TValue value, out int slot)
         {
+            slot = -1;
             value = default!;
             removed = default!;
             CheckKey(key);
@@ -311,7 +382,22 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                         buckets[bucket] = nexts[i] + 1;
                     else
                         nexts[last] = nexts[i];
+                    if (links != null)
+                    {
+                        // Keep this slot's successor for an active cursor.
+                        // Reuse increments Insertions and invalidates it.
+                        var (before, after) = links[i];
+                        if (before < 0)
+                            first = after;
+                        else
+                            links[before].next = after;
+                        if (after < 0)
+                            last = before;
+                        else
+                            links[after].previous = before;
+                    }
                     nexts[i] = StartOfFreeList - freeList;
+                    slot = i;
                     removed = keyAt[i];
                     value = valueAt[i];
                     keyAt[i] = default!;
@@ -330,6 +416,9 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
         internal void Clear()
         {
             int cleared = count;
+            first = -1;
+            last = -1;
+            links = null;
             if (cleared == 0)
                 return;
             Array.Clear(buckets!, 0, buckets!.Length);
@@ -342,7 +431,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             Array.Clear(valueAt, 0, cleared);
         }
 
-        /// <summary>The keys in enumeration order.</summary>
+        /// <summary>The keys in slot order.</summary>
         internal List<TKey> Keys()
         {
             var keys = new List<TKey>(Count);
@@ -354,7 +443,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             return keys;
         }
 
-        /// <summary>The values in enumeration order.</summary>
+        /// <summary>The values in slot order.</summary>
         internal List<TValue> Values()
         {
             var values = new List<TValue>(Count);
@@ -389,6 +478,8 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
         {
             Array.Resize(ref hashCodes, newSize);
             Array.Resize(ref nexts, newSize);
+            if (links != null)
+                Array.Resize(ref links, newSize);
             Array.Resize(ref keyAt, newSize);
             Array.Resize(ref valueAt, newSize);
             var table = new int[newSize];
@@ -420,7 +511,14 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
         }
 
         /// <summary><c>CopyEntries</c>: appends the source's live entries in slot order into this freshly initialized table.</summary>
-        private void CompactFrom(int sourceCount, int[] sourceHashCodes, int[] sourceNexts, TKey[] sourceKeys, TValue[] sourceValues)
+        private void CompactFrom(NeoHashTable<TKey, TValue> source)
+        {
+            var slots = source.links == null ? null : new int[source.count];
+            CompactFrom(source.count, source.hashCodes, source.nexts, source.keyAt, source.valueAt, slots);
+            CopyOrder(source, slots);
+        }
+
+        private void CompactFrom(int sourceCount, int[] sourceHashCodes, int[] sourceNexts, TKey[] sourceKeys, TValue[] sourceValues, int[]? slots = null)
         {
             int[] table = buckets!;
             int copied = 0;
@@ -428,6 +526,8 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             {
                 if (sourceNexts[i] < -1)
                     continue;
+                if (slots != null)
+                    slots[i] = copied;
                 int hashCode = sourceHashCodes[i];
                 uint bucket = (uint)hashCode % (uint)table.Length;
                 hashCodes[copied] = hashCode;

@@ -32,6 +32,19 @@ namespace NeoCompose.Runtime
             // transaction. Only a callback reading that history sees an overlay.
             && (departedReads == DepartedReads.None || departedNodes.Count == 0);
 
+        // ReadsWithoutCapture lets a caller still using ReadValue skip capture work.
+        // Cached rows also require CanReuseRow. Placement shortcuts require
+        // CanReadPrivatePlacement, since links depend on other rows. Local
+        // slots only need HoldsScriptAliases when they can change owners.
+        internal bool ReadsWithoutCapture =>
+            readScopes == (scriptWriteBatch == null ? 0 : 1)
+            && (departedReads == DepartedReads.None || departedNodes.Count == 0);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal bool CanReuseRow(NeoValueNode? node) =>
+            node is { live: true } && !RequiresObservation(node.id, node)
+            && (departedReads == DepartedReads.None || departedNodes.Count == 0);
+
         // Change the read mode at scope boundaries. The interpreter can
         // then test one counter instead of probing each observer per operand.
         private int readScopes;
@@ -76,6 +89,7 @@ namespace NeoCompose.Runtime
             if (!stored)
                 node.SeedAsset(asset, data.valuesEpoch);
             writableValueSubscriptions.TryGetValue(id, out node.subscribers);
+            scriptWriteBatch?.BindNode(node);
             slot.node = node;
             rowIndex[id] = slot;
             return node;

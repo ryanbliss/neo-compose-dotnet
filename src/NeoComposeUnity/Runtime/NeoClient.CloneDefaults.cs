@@ -65,7 +65,7 @@ namespace NeoCompose.Runtime
         {
             const NeoValueOwnership asset = NeoValueOwnership.Asset;
             if (candidateReplay is not null || isReplayingVirtualInstance || candidateReadPlan is not null
-                || scriptWriteBatch is not null || getterReadCapture is not null
+                || TracksRowReads || scriptWriteBatch?.Touches(id) == true
                 || !data.values.TryGetValue(id, out var stored) || !ReferenceEquals(current, stored)
                 || !TryGetCommittedOwnership(id, out var store) || store != asset)
                 return null;
@@ -75,7 +75,7 @@ namespace NeoCompose.Runtime
             {
                 if (cached.Inputs != null)
                     foreach (string input in cached.Inputs)
-                        if (!data.values.ContainsKey(input) || sessionValues.ContainsKey(input))
+                        if (!Available(input))
                             return null;
                 return cached;
             }
@@ -99,7 +99,7 @@ namespace NeoCompose.Runtime
                     cacheable = false;
                 else
                     (inputs ??= new()).Add(input.id);
-                if (!data.values.ContainsKey(input.id) || sessionValues.ContainsKey(input.id))
+                if (!Available(input.id))
                     return null;
             }
             string root = authoredListenerRoots.Count == 0 && PersistedData.changeListeners is not { Count: > 0 }
@@ -135,6 +135,9 @@ namespace NeoCompose.Runtime
                 immutableCopies[id] = snapshot;
             }
             return snapshot;
+
+            bool Available(string input) => data.values.ContainsKey(input) && !sessionValues.ContainsKey(input)
+                && scriptWriteBatch?.Touches(input) != true;
         }
 
         // Keep the resolved immutable inputs, including virtual constructor

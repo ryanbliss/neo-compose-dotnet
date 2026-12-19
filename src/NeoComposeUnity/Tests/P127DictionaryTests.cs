@@ -962,6 +962,11 @@ namespace NeoCompose.Tests
                 new NeoHashTable<object?, object?>(comparer, NeoHashTableKind.Dictionary));
             const string removed = "b";
             dictionary.Add("a", 1d);
+            if (shape == "caseInsensitive")
+            {
+                dictionary.Add("temporary", -1d);
+                Assert.IsTrue(dictionary.Remove("TEMPORARY"));
+            }
             dictionary.Add(removed, 2d);
             dictionary.Add("c", 3d);
             const string hostId = "b6-select-host";

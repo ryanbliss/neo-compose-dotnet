@@ -988,6 +988,8 @@ namespace NeoCompose.Runtime
             virtualPlacementsVersion++;
             virtualLookupBindingsByMember.Clear();
             membershipSnapshots.Clear();
+            foreach (var save in attachedSaveClients)
+                save.membershipSnapshots.Clear();
             virtualEntriesByContainer.Clear();
             virtualContainerByRow.Clear();
             virtualValueIdsByRoot.Clear();
@@ -1369,9 +1371,6 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal ObjectMemberValue AddVariantInstanceRoot(string classId, VariantRecord? record, string? lookupRowValueId)
         {
-            // First expansion runs the constructor inside the commit, where
-            // reads cannot flush earlier writes from this script.
-            CommitScriptWrites();
             NeoTimestamp now = NeoTimestamp.Now();
             var root = new ObjectMemberValue
             {
@@ -1387,15 +1386,20 @@ namespace NeoCompose.Runtime
                     ? new Dictionary<string, TypeBinding>(arguments, StringComparer.Ordinal)
                     : null,
             };
+            bool reusable = record != null && lookupRowValueId == null && root.genericBindings == null;
+            // A new constructor can read arbitrary script state. An existing
+            // recipe has already proved that its inputs are immutable assets.
+            ConstructionSnapshot? recipe = reusable && HasPendingScriptWrites && ReadsWithoutCapture
+                && CanInstallScriptAllocation && !HoldsScriptAliases
+                && scriptWriteBatch is { ChangesOwnership: false }
+                ? RepeatedVariant(root) : null;
+            if (recipe == null)
+                CommitScriptWrites();
             if (record is null)
                 StampConstructionProvenance(root, null, new Dictionary<string, JToken?>());
-            using var immediate = new NeoWritePlan.Immediate(this);
-            var plan = immediate.Plan;
-            plan.Set(NeoValueOwnership.Session, root, silent: true);
-            plan.NewVariant = record != null && lookupRowValueId == null && root.genericBindings == null ? root : null;
             try
             {
-                plan.Commit();
+                CommitVariantRoot(root, reusable, recipe);
             }
             // The recipe's own error, as when Initialize() ran it outside a replay.
             catch (InvalidOperationException error) when (error.Data[ReplayRootKey] as string == root.id && error.InnerException is not null)
@@ -1403,7 +1407,18 @@ namespace NeoCompose.Runtime
                 ExceptionDispatchInfo.Capture(error.InnerException).Throw();
                 throw;
             }
-            return root;
+            return sessionData.values.TryGetValue(root.id, out var installed) && installed is ObjectMemberValue instance
+                ? instance : throw new InvalidOperationException("Variant initialization did not install its root.");
+        }
+
+        private void CommitVariantRoot(ObjectMemberValue root, bool reusable, ConstructionSnapshot? recipe)
+        {
+            using var immediate = new NeoWritePlan.Immediate(this);
+            var plan = immediate.Plan;
+            plan.Set(NeoValueOwnership.Session, root, silent: true);
+            plan.NewVariant = reusable ? root : null;
+            plan.VariantRecipe = recipe;
+            plan.Commit();
         }
 
         // Names the root on the error its failed replay throws.
@@ -2012,7 +2027,7 @@ namespace NeoCompose.Runtime
                 }
                 else
                 {
-                    var recipe = sampleVariant ? RepeatedVariant(instanceRoot) : null;
+                    var recipe = sampleVariant ? candidateReplay!.Plan.VariantRecipe ?? RepeatedVariant(instanceRoot) : null;
                     var nativeCalls = hostInvocations;
                     constructed = ReplayVirtualInstance(instanceRoot, placementMember, replayClassArguments, inline, nested: replayBoundary is not null, out snapshot, out identitySensitive, recipe);
                     if (sampleVariant && recipe == null && snapshot is { IdentitySensitive: false }
@@ -2597,8 +2612,9 @@ namespace NeoCompose.Runtime
                     node.EnsureListChildren(ids.Count);
                     childPaths = IndexedChildPaths(path);
                 }
-                for (int index = 0; index < ids.Count; index++)
-                    node.listChildren.Add(IndexedChild(ids[index], entry, index));
+                int entryIndex = 0;
+                foreach (var id in ids)
+                    node.listChildren.Add(IndexedChild(id, entry, entryIndex++));
             }
             else if (payloadMember is DictionaryMember dictionary && row is ObjectMemberValue entries)
             {
@@ -4031,13 +4047,14 @@ namespace NeoCompose.Runtime
                         EvictSharedEvaluationRow(valueId);
                     if (!dropped)
                         SyncVirtualValueNode(removed.node, null, default);
+                    membershipSnapshots.Remove(valueId);
                     if (removed.row is not { containerId: null } && virtualContainerByRow.Count != 0 && virtualContainerByRow.Remove(valueId, out string? containerId))
                     {
                         if (virtualEntriesByContainer.TryGetValue(
                                 containerId,
                                 out HashSet<string>? entries))
                         {
-                            membershipSnapshots.Remove(containerId);
+                            ChangeMembership(containerId, valueId);
                             entries.Remove(valueId);
                             if (entries.Count == 0)
                                 virtualEntriesByContainer.Remove(containerId);

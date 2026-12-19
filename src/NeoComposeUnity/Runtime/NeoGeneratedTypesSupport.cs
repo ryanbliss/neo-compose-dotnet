@@ -2129,7 +2129,7 @@ namespace NeoCompose.Runtime
             ref NeoValueNode? node,
             InterfaceResolver? interfaceResolver = null)
         {
-            if (placementOwnership == NeoValueOwnership.Save && member is null && client.ReadsUnobserved
+            if (placementOwnership == NeoValueOwnership.Save && member is null && client.CanReadPrivatePlacement
                 && client.saveValues.TryGetValue(valueId, out var stored) && stored is ObjectMemberValue { inlineFields.layout: not null } placed
                 && client.OpenStoredView(placed, null) is { } projected)
                 return projected;
@@ -4001,7 +4001,7 @@ namespace NeoCompose.Runtime
         {
             var info = ((ClassConstructorFunction)initializer.function).info;
             var buffers = info.buffers;
-            if (buffers != null && !ctx.client.HasPendingScriptWrites && !ctx.client.HoldsScriptReleases
+            if (buffers != null && !ctx.client.HoldsScriptAliases
                 && TryGetResolvedSite<object>(ctx.client, info, ref info.resolvedSite, out var known)
                 && known is RuntimeConstructorMetadata { replayStoredInstance: false, frameLabel: not null } metadata
                 && metadata.DetachedPlan(ctx.client, info.schemaClassInfo.classId) is { requiresConstructor: false, hasInitializers: false } plan
@@ -11477,11 +11477,8 @@ namespace NeoCompose.Runtime
             var result = new Dictionary<TKey, TValue>();
             if (value is NeoScript.RuntimeDictionary runtime)
             {
-                foreach (object key in runtime.StoredKeys())
-                {
-                    if (runtime.TryGetStoredValue(key, out var entry))
-                        result.Add(readKey(key), readValue(entry));
-                }
+                foreach (int slot in runtime.Table.Slots())
+                    result.Add(readKey(runtime.Table.KeyAt(slot)!), readValue(runtime.Table.ValueAt(slot)));
             }
             else if (value is IEnumerable<KeyValuePair<object, object?>> pairs)
             {

@@ -1114,7 +1114,7 @@ namespace NeoCompose.Runtime
                 // primitive outlives the unload, so an indexed query
                 // re-ensures the world partition once the grid's class or
                 // the loaded partitions move.
-                string? gridClassId = client.ResolveValueRow(GridValueId, ref gridNode)?.classId;
+                string? gridClassId = client.ReadValue(GridValueId, ref gridNode)?.classId;
                 if (gridClassId is null
                     || !ReferenceEquals(gridClassId, ensuredGridClassId)
                     || client.ValuePartitionEpoch != ensuredPartitionEpoch)

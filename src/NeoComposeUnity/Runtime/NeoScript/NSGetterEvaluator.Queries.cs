@@ -112,7 +112,7 @@ namespace NeoCompose.Runtime.NeoScript
                     RequireSequenceClient(script.Owner, ctx);
                 else if (input.Source is object?[] list && RuntimeCollection(list, ctx) is object?[] items)
                     return items.Length;
-                if (!cheap && input.Source is GeneratorSequence generator && generator.capture.Eligible(ctx)
+                if (!cheap && input.Source is GeneratorSequence generator && generator.capture.PrepareReplay(ctx)
                     && generator.capture.Entry is { sequenceValues: { } values } scanned)
                 {
                     generator.Dependencies?.Enter(ctx.client);

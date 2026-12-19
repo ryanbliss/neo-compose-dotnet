@@ -644,44 +644,7 @@ namespace NeoCompose.Runtime
                 return System.Array.Empty<string>();
             if (!isUnordered)
                 return value.value;
-            if (value.value.Length == 0)
-                return client.GetUnorderedListEntryIds(value.id);
-            // Most inline lists already contain their live entries in order.
-            // Copy the prefix only when a filter or membership join changes it.
-            string[] entries = value.value;
-            var seen = client.RentIdSet();
-            try
-            {
-                List<string>? ids = null;
-                for (int i = 0; i < entries.Length; i++)
-                {
-                    string id = entries[i];
-                    if (!string.IsNullOrEmpty(id) && seen.Add(id) && client.ResolveValueRow(id) is { IsRemoved: false })
-                    {
-                        ids?.Add(id);
-                        continue;
-                    }
-                    if (ids == null)
-                    {
-                        ids = new List<string>(entries.Length);
-                        for (int j = 0; j < i; j++)
-                            ids.Add(entries[j]);
-                    }
-                }
-                var joined = client.GetUnorderedListEntryIds(value.id);
-                for (int i = 0; i < joined.Count; i++)
-                {
-                    if (!seen.Add(joined[i]))
-                        continue;
-                    ids ??= new List<string>(entries);
-                    ids.Add(joined[i]);
-                }
-                return ids is null ? entries : ids;
-            }
-            finally
-            {
-                client.ReturnIdSet(seen);
-            }
+            return client.JoinedEntries(value);
         }
 
         protected void ReinitializeChildren()
@@ -708,6 +671,14 @@ namespace NeoCompose.Runtime
                     ReleaseChild(child);
                 }
                 return;
+            }
+            // Full wrapper refreshes need a mutable id list for subsequent
+            // placement edits. Copy the tree once before any indexed loops.
+            if (IsUnordered && entryValueIds is not string[])
+            {
+                var ids = new List<string>(entryValueIds.Count);
+                ids.AddRange(entryValueIds);
+                entryValueIds = ids;
             }
             // Keep the unchanged leading entries in place, so an append or a
             // removal from the end walks the list without building a map.
@@ -780,10 +751,7 @@ namespace NeoCompose.Runtime
                     ReleaseChild(child);
                 }
             }
-            // The incremental placement path edits a private list. Other
-            // views and active enumerators may still hold the published ids.
-            childrenEntryIds = IsUnordered && value?.value is { Length: 0 }
-                ? new List<string>(entryValueIds) : entryValueIds;
+            childrenEntryIds = entryValueIds;
             childrenEntryMember = entryMember;
         }
 

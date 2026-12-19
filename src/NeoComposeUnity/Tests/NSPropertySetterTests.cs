@@ -965,9 +965,9 @@ namespace NeoCompose.Tests
             string[] reads = entry.reads!.ToArray();
             CollectionAssert.Contains(reads, "value-target");
 
-            NeoClient.GetterCaptureFrame outer = client.BeginGetterReadCapture();
+            NeoClient.GetterCaptureFrame outer = client.BeginGetterReadCapture(edges: false, readsOnly: true);
             client.ReplayGetterReads(entry);
-            NeoClient.GetterCaptureFrame inner = client.BeginGetterReadCapture();
+            NeoClient.GetterCaptureFrame inner = client.BeginGetterReadCapture(edges: false, readsOnly: true);
             client.ReplayGetterReads(entry);
             NeoClient.GetterCaptureFrame innerCapture = client.EndGetterReadCapture(inner);
             client.ReplayGetterReads(entry);

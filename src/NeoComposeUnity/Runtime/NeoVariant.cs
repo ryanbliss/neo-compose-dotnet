@@ -346,13 +346,8 @@ namespace NeoCompose.Runtime
             object? lookupRow = null,
             string? lookupRowValueId = null)
         {
-            if (record is not null && !client.IsReplayingVirtualInstance)
-            {
-                // A row the expansion can't name fails in LookupArguments, as in a replay.
-                string? rowValueId = lookupRowValueId ?? (lookupRow as INeoValueReference)?.valueId;
-                if (lookupRow is null || rowValueId is not null)
-                    return VariantInstanceNode(client, record, client.AddVariantInstanceRoot(record.classId, record, rowValueId));
-            }
+            if (TryInitializeRow(client, record, lookupRow, lookupRowValueId) is { } row)
+                return VariantInstanceNode(client, record, row);
             NeoMemberClassWritable node;
             if (record is null)
             {
@@ -862,11 +857,21 @@ namespace NeoCompose.Runtime
             return node;
         }
 
-        /// <summary>The Session view of a variant's new instance.</summary>
-        private static NeoMemberClassWritable VariantInstanceNode(NeoClient client, VariantRecord? record, ObjectMemberValue row)
+        // A script reads the row directly. Only callers that need a writable
+        // view should subscribe a member to the newly allocated graph.
+        internal static ObjectMemberValue? TryInitializeRow(NeoClient client, VariantRecord? record, object? lookupRow, string? lookupRowValueId)
+        {
+            if (record is null || client.IsReplayingVirtualInstance)
+                return null;
+            string? rowValueId = lookupRowValueId ?? (lookupRow as INeoValueReference)?.valueId;
+            return lookupRow is null || rowValueId is not null
+                ? client.AddVariantInstanceRoot(record.classId, record, rowValueId) : null;
+        }
+
+        internal static ClassMember VariantMember(VariantRecord? record, ObjectMemberValue row)
         {
             string producedClassId = row.classId ?? record!.classId;
-            var factoryMember = new ClassMember
+            return new ClassMember
             {
                 id = $"__neo_variant_instance_{record?.id ?? producedClassId}",
                 name = "VariantInstance",
@@ -880,10 +885,15 @@ namespace NeoCompose.Runtime
                 createdAt = row.createdAt,
                 updatedAt = row.updatedAt,
             };
+        }
+
+        /// <summary>The Session view of a variant's new instance.</summary>
+        private static NeoMemberClassWritable VariantInstanceNode(NeoClient client, VariantRecord? record, ObjectMemberValue row)
+        {
             using var wrapperReads = client.SuppressValueReads();
             return new NeoMemberClassWritable(
                 client,
-                factoryMember,
+                VariantMember(record, row),
                 row.id,
                 NeoValueOwnership.Session,
                 bindsOnRead: true);

@@ -119,15 +119,16 @@ namespace NeoCompose.Runtime
             }
             NeoClient.GetterCaptureFrame enclosing = client.BeginGetterReadCapture();
             NeoCellPatternOffsets offsets;
-            NeoClient.GetterCaptureFrame capture;
             try
             {
                 offsets = Walk(client, row, ownership);
             }
-            finally
+            catch
             {
-                capture = client.EndGetterReadCapture(enclosing);
+                client.RecycleGetterCapture(client.EndGetterReadCapture(enclosing));
+                throw;
             }
+            var capture = client.EndGetterReadCapture(enclosing);
             node.nativeRead = client.MemoizeGetter(
                 new NeoClient.GetterMemoKey(ownership, id, OffsetsMemberId, ownership), offsets, null, capture);
             return offsets;
@@ -145,9 +146,9 @@ namespace NeoCompose.Runtime
             for (int index = 0; index < ids.Length; index++)
             {
                 NeoValueNode? entryNode = null;
+                client.NoteRowRead(ids[index]);
                 if (client.ReadValue(ownership, ids[index], ref entryNode) is not Vector2MemberValue { value: not null } vector)
                     throw new NSGetterRuntimeError("NeoCellPattern offsets must contain Vector2Int values.");
-                client.NoteRowRead(ids[index]);
                 offsets[index] = NeoVectorValues.ToVector2Int(vector.value);
             }
             return new NeoCellPatternOffsets(offsets);

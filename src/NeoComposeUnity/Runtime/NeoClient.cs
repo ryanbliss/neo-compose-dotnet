@@ -1827,7 +1827,15 @@ namespace NeoCompose.Runtime
             }
 
             if (candidateReadPlan is null)
-                return TryGetCommittedValue(id, out value);
+            {
+                NeoValueNode? node = null;
+                if (ObserveValue(id, ref node, null) is { } pending)
+                {
+                    value = pending as TValue;
+                    return value is not null;
+                }
+                return TryGetCommittedValue(id, node, out value);
+            }
             NoteValueRead(id);
             value = candidateReadPlan.Resolve(id) as TValue;
             return value is not null;
@@ -1840,25 +1848,48 @@ namespace NeoCompose.Runtime
         /// comes back rather than through an out parameter, which would cost
         /// a GC write barrier on every read.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadValue(string id, ref NeoValueNode? node)
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
-                return staged;
+            if (RequiresObservation(id, node))
+                return ReadObservedValue(id, ref node);
+            if (node is not { live: true })
+                node = ValueNode(id);
+            return node?.session ?? node?.save ?? node?.user ?? node?.Asset(data) ?? node?.virtualRow;
+        }
+
+        // Every replay, pending removal and dependency capture owns a scope.
+        // A batch alone has nothing to observe on a live, untouched row.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private bool RequiresObservation(string id, NeoValueNode? node)
+        {
+            System.Diagnostics.Debug.Assert(node is not { live: true } || node.id == id);
+            return readScopes != 0 && (readScopes != 1 || scriptWriteBatch is not { } batch
+                || node is not { live: true } || batch.Marked(node));
+        }
+
+        private MemberValue? ReadObservedValue(string id, ref NeoValueNode? node)
+        {
             if (candidateReplay is not null || candidateReadPlan is not null)
             {
                 TryGetValue(id, out MemberValue? overlaid);
                 return overlaid;
             }
-            NoteValueRead(id);
-            if (node is not { live: true })
-                node = ValueNode(id);
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+                return staged;
+            if (ObserveValue(id, ref node, null) is { } pending)
+                return pending;
             return node?.session ?? node?.save ?? node?.user ?? node?.Asset(data) ?? CommittedVirtualRow(id, node);
         }
 
         internal bool TryGetCommittedValue<TValue>(string id, [NotNullWhen(true)] out TValue? value) where TValue : MemberValue
         {
             NoteValueRead(id);
-            NeoValueNode? node = ValueNode(id);
+            return TryGetCommittedValue(id, ValueNode(id), out value);
+        }
+
+        private bool TryGetCommittedValue<TValue>(string id, NeoValueNode? node, [NotNullWhen(true)] out TValue? value) where TValue : MemberValue
+        {
             if (node?.session is TValue session)
             {
                 value = session;
@@ -1944,7 +1975,11 @@ namespace NeoCompose.Runtime
             }
 
             if (candidateReadPlan is null)
-                return TryGetCommittedValue(ownership, id, out value);
+            {
+                NeoValueNode? node = null;
+                value = ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
+                return value is not null;
+            }
             NoteValueRead(id);
             value = candidateReadPlan.Resolve(ownership, id);
             return value is not null;
@@ -1957,20 +1992,26 @@ namespace NeoCompose.Runtime
         /// back rather than through an out parameter, which would cost a GC
         /// write barrier on every read.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            // Only a replay stages default rows: skip the call otherwise.
-            if (replayDefaultGraph is not null && TryGetReplayDefaultRow(id, out MemberValue? staged))
-                return staged;
+            if (RequiresObservation(id, node))
+                return ReadObservedValue(ownership, id, ref node);
+            if (node is not { live: true })
+                node = ValueNode(id);
+            return CommittedRow(ownership, id, node);
+        }
+
+        private MemberValue? ReadObservedValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
+        {
             if (candidateReplay is not null || candidateReadPlan is not null)
             {
                 TryGetValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            NoteValueRead(id);
-            if (node is not { live: true })
-                node = ValueNode(id);
-            return CommittedRow(ownership, id, node);
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+                return staged;
+            return ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
         }
 
         /// <summary>
@@ -1981,6 +2022,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadOwnRow(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
+            if (node is { live: true } && ownership != NeoValueOwnership.Asset && !RequiresObservation(id, node))
+                return StoredRow(node, ownership);
             if (candidateReplay is not null || candidateReadPlan is not null)
             {
                 return (ownership == NeoValueOwnership.Asset || HasWritableValue(ownership, id))
@@ -1988,13 +2031,15 @@ namespace NeoCompose.Runtime
                         ? overlaid
                         : null;
             }
-            if (node is not { live: true })
-                node = ValueNode(id);
+            // Resolve visibility before selecting the entry. A retained
+            // snapshot is only a fallback when its store no longer has it.
+            if (BindForRead(id, ref node, ownership) is { } pending)
+                return pending;
             MemberValue? row = ownership == NeoValueOwnership.Asset
                 ? CommittedRow(ownership, id, node)
                 : StoredRow(node, ownership);
-            if (row is not null || ownership == NeoValueOwnership.Asset)
-                NoteValueRead(id);
+            if (readScopes != 0 && (row is not null || ownership == NeoValueOwnership.Asset))
+                CaptureCommittedRead(id);
             return row;
         }
 
@@ -3591,7 +3636,7 @@ namespace NeoCompose.Runtime
 
         private MemberValue? ReadCommittedOverlay(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            NoteValueRead(id);
+            NoteValueRead(id, node);
             // A physical row wins over every lower layer, including a tombstone
             // that masks them. A member keeps the answer until its next change.
             if (node is not { live: true })
@@ -5230,7 +5275,7 @@ namespace NeoCompose.Runtime
                         && TryInferMemberForValueId(obj.id, out Member? owner)
                         && TryResolveDictionaryKeyMember(owner, obj) is not null;
             }
-            return parent is ArrayMemberValue array && System.Array.IndexOf(array.value ?? System.Array.Empty<string>(), childId) >= 0;
+            return parent is ArrayMemberValue array && ArrayHolds(array, childId);
         }
 
         private bool TryFindContainerOwnership(string id, NeoValueOwnership childOwnership, out NeoValueOwnership ownership)
@@ -5492,7 +5537,7 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        private static bool MightReferenceChildValueId(
+        private bool MightReferenceChildValueId(
             MemberValue parent,
             string childValueId)
         {
@@ -5504,7 +5549,7 @@ namespace NeoCompose.Runtime
                         return true;
                     return ConstructorArgsReference(obj, childValueId);
                 case ArrayMemberValue arr when arr.value is not null:
-                    return System.Array.IndexOf(arr.value, childValueId) >= 0;
+                    return ArrayHolds(arr, childValueId);
                 default:
                     return false;
             }
@@ -5892,11 +5937,46 @@ namespace NeoCompose.Runtime
             List<(string valueId, Member member)>? found = null)
         {
             if (virtualValueIdsByRoot.TryGetValue(rootId, out var ids))
-                foreach (string id in ids)
-                    if (plan.TryGetWritable(sourceOwnership, id, out _)
-                        && TryInferMemberForValueId(id, out Member? member)
-                        && ChildOwnership(member, targetOwnership) == targetOwnership)
-                        (found ??= new()).Add((id, member!));
+            {
+                // For a disjoint expansion only pins and overrides staged by
+                // this plan can move. A different overlay or a read capture
+                // must still see the full set of defaults.
+                if (sourceOwnership == NeoValueOwnership.Session && ReadsWithoutCapture
+                    && (scriptWriteBatch == null || ReferenceEquals(scriptWriteBatch, plan.HeldBy))
+                    && footprintPins.TryGetValue(rootId, out var pins)
+                    && pins.Count + plan.Rows.Count < ids.Count)
+                {
+                    var candidates = RentIdList();
+                    try
+                    {
+                        candidates.AddRange(pins);
+                        foreach (var pair in plan.Rows)
+                            if (pair.Key.ownership == sourceOwnership && pair.Value != null
+                                && ids.Contains(pair.Key.id) && !pins.Contains(pair.Key.id))
+                                candidates.Add(pair.Key.id);
+                        foreach (string id in candidates)
+                            Consider(id);
+                    }
+                    finally
+                    {
+                        ReturnIdList(candidates);
+                    }
+                }
+                else
+                {
+                    foreach (string id in ids)
+                        Consider(id);
+                }
+            }
+
+            void Consider(string id)
+            {
+                if (plan.TryGetWritable(sourceOwnership, id, out _)
+                    && TryInferMemberForValueId(id, out Member? member)
+                    && ChildOwnership(member, targetOwnership) == targetOwnership)
+                    (found ??= new()).Add((id, member!));
+            }
+
             if (nestedReplayRootsByOwner.TryGetValue(rootId, out var nested))
                 foreach (string id in nested)
                     found = WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, id, found);
@@ -7765,7 +7845,7 @@ namespace NeoCompose.Runtime
                 TryGetWritableValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            NoteValueRead(id);
+            NoteValueRead(id, node);
             if (ownership == NeoValueOwnership.Asset)
                 return null;
             if (node is not { live: true })
@@ -7856,15 +7936,293 @@ namespace NeoCompose.Runtime
             };
         }
 
-        // Published snapshots never change under an iterator. An edit to
-        // an entry can also hide the same id in a lower store.
-        private long userMembershipRevision;
+        // Immutable chunks keep an iterator's order stable across edits.
+        // Count is stored at every branch, so neither an index read nor an
+        // edit needs to enumerate entries that precede it.
+        internal sealed class Membership : IReadOnlyList<string>
+        {
+            private const int Chunk = 64;
+            private readonly string[]? items;
+            private readonly Membership? left;
+            private readonly Membership? right;
+            private readonly int height;
+            private readonly string maximum;
+            public int Count
+            {
+                get;
+            }
+
+            internal Membership(List<string> sorted) : this(sorted, 0, sorted.Count) { }
+
+            private Membership(List<string> sorted, int start, int count)
+            {
+                Count = count;
+                maximum = count == 0 ? string.Empty : sorted[start + count - 1];
+                if (count <= Chunk)
+                {
+                    items = new string[count];
+                    sorted.CopyTo(start, items, 0, count);
+                    return;
+                }
+                int half = count / 2;
+                left = new Membership(sorted, start, half);
+                right = new Membership(sorted, start + half, count - half);
+                height = 1 + System.Math.Max(left.height, right.height);
+            }
+
+            private Membership(string[] values)
+            {
+                items = values;
+                Count = values.Length;
+                maximum = Count == 0 ? string.Empty : values[Count - 1];
+            }
+
+            private Membership(Membership first, Membership second)
+            {
+                left = first;
+                right = second;
+                height = 1 + System.Math.Max(first.height, second.height);
+                Count = first.Count + second.Count;
+                maximum = second.maximum;
+            }
+
+            public string this[int index] => items != null ? items[index]
+                : index < left!.Count ? left[index] : right![index - left.Count];
+
+            public IEnumerator<string> GetEnumerator()
+            {
+                Stack<Membership>? stack = null;
+                var page = this;
+                while (true)
+                {
+                    while (page.items == null)
+                    {
+                        (stack ??= new(height)).Push(page.right!);
+                        page = page.left!;
+                    }
+                    foreach (var id in page.items)
+                        yield return id;
+                    if (stack == null || stack.Count == 0)
+                        yield break;
+                    page = stack.Pop();
+                }
+            }
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+            internal void CopyTo(object?[] target, int offset = 0)
+            {
+                if (items != null)
+                {
+                    System.Array.Copy(items, 0, target, offset, Count);
+                    return;
+                }
+                left!.CopyTo(target, offset);
+                right!.CopyTo(target, offset + left.Count);
+            }
+
+            // Point edits copy only a search path. When a transaction edits
+            // much of a list, merge its sorted changes once instead of making
+            // a new snapshot for every intermediate state nobody can read.
+            internal Membership Apply(NeoClient client, string container, HashSet<string> changed,
+                NeoWritePlan? plan, HashSet<string>? excluded = null)
+            {
+                if (changed.Count < 3 || changed.Count < Count / 8)
+                {
+                    var next = this;
+                    foreach (string id in changed)
+                        if (excluded?.Contains(id) != true)
+                            next = next.Set(id, client.MemberVisible(container, id, plan));
+                    return next;
+                }
+                var visible = client.RentIdList();
+                var result = client.RentIdList();
+                try
+                {
+                    foreach (string id in changed)
+                        if (excluded?.Contains(id) != true && client.MemberVisible(container, id, plan))
+                            visible.Add(id);
+                    visible.Sort(System.StringComparer.Ordinal);
+                    int i = 0;
+                    bool different = false;
+                    foreach (var id in this)
+                    {
+                        while (i < visible.Count && string.CompareOrdinal(visible[i], id) < 0)
+                        {
+                            result.Add(visible[i++]);
+                            different = true;
+                        }
+                        if (i < visible.Count && visible[i] == id)
+                            i++;
+                        else if (changed.Contains(id))
+                        {
+                            different = true;
+                            continue;
+                        }
+                        result.Add(id);
+                    }
+                    if (!different && i == visible.Count)
+                        return this;
+                    while (i < visible.Count)
+                        result.Add(visible[i++]);
+                    return result.Count == 0 ? Empty : new Membership(result);
+                }
+                finally
+                {
+                    client.ReturnIdList(visible);
+                    client.ReturnIdList(result);
+                }
+            }
+
+            internal static readonly Membership Empty = new(System.Array.Empty<string>());
+
+            internal Membership Set(string id, bool present)
+            {
+                if (items != null)
+                {
+                    int index = System.Array.BinarySearch(items, id, System.StringComparer.Ordinal);
+                    if ((index >= 0) == present)
+                        return this;
+                    if (!present && Count == 1)
+                        return Empty;
+                    if (present && Count == Chunk)
+                    {
+                        var split = new List<string>(Count + 1);
+                        split.AddRange(items);
+                        split.Insert(~index, id);
+                        return new Membership(split);
+                    }
+                    int prefix = present ? ~index : index;
+                    var changed = new string[Count + (present ? 1 : -1)];
+                    System.Array.Copy(items, changed, prefix);
+                    if (present)
+                        changed[prefix] = id;
+                    int tail = prefix + (present ? 0 : 1);
+                    System.Array.Copy(items, tail, changed, prefix + (present ? 1 : 0), Count - tail);
+                    return new Membership(changed);
+                }
+                bool before = string.CompareOrdinal(id, left!.maximum) <= 0;
+                var a = before ? left.Set(id, present) : left;
+                var b = before ? right! : right!.Set(id, present);
+                if (a == left && b == right)
+                    return this;
+                if (a.Count == 0 || b.Count == 0)
+                    return a.Count == 0 ? b : a;
+                // One insertion or removal changes the height by at most one.
+                if (a.height > b.height + 1)
+                {
+                    var inner = a.right!;
+                    return a.left!.height >= inner.height
+                        ? new Membership(a.left, new Membership(inner, b))
+                        : new Membership(new Membership(a.left, inner.left!), new Membership(inner.right!, b));
+                }
+                if (b.height > a.height + 1)
+                {
+                    var inner = b.left!;
+                    return b.right!.height >= inner.height
+                        ? new Membership(new Membership(a, inner), b.right)
+                        : new Membership(new Membership(a, inner.left!), new Membership(inner.right!, b.right));
+                }
+                return new Membership(a, b);
+            }
+        }
+
+        private sealed class MembershipIndex
+        {
+            internal Membership Snapshot;
+            internal InlineMembership? Inline;
+            internal HashSet<string>? Pending;
+            internal MembershipIndex(Membership snapshot) => Snapshot = snapshot;
+        }
+
+        // An inline prefix retains declaration order. Stamped additions
+        // follow it in ordinal order. Both halves survive iterator escape.
+        private sealed class InlineMembership : IReadOnlyList<string>
+        {
+            internal readonly string[] Source;
+            internal readonly HashSet<string> Included;
+            private readonly Membership tail;
+
+            internal InlineMembership(string[] source, HashSet<string> included, Membership tail)
+            {
+                Source = source;
+                Included = included;
+                this.tail = tail;
+            }
+
+            internal InlineMembership Apply(NeoClient client, string container, HashSet<string> changed,
+                Membership previous, Membership snapshot)
+            {
+                var next = ReferenceEquals(tail, previous) && !changed.Overlaps(Included)
+                    ? snapshot : tail.Apply(client, container, changed, null, Included);
+                return ReferenceEquals(next, tail) ? this : new InlineMembership(Source, Included, next);
+            }
+
+            internal IReadOnlyList<string> Entries => tail.Count == 0 ? Source : this;
+
+            public int Count => Source.Length + tail.Count;
+            public string this[int index] => index < Source.Length ? Source[index] : tail[index - Source.Length];
+
+            public IEnumerator<string> GetEnumerator()
+            {
+                foreach (string id in Source)
+                    yield return id;
+                foreach (string id in tail)
+                    yield return id;
+            }
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        private bool hasInlineMembership;
+
+        // Inline ids have no container stamp. Losing an entry invalidates
+        // only lists with an actual reverse edge to that row.
+        private void ForgetInlineMembership(string id)
+        {
+            if (hasInlineMembership)
+            {
+                using var parents = new PlacementParents(this, id);
+                foreach (var parent in parents.Ids)
+                    if (membershipSnapshots.TryGetValue(parent, out var index) && index.Inline?.Included.Contains(id) == true)
+                        index.Inline = null;
+            }
+            foreach (var save in attachedSaveClients)
+                save.ForgetInlineMembership(id);
+        }
+
         private int membershipEpoch;
-        private readonly Dictionary<string, List<string>> membershipSnapshots = new(System.StringComparer.Ordinal);
+        private readonly Dictionary<string, MembershipIndex> membershipSnapshots = new(System.StringComparer.Ordinal);
+
+        internal void IndexChangedMember(NeoWritePlan plan, string id, string? proposed)
+        {
+            Add(proposed);
+            Add(sessionContainerByRow.GetValueOrDefault(id));
+            Add(saveContainerByRow.GetValueOrDefault(id));
+            Add(userSource.userContainerByRow.GetValueOrDefault(id));
+            Add(authoredContainerByRow.GetValueOrDefault(id));
+            Add(virtualContainerByRow.GetValueOrDefault(id));
+            Add(AttachedUserClient?.virtualContainerByRow.GetValueOrDefault(id));
+
+            void Add(string? container)
+            {
+                if (string.IsNullOrEmpty(container))
+                    return;
+                plan.IndexMember(container!, id);
+            }
+        }
+
+        private void ChangeMembership(string container, string id)
+        {
+            if (membershipSnapshots.TryGetValue(container, out var index))
+                (index.Pending ??= new(System.StringComparer.Ordinal)).Add(id);
+            foreach (var save in attachedSaveClients)
+                save.ChangeMembership(container, id);
+        }
 
         private void ForgetMembership(string id)
         {
-            if (membershipSnapshots.Count == 0)
+            if (membershipSnapshots.Count == 0 && attachedSaveClients.Count == 0)
                 return;
             Forget(sessionContainerByRow);
             Forget(saveContainerByRow);
@@ -7877,7 +8235,7 @@ namespace NeoCompose.Runtime
             void Forget(Dictionary<string, string> byRow)
             {
                 if (byRow.TryGetValue(id, out string? container))
-                    membershipSnapshots.Remove(container);
+                    ChangeMembership(container, id);
             }
         }
 
@@ -7893,7 +8251,7 @@ namespace NeoCompose.Runtime
                 byContainer[containerId] = members;
             }
             if (members.Add(rowId))
-                membershipSnapshots.Remove(containerId);
+                ChangeMembership(containerId, rowId);
             byRow[rowId] = containerId;
         }
 
@@ -7928,6 +8286,8 @@ namespace NeoCompose.Runtime
             IndexCopiedListeners(ownership, value.id, value.copiedChangeListeners);
             NoteEffectRowChange(ownership, value.id, value);
             TrackFootprintPin(value.id);
+            if (value.IsRemoved)
+                ForgetInlineMembership(value.id);
             SyncStoredValueNode(ownership, value, node, fromSession);
             bool inserted = fromSession || fresh;
             if (!inserted || value is ObjectMemberValue or ArrayMemberValue || value.comparer is not null)
@@ -7935,7 +8295,7 @@ namespace NeoCompose.Runtime
             if (!inserted || value is ObjectMemberValue)
                 IndexLookupBindingRow(ownership, value.id, value);
             var (byContainer, byRow) = MembershipMaps(ownership);
-            if (!inserted && membershipSnapshots.Count != 0)
+            if (!inserted)
                 ForgetMembership(value.id);
             if (!inserted && byRow.TryGetValue(value.id, out var previousContainerId)
                 && previousContainerId != value.containerId)
@@ -7988,6 +8348,8 @@ namespace NeoCompose.Runtime
             if (ownership == NeoValueOwnership.Session)
                 sharedValueIds.Remove(id);
             var (byContainer, byRow) = MembershipMaps(ownership);
+            membershipSnapshots.Remove(id);
+            ForgetInlineMembership(id);
             ForgetMembership(id);
             if (byRow.TryGetValue(id, out var containerId))
             {
@@ -8278,7 +8640,7 @@ namespace NeoCompose.Runtime
                     {
                         members.Remove(rowId);
                     }
-                    membershipSnapshots.Remove(containerId);
+                    ChangeMembership(containerId, rowId);
                     authoredContainerByRow.Remove(rowId);
                 }
                 data.values.Remove(rowId);
@@ -8474,38 +8836,140 @@ namespace NeoCompose.Runtime
             return LiveContainerEntries(containerValueId, order);
         }
 
-        private bool ReadsCommittedMembership => candidateReadPlan == null && candidateReplay == null
+        internal IReadOnlyList<string> JoinedEntries(ArrayMemberValue list)
+        {
+            string[] source = list.value!;
+            var joined = GetUnorderedListEntryIds(list.id);
+            if (source.Length == 0)
+                return joined;
+
+            MembershipIndex? index = null;
+            if (joined is Membership && candidateReadPlan == null
+                && membershipSnapshots.TryGetValue(list.id, out index)
+                && index.Inline is { } cached && ReferenceEquals(cached.Source, source))
+            {
+                if (readScopes != 0)
+                    NoteValueReads(source);
+                return cached.Entries;
+            }
+
+            // Only cache a complete, live prefix. A missing row can appear
+            // later without a stamp, including during candidate replay.
+            var seen = RentIdSet();
+            bool retained = false;
+            try
+            {
+                List<string>? filtered = null;
+                for (int i = 0; i < source.Length; i++)
+                {
+                    string id = source[i];
+                    if (!string.IsNullOrEmpty(id) && seen.Add(id) && ResolveValueRow(id) is { IsRemoved: false })
+                    {
+                        filtered?.Add(id);
+                        continue;
+                    }
+                    if (filtered == null)
+                    {
+                        filtered = new List<string>(source.Length);
+                        for (int j = 0; j < i; j++)
+                            filtered.Add(source[j]);
+                    }
+                }
+                if (filtered == null && index != null)
+                {
+                    var tail = index.Snapshot;
+                    if (tail.Count != 0)
+                        foreach (string id in source)
+                            tail = tail.Set(id, false);
+                    hasInlineMembership = true;
+                    index.Inline = new InlineMembership(source, seen, tail);
+                    retained = true;
+                    return index.Inline.Entries;
+                }
+                foreach (string id in joined)
+                    if (seen.Add(id))
+                        (filtered ??= new List<string>(source)).Add(id);
+                return filtered is null ? source : filtered;
+            }
+            finally
+            {
+                if (!retained)
+                    ReturnIdSet(seen);
+            }
+        }
+
+        private bool UsesMembershipIndex => candidateReplay == null
             && replayDefaultGraph == null && departedReads == DepartedReads.None
-            && scriptWriteBatch == null && SetRemovals == null && !isReplayingVirtualInstance
+            && SetRemovals == null && !isReplayingVirtualInstance
             && ActiveScriptContext?.allocationTracker.HasDetachedEntries != true;
 
         // Reference identity is the version of an unordered list. Its array row
         // alone cannot tell whether the membership changed.
-        internal object? MembershipVersion(string id) =>
-            ReadsCommittedMembership && membershipEpoch == data.valuesEpoch
-                && (AttachedUserClient == null || AttachedUserClient.NodeRevision == userMembershipRevision)
-                ? membershipSnapshots.GetValueOrDefault(id) : null;
+        internal object? MembershipVersion(MemberValue source)
+        {
+            if (!UsesMembershipIndex || candidateReadPlan != null || membershipEpoch != data.valuesEpoch
+                || !membershipSnapshots.TryGetValue(source.id, out var index))
+                return null;
+            if (index.Pending is { Count: > 0 })
+                LiveContainerEntries(source.id);
+            if (source is ArrayMemberValue { value: { Length: > 0 } inline })
+                return ReferenceEquals(index.Inline?.Source, inline) ? index.Inline : null;
+            return index.Snapshot;
+        }
+
+        // Resolve only changed edges. A null stamp can inherit membership
+        // from a lower store, while a tombstone hides it in every store.
+        internal bool MemberVisible(string container, string id, NeoWritePlan? plan)
+        {
+            MemberValue? row = plan == null ? PeekValueRow(id) : plan.Resolve(id);
+            if (row == null || row.IsRemoved)
+                return false;
+            if (!string.IsNullOrEmpty(row.containerId))
+                return row.containerId == container;
+            if (plan?.DetachedObjects?.ContainsKey(id) == true)
+                return false;
+            return authoredContainerByRow.GetValueOrDefault(id) == container
+                || virtualContainerByRow.GetValueOrDefault(id) == container
+                || AttachedUserClient?.virtualContainerByRow.GetValueOrDefault(id) == container
+                || Holds(sessionContainerByRow, NeoValueOwnership.Session)
+                || Holds(saveContainerByRow, NeoValueOwnership.Save)
+                || Holds(userSource.userContainerByRow, NeoValueOwnership.User);
+
+            bool Holds(Dictionary<string, string> map, NeoValueOwnership scope) =>
+                map.GetValueOrDefault(id) == container
+                    && (plan == null || !plan.Rows.TryGetValue((scope, id), out var staged) || staged?.containerId == container);
+        }
 
         // The caller has already resolved a non-null list in the active view.
         private IReadOnlyList<string> LiveContainerEntries(string containerValueId, IComparer<string>? order = null)
         {
-            // Candidate plans, departures and pending writes have their
-            // own visibility rules. Only retain complete, committed joins.
-            bool committed = order == null && ReadsCommittedMembership;
-            // Partition replacement and a shared User store can change membership
-            // outside this client's own row index updates.
-            if (committed && (membershipEpoch != data.valuesEpoch
-                || AttachedUserClient is { } user && userMembershipRevision != user.NodeRevision))
+            // Script batches stage their collections separately. An unrelated
+            // pending write cannot change the membership of this container.
+            bool indexed = order == null && UsesMembershipIndex;
+            if (indexed)
             {
-                membershipSnapshots.Clear();
-                membershipEpoch = data.valuesEpoch;
-                userMembershipRevision = AttachedUserClient?.NodeRevision ?? 0;
-            }
-            if (committed && membershipSnapshots.TryGetValue(containerValueId, out var snapshot))
-            {
-                if (CapturesValueReads || ActiveSequenceOwners != null)
-                    NoteValueReads(snapshot);
-                return snapshot;
+                if (membershipEpoch != data.valuesEpoch)
+                {
+                    membershipSnapshots.Clear();
+                    membershipEpoch = data.valuesEpoch;
+                }
+                if (!membershipSnapshots.TryGetValue(containerValueId, out var index))
+                {
+                    // Build the base once, even when the first read is from a
+                    // candidate. A membership read consumes the container;
+                    // entry contents are tracked only when actually read.
+                    index = new MembershipIndex(BuildMembership(containerValueId));
+                    membershipSnapshots[containerValueId] = index;
+                }
+                if (index.Pending is { Count: > 0 } pending)
+                {
+                    var previous = index.Snapshot;
+                    index.Snapshot = previous.Apply(this, containerValueId, pending, null);
+                    index.Inline = index.Inline?.Apply(this, containerValueId, pending, previous, index.Snapshot);
+                    pending.Clear();
+                }
+                return candidateReadPlan is { StagesOnlyLeaves: false } plan
+                    ? plan.MembershipFor(containerValueId, index.Snapshot) : index.Snapshot;
             }
             int capacity = authoredEntriesByContainer.TryGetValue(containerValueId, out var authored) ? authored.Count : 0;
             if (saveEntriesByContainer.TryGetValue(containerValueId, out var saved))
@@ -8538,16 +9002,46 @@ namespace NeoCompose.Runtime
                         members.Add(memberId);
                     }
                 }
-                committed &= seen.Count == members.Count;
             }
             finally
             {
                 ReturnIdSet(seen);
             }
             members.Sort(order ?? System.StringComparer.Ordinal);
-            if (committed && members.Count != 0)
-                membershipSnapshots[containerValueId] = members;
             return members;
+        }
+
+        private Membership BuildMembership(string container)
+        {
+            var ids = RentIdSet();
+            try
+            {
+                Include(authoredEntriesByContainer);
+                Include(virtualEntriesByContainer);
+                if (AttachedUserClient is { } user)
+                    Include(user.virtualEntriesByContainer);
+                Include(saveEntriesByContainer);
+                Include(sessionEntriesByContainer);
+                Include(userSource.userEntriesByContainer);
+                if (ids.Count == 0)
+                    return Membership.Empty;
+                var live = new List<string>(ids.Count);
+                foreach (string id in ids)
+                    if (MemberVisible(container, id, null))
+                        live.Add(id);
+                live.Sort(System.StringComparer.Ordinal);
+                return new Membership(live);
+            }
+            finally
+            {
+                ReturnIdSet(ids);
+            }
+
+            void Include(Dictionary<string, HashSet<string>> map)
+            {
+                if (map.TryGetValue(container, out var entries))
+                    ids.UnionWith(entries);
+            }
         }
 
         private void CollectLiveMembers(
@@ -8590,41 +9084,8 @@ namespace NeoCompose.Runtime
         /// can distinguish "explicitly removed" from "absent".</summary>
         internal MemberValue? ResolveValueRow(string valueId)
         {
-            if (TryGetReplayDefaultRow(valueId, out MemberValue? staged))
-                return staged;
-
-            if (candidateReplay?.Allocations.TryGetValue(valueId, out MemberValue? allocated) == true)
-                return allocated;
-
-            NoteValueRead(valueId);
-            if (candidateReadPlan is not null)
-                return candidateReadPlan.Resolve(valueId);
-            NeoValueNode? node = ValueNode(valueId);
-            return node?.session
-                ?? node?.save
-                ?? node?.user
-                ?? node?.Asset(data)
-                ?? CommittedVirtualRow(valueId, node);
-        }
-
-        /// <summary>
-        /// <see cref="ResolveValueRow(string)"/> through a node the caller
-        /// keeps. Overlays and replays take the id path.
-        /// </summary>
-        internal MemberValue? ResolveValueRow(string valueId, ref NeoValueNode? node)
-        {
-            if (TryGetReplayDefaultRow(valueId, out MemberValue? staged))
-                return staged;
-            if (candidateReplay is not null || candidateReadPlan is not null)
-                return ResolveValueRow(valueId);
-            NoteValueRead(valueId);
-            if (node is not { live: true })
-                node = ValueNode(valueId);
-            return node?.session
-                ?? node?.save
-                ?? node?.user
-                ?? node?.Asset(data)
-                ?? CommittedVirtualRow(valueId, node);
+            NeoValueNode? node = null;
+            return ReadValue(valueId, ref node);
         }
 
         /// <summary>Moves whenever any partition loads or unloads.</summary>
@@ -9410,10 +9871,10 @@ namespace NeoCompose.Runtime
             IdBuffer? capture = getterReadCapture;
             // The run's own reads and node dependencies are suspended with
             // its full reads.
-            IdBuffer? own = getterOwnReadCapture;
+            bool edges = captureEdges;
             List<DependencyEdge>? deps = getterDepCapture;
             getterReadCapture = null;
-            getterOwnReadCapture = null;
+            captureEdges = false;
             getterDepCapture = null;
             try
             {
@@ -9424,7 +9885,7 @@ namespace NeoCompose.Runtime
             finally
             {
                 getterReadCapture = capture;
-                getterOwnReadCapture = own;
+                captureEdges = edges;
                 getterDepCapture = deps;
             }
         }

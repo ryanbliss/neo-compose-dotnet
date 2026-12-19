@@ -63,7 +63,8 @@ namespace NeoCompose.Runtime
         internal void ObserveScriptWrites()
         {
             client.SetRemovals?.Observe(boundValue?.id);
-            client.ObserveHostRead(boundValue?.id);
+            if (boundValue is { } row && client.HasPendingScriptWrites)
+                client.ObserveScriptWrites(row.id, HeldValueNode(row.id));
         }
 
         internal int? PendingSetCount => client.SetRemovals?.CountFor(ownership, boundValue?.id);
@@ -1095,7 +1096,7 @@ namespace NeoCompose.Runtime
                 return bound;
             }
             if (client.HasWritableValue(ownership, row.id))
-                return client.DefersGlobalizationWrites ? row : client.PublishHeldPayloadWrite(ownership, row) ?? row;
+                return client.InScriptWrites ? row : client.PublishHeldPayloadWrite(ownership, row) ?? row;
             client.EnsureWritableShadow(ownership, row.id);
             RefreshCommittedValue();
             return (MemberValue?)value ?? row;

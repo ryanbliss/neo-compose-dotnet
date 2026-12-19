@@ -62,6 +62,25 @@ namespace NeoCompose.Tests
             Assert.AreEqual("garden", AreaId(client, "rock", typeArguments: garden));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PlacementOffsetIgnoresSiblingMembership(bool warm)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildGetAreaProjectData());
+            client.SetWritableValues(NeoValueOwnership.Save, SpawnedObject("rock", "objects-link-objects"));
+            if (warm)
+                _ = client.GetGridLookupCache("town-grid").Primitive.PlacementGraph;
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "rock", "offset", NeoValueOwnership.Save);
+            var prior = client.BeginGetterReadCapture();
+            Assert.AreEqual("town-grid", client.WorldPlacementOffset("rock").gridId);
+            client.MemoizeGetter(key, 0, null, client.EndGetterReadCapture(prior));
+            client.SetWritableValues(NeoValueOwnership.Save, SpawnedObject("sibling", "objects-link-objects"));
+            Assert.IsNotNull(client.FindMemoizedGetter(key));
+            Despawn(client, "rock");
+            Assert.IsNull(client.FindMemoizedGetter(key));
+            Assert.IsNull(client.WorldPlacementOffset("rock").gridId);
+        }
+
         [Test]
         public void GetArea_GetterKeepsItsMemoUntilTheReceiversOwnersChange()
         {

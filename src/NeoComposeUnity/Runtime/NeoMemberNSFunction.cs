@@ -1234,7 +1234,7 @@ namespace NeoCompose.Runtime
         {
             var parameters = function.ArgumentTypes;
             int i = 0;
-            if (client.PendingScriptWrites == null && !client.HoldsScriptAliases)
+            if (!client.HoldsScriptAliases)
             {
                 for (; i < site.args.Length; i++)
                 {
@@ -1256,7 +1256,7 @@ namespace NeoCompose.Runtime
                         if (!(copy is NeoScriptObject { attachedId: null } clone && clone.client == client || NSGetterEvaluator.IsRowRecord(copy, ctx)))
                             copy = NeoScriptValueMarshaller.Normalize(client, ctx.valueOwnership, copy, param, ctx, in function.Subjects[i + 1]);
                         frame.SetParameter(i + 2, copy);
-                        if (client.PendingScriptWrites != null || client.HoldsScriptAliases)
+                        if (client.HoldsScriptAliases)
                         {
                             i++;
                             break;
@@ -1289,7 +1289,7 @@ namespace NeoCompose.Runtime
                         if (cell is not NeoVector2Value)
                             cell = NeoScriptValueMarshaller.Normalize(client, ctx.valueOwnership, cell, param, ctx, in function.Subjects[i + 1]);
                         frame.SetParameter(i + 2, cell);
-                        if (client.PendingScriptWrites != null || client.HoldsScriptAliases)
+                        if (client.HoldsScriptAliases)
                         {
                             i++;
                             break;
@@ -1365,7 +1365,7 @@ namespace NeoCompose.Runtime
                     value = args[i];
                 }
                 else if (!hostBoundary && argument.mode != NeoParameterModeKind.Out && site.args[i] is VariablePointer v
-                    && client.PendingScriptWrites == null && !client.HoldsScriptAliases && siteScope!.TryReadOwnValue(v, out var own)
+                    && !client.HoldsScriptAliases && siteScope!.TryReadOwnValue(v, out var own)
                     && (own == null || own is NeoScriptObject { attachedId: null } || NSGetterEvaluator.MatchesCallReceiver(own, ctx, null)))
                     value = own;
                 else if (argument.type == MemberKind.Vector2Int && argumentTypes[i].type == MemberKind.Vector2Int

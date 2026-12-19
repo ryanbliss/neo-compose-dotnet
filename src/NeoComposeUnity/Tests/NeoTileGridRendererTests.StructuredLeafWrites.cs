@@ -77,6 +77,9 @@ namespace NeoCompose.Tests
                 {
                     var next = new NumberMemberValue { id = $"shade-{i}", value = 1 };
                     Assert.IsTrue(client.TryWriteLeaf(NeoValueOwnership.Save, next, member, "value"));
+                    Assert.AreSame(next, client.ResolveValueRow(next.id));
+                    Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, next.id, out MemberValue? pending));
+                    Assert.AreSame(next, pending);
                     client.CommitScriptWritesForGrid();
                     Assert.AreEqual(0, publications);
                 }
@@ -90,6 +93,31 @@ namespace NeoCompose.Tests
             Assert.AreSame(graph, cache.Primitive.PlacementGraph);
             Assert.AreSame(objects, cache.ObjectRecords(ObjectsLayerClassId));
             Assert.AreSame(tiles, cache.TileRecords(BackgroundLayerClassId));
+        }
+
+        [Test]
+        public void GridReadsLeaveUnrelatedStructuralChangesPending()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var cache = client.GetGridLookupCache("town-grid");
+            var objects = cache.ObjectRecords(ObjectsLayerClassId);
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("inventory")!;
+                batch.Stage(_ => batch.Plan.Set(NeoValueOwnership.Save,
+                    new ArrayMemberValue { id = "inventory", value = System.Array.Empty<string>() }));
+                var plan = batch.Plan;
+                client.CommitScriptWritesForGrid();
+                Assert.IsFalse(plan.Installed);
+                Assert.AreSame(objects, cache.ObjectRecords(ObjectsLayerClassId));
+                Assert.IsFalse(plan.Installed);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.IsInstanceOf<ArrayMemberValue>(client.ResolveValueRow("inventory"));
         }
 
         [Test]
@@ -207,6 +235,38 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ComponentEditsToTwoRowsPublishTogetherWithoutAPlan()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var ids = new[] { "point-a", "point-b" };
+            foreach (var id in ids)
+                client.AddSaveValue(id, new Vector2MemberValue { id = id, value = new NeoVector2Value() });
+            int plans = 0;
+            client.OnWritableValuesPublished += (_, _) => plans++;
+            long revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                foreach (var id in ids)
+                {
+                    var row = new Vector2MemberValue { id = id, value = new NeoVector2Value { x = 3 } };
+                    NeoValueNode? node = null;
+                    Assert.IsTrue(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
+                    client.WriteStructuredLeaf(NeoValueOwnership.Save, row, node!);
+                }
+                Assert.AreEqual(revision, client.WriteRevision);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.Zero(plans);
+            Assert.AreEqual(revision + 1, client.WriteRevision);
+            foreach (var id in ids)
+                Assert.AreEqual(3, ((Vector2MemberValue)client.ResolveValueRow(id)!).value!.x);
+        }
+
+        [Test]
         public void PlacedObjectFieldOutsideItsPlacementWritesAsALeaf()
         {
             var data = BuildClassBackedTileGridProjectData();
@@ -227,6 +287,32 @@ namespace NeoCompose.Tests
 
             Assert.AreEqual(revision + 1, client.WriteRevision);
             Assert.AreEqual(4, ((Vector2MemberValue)client.ResolveValueRow("shop-1-sort-point")!).value!.x);
+
+            revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    var staged = (Vector2MemberValue)client.CloneRowForWrite(client.ReadValue(
+                        NeoValueOwnership.Save, next.id, ref node)!);
+                    Assert.IsTrue(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, staged, ref node));
+                    if (i == 0)
+                        staged.value!.x = 6;
+                    else
+                        staged.value!.y = 7;
+                    client.WriteStructuredLeaf(NeoValueOwnership.Save, staged, node!);
+                }
+                Assert.AreEqual(revision, client.WriteRevision);
+                Assert.AreEqual(4, next.value!.x);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            var result = (Vector2MemberValue)client.ResolveValueRow(next.id)!;
+            Assert.AreEqual(6, result.value!.x);
+            Assert.AreEqual(7, result.value!.y);
         }
 
         /// <summary>Asks before a field write of <paramref name="rowId"/>, which must change nothing.</summary>

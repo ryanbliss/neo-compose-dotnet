@@ -15,20 +15,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? origin;
 
         private static readonly object NullKey = new();
-        private OrderedMap<object, object?>? order;
-        private OrderedMap<object, object?> Entries
-        {
-            get
-            {
-                if (order == null)
-                {
-                    order = new(NeoReferenceEqualityComparer.Instance);
-                    foreach (var pair in Table!.LiveEntries())
-                        order.Add(pair.Key ?? NullKey, pair.Key);
-                }
-                return order;
-            }
-        }
+        private readonly OrderedMap<object, object?>? order;
         internal readonly NeoHashTable<object?, object?>? Table;
         internal readonly NSGetterEvaluator.BoundEquality? Equality;
         private Dictionary<object, Action<object?>>? validations;
@@ -46,24 +33,19 @@ namespace NeoCompose.Runtime.NeoScript
             order = new OrderedMap<object, object?>(comparer);
         }
 
-        internal RuntimeSet(NeoHashTable<object?, object?> table, NSGetterEvaluator.BoundEquality equality, IEnumerable<object?>? order = null)
+        internal RuntimeSet(NeoHashTable<object?, object?> table, NSGetterEvaluator.BoundEquality equality)
         {
             Source = Array.Empty<object?>();
             Table = table;
             Equality = equality;
-            if (order is null or RuntimeSet { order: null })
-                return;
-            this.order = new(NeoReferenceEqualityComparer.Instance);
-            foreach (object? key in order)
-                this.order.Add(key ?? NullKey, key);
         }
 
-        internal int Count => Table?.Count ?? Entries.Count;
-        internal bool Contains(object? key) => Table?.Contains(key) ?? Entries.Contains(key ?? NullKey);
+        internal int Count => Table?.Count ?? order!.Count;
+        internal bool Contains(object? key) => Table?.Contains(key) ?? order!.Contains(key ?? NullKey);
         internal bool TryGetValue(object? key, out object? value)
         {
             if (Table is null)
-                return Entries.TryGetValue(key ?? NullKey, out value);
+                return order!.TryGetValue(key ?? NullKey, out value);
             int slot = Table.IndexOf(key);
             value = slot < 0 ? null : Table.KeyAt(slot);
             return slot >= 0;
@@ -74,45 +56,44 @@ namespace NeoCompose.Runtime.NeoScript
             if (Table is not null)
             {
                 ValidateEntry(value);
-                if (order == null && Table.HasFreeSlots)
-                    _ = Entries;
                 if (Table.Add(key, value, NeoInsertBehavior.None))
                 {
-                    order?.Add(key ?? NullKey, key);
+                    snapshot = null;
                     origin?.Changed();
                 }
                 return;
             }
             key ??= NullKey;
-            if (Entries.Contains(key))
+            if (order!.Contains(key))
                 return;
             ValidateEntry(value);
-            Entries.Add(Reference ? key : NSGetterEvaluator.SnapshotSetKey(key), value);
+            order!.Add(Reference ? key : NSGetterEvaluator.SnapshotSetKey(key), value);
             if (Reference && value is not null)
                 NSGetterEvaluator.TrackRuntimeSetReference(value, this);
         }
         internal void RetargetReference(object oldKey, object newKey, object originalEntry)
         {
-            if (Entries.TryGetValue(oldKey, out object? entry) && ReferenceEquals(entry, originalEntry))
-                Entries.Retarget(oldKey, newKey);
+            if (order!.TryGetValue(oldKey, out object? entry) && ReferenceEquals(entry, originalEntry))
+                order!.Retarget(oldKey, newKey);
         }
         internal void Remove(object? key)
         {
             if (Table is not null)
             {
-                if (Table.Remove(key, out object? stored))
+                if (Table.Remove(key))
                 {
-                    order?.Remove(stored ?? NullKey);
+                    snapshot = null;
                     origin?.Changed();
                 }
             }
             else
-                Entries.Remove(key ?? NullKey);
+                order!.Remove(key ?? NullKey);
         }
         internal void Clear()
         {
             if (Count != 0)
                 origin?.Changed();
+            snapshot = null;
             Table?.Clear();
             order?.Clear();
         }
@@ -131,10 +112,35 @@ namespace NeoCompose.Runtime.NeoScript
                     validate(entry);
             (validations ??= new()).Add(type, validate);
         }
-        internal long Insertions => Entries.Insertions;
-        internal LinkedListNode<object?>[] SnapshotNodes() => Entries.SnapshotNodes();
-        internal object?[] Snapshot() => Entries.Snapshot();
-        public IEnumerator<object?> GetEnumerator() => Entries.Values.GetEnumerator();
+        internal long Insertions => Table?.Insertions ?? order!.Insertions;
+        internal LinkedListNode<object?>[] SnapshotNodes() => order!.SnapshotNodes();
+        private object?[]? snapshot;
+
+        // Shared until the next edit. Consumers only read this array.
+        internal object?[] Snapshot()
+        {
+            if (Table == null)
+                return order!.Snapshot();
+            if (snapshot != null)
+                return snapshot;
+            var values = new object?[Table.Count];
+            int index = 0;
+            foreach (int i in Table.Slots())
+                values[index++] = Table.KeyAt(i);
+            return snapshot = values;
+        }
+
+        public IEnumerator<object?> GetEnumerator()
+        {
+            if (Table != null)
+            {
+                foreach (int i in Table.Slots())
+                    yield return Table.KeyAt(i);
+            }
+            else
+                foreach (var item in order!.Values)
+                    yield return item;
+        }
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 

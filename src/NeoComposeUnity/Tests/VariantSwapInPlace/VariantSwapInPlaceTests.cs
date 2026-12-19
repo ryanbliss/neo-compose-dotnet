@@ -135,6 +135,26 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void SpawnThenSwapInOneExecutionKeepsTheNewPlacementAcrossReload()
+        {
+            var machine = (Machine)Machine.Variants.Built.Initialize();
+            client.EnterScriptWrites();
+            try
+            {
+                Place(machine);
+                Probe.ToReady(machine);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            string ready = Observe(machine);
+            Assert.AreEqual(ready, Observe(PlacedMachine()));
+            Reload();
+            Assert.AreEqual(ready, Observe(PlacedMachine()));
+        }
+
+        [Test]
         public void TwoSwapsInOneTransactionKeepIndependentFieldsAcrossReload()
         {
             var first = Spawn();

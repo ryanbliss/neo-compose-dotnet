@@ -126,8 +126,8 @@ namespace NeoCompose.Runtime.NeoScript
             private bool Inputs(FunctionWithReturnType action, NeoScriptScope scope, Context ctx, out object? rows, out object? scalar)
             {
                 rows = scalar = null;
-                if (source != action.instructions || !action.HasValidatedBody || !ctx.client.ReadsUnobserved || ctx.client.IsReplayingVirtualInstance ||
-                    ctx.client.HasPendingScriptWrites || ctx.client.HoldsScriptAliases || !ReferenceEquals(ctx.client.SchemaResolution, list!.keyOf.resolvedMembers?.schemaResolution))
+                if (source != action.instructions || !action.HasValidatedBody || !ctx.client.ReadsWithoutCapture || ctx.client.IsReplayingVirtualInstance ||
+                    ctx.client.HoldsScriptAliases || !ReferenceEquals(ctx.client.SchemaResolution, list!.keyOf.resolvedMembers?.schemaResolution))
                     return false;
                 if (!Read(list, scope, ctx, out rows) || rows == null
                     || FindRowReference(rows, ctx) is not { ownership: NeoValueOwnership.Asset })

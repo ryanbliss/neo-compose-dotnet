@@ -741,6 +741,114 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void InlinePrefixSurvivesJoinedEditsButObservesRemoval()
+        {
+            var data = BuildProjectData();
+            var list = (ArrayMemberValue)data.values[ItemsListValueId];
+            list.value = new[] { "item-b" };
+            data.values["item-b"].containerId = null;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            IReadOnlyList<string> Entries() => NeoMemberList.ResolveEntryValueIds(client, list, true);
+            var original = Entries();
+            Assert.AreSame(original, Entries());
+            client.AddSaveValue("item-aa", new ObjectMemberValue
+            {
+                id = "item-aa",
+                classId = ItemClassId,
+                containerId = ItemsListValueId,
+                value = new Dictionary<string, string>(),
+            });
+            CollectionAssert.AreEqual(new[] { "item-b", "item-a", "item-aa" }, Entries());
+            CollectionAssert.AreEqual(new[] { "item-b", "item-a" }, original);
+            client.AddSaveValue("item-b", new NullMemberValue { id = "item-b", mark = NeoValueMarks.Removed });
+            CollectionAssert.AreEqual(new[] { "item-a", "item-aa" }, Entries());
+            client.RemoveWritableShadow(NeoValueOwnership.Save, "item-b");
+            CollectionAssert.AreEqual(new[] { "item-b", "item-a", "item-aa" }, Entries());
+        }
+
+        [Test]
+        public void IndexedEditsPreserveOrderAndIsolateCandidateMembership()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
+            var expected = new SortedSet<string>(client.GetUnorderedListEntryIds(ItemsListValueId), System.StringComparer.Ordinal);
+            ObjectMemberValue Entry(string id) => new()
+            {
+                id = id,
+                classId = ItemClassId,
+                containerId = ItemsListValueId,
+                value = new Dictionary<string, string>(),
+            };
+            for (int i = 0; i < 257; i++)
+            {
+                string id = $"item-{i * 79 % 257:D3}";
+                client.SetWritableValue(NeoValueOwnership.Save, Entry(id));
+                expected.Add(id);
+                var view = client.GetUnorderedListEntryIds(ItemsListValueId);
+                Assert.AreEqual(expected.Count, view.Count);
+                Assert.AreEqual(expected.ElementAt(i / 2), view[i / 2]);
+            }
+            var current = client.GetUnorderedListEntryIds(ItemsListValueId);
+            client.SetWritableValue(NeoValueOwnership.Save, Entry("item-100"));
+            Assert.AreSame(current, client.GetUnorderedListEntryIds(ItemsListValueId));
+
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Save, Entry("item-100a"));
+            using (client.ReadCandidate(plan))
+            {
+                var proposed = client.GetUnorderedListEntryIds(ItemsListValueId);
+                Assert.AreEqual("item-100a", proposed[101]);
+                Assert.AreEqual(current.Count + 1, proposed.Count);
+            }
+            Assert.AreSame(current, client.GetUnorderedListEntryIds(ItemsListValueId));
+            for (int i = 0; i < 257; i++)
+            {
+                string id = $"item-{i:D3}";
+                client.RemoveWritableShadow(NeoValueOwnership.Save, id);
+                expected.Remove(id);
+                var view = client.GetUnorderedListEntryIds(ItemsListValueId);
+                Assert.AreEqual(expected.Count, view.Count);
+                Assert.AreEqual(expected.Min, view[0]);
+            }
+            Assert.AreEqual(259, current.Count);
+            Assert.AreEqual("item-100", current[100]);
+        }
+
+        [Test]
+        public void BulkEditsMergeInOrderAndDoNotReplaceAnUnchangedSnapshot()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
+            IReadOnlyList<string> Read() => client.GetUnorderedListEntryIds(ItemsListValueId);
+            ObjectMemberValue Entry(string id) => new()
+            {
+                id = id,
+                classId = ItemClassId,
+                containerId = ItemsListValueId,
+                value = new Dictionary<string, string>(),
+            };
+            var original = Read();
+            string[] changes = { "item-z", "item-0", "item-aa" };
+            var plan = new NeoWritePlan(client);
+            foreach (string id in changes)
+                plan.Set(NeoValueOwnership.Save, Entry(id));
+            string[] expected = { "item-0", "item-a", "item-aa", "item-b", "item-z" };
+            using (client.ReadCandidate(plan))
+                CollectionAssert.AreEqual(expected, Read());
+            Assert.AreSame(original, Read());
+
+            foreach (string id in changes)
+                client.SetWritableValue(NeoValueOwnership.Save, Entry(id));
+            var added = Read();
+            CollectionAssert.AreEqual(expected, added);
+            foreach (string id in changes)
+                client.SetWritableValue(NeoValueOwnership.Save, Entry(id));
+            Assert.AreSame(added, Read());
+            foreach (string id in changes)
+                client.RemoveWritableShadow(NeoValueOwnership.Save, id);
+            CollectionAssert.AreEqual(original, Read());
+            CollectionAssert.AreEqual(expected, added);
+        }
+
+        [Test]
         public void MembershipIndex_LayersOverlaysAndSubtractsTombstones()
         {
             var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
@@ -812,6 +920,11 @@ namespace NeoCompose.Tests
         public void MembershipChanges_NotifyTheirContainers()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
+            var reads = new HashSet<string>();
+            client.GetUnorderedListEntryIds(ItemsListValueId);
+            using (client.CaptureValueReads(reads))
+                CollectionAssert.AreEqual(new[] { "item-a", "item-b" }, client.GetUnorderedListEntryIds(ItemsListValueId));
+            CollectionAssert.AreEquivalent(new[] { ItemsListValueId }, reads);
             var notified = new List<string>();
             client.OnWritableValueChanged += (_, id) => notified.Add(id);
             ObjectMemberValue Entry(string containerId) => new()

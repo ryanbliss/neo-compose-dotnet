@@ -62,7 +62,7 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadReplayReference(string id, ref NeoValueNode? node, NeoValueOwnership ownership)
         {
-            if (readScopes == 0 && node is { live: true } && !isReplayingVirtualInstance)
+            if (node is { live: true } && !RequiresObservation(id, node) && !isReplayingVirtualInstance)
                 return CommittedRow(ownership, id, node);
             return ReadObservedReference(id, ref node, ownership);
         }
@@ -74,10 +74,7 @@ namespace NeoCompose.Runtime
                 TryGetReplayReference(id, out MemberValue? row, ownership);
                 return row;
             }
-            NoteValueRead(id);
-            if (node is not { live: true })
-                node = ValueNode(id);
-            return CommittedRow(ownership, id, node);
+            return ReadValue(ownership, id, ref node);
         }
 
         // Every stored-member read calls this; only a replay records.
