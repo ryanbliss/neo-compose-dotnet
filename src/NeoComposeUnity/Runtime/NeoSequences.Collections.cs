@@ -36,11 +36,11 @@ namespace NeoCompose.Runtime
 
         private static Codec<KeyValuePair<K, V>> PairCodec<K, V>(NeoClient client, Codec<K> key, Codec<V> value)
         {
-            var type = NeoCollectionContract.Pair(key.Type, value.Type);
-            TypeBinding? binding = null;
-            return new Codec<KeyValuePair<K, V>>(type,
+            var closed = NeoCollectionContract.Pair(key.Type, value.Type);
+            var type = new PairType(closed);
+            return new Codec<KeyValuePair<K, V>>(closed,
                 item => ReadKeyValuePair(client, item, key, value)!.Value,
-                pair => EncodePair(client, pair, key, value, binding ??= RuntimeTypeOf(type)));
+                pair => EncodePair(client, pair, key, value, type));
         }
 
         public static KeyValuePair<K, V>? ReadKeyValuePair<K, V>(NeoClient client, object? source, Codec<K> key, Codec<V> value)
@@ -56,10 +56,10 @@ namespace NeoCompose.Runtime
         {
             if (source is not { } pair)
                 return null;
-            return EncodePair(client, pair, key, value, RuntimeTypeOf(NeoCollectionContract.Pair(key.Type, value.Type)));
+            return EncodePair(client, pair, key, value, new PairType(NeoCollectionContract.Pair(key.Type, value.Type)));
         }
 
-        private static RuntimePair EncodePair<K, V>(NeoClient client, KeyValuePair<K, V> pair, Codec<K> key, Codec<V> value, TypeBinding type)
+        private static RuntimePair EncodePair<K, V>(NeoClient client, KeyValuePair<K, V> pair, Codec<K> key, Codec<V> value, PairType type)
         {
             using var op = new Operation(client);
             return new RuntimePair(key.Encode(pair.Key, op.Context), value.Encode(pair.Value, op.Context), type);

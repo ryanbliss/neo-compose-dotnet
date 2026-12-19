@@ -37,13 +37,13 @@ namespace NeoCompose.Tests
         public void GetterHintsSurviveAHashCollisionAndRetirementOfTheFirstEntry()
         {
             var receiver = new NSGetterEvaluator.RowReference("watcher", NeoValueOwnership.Save);
-            // The same member id always selects the same starting slot.
+            // The same id instance always selects the same starting slot.
             const string member = "member-echo";
-            NeoClient.GetterMemoEntry Remember(NeoValueOwnership store)
+            NeoClient.GetterMemoEntry Remember(NeoValueOwnership readOwnership)
             {
                 var entry = new NeoClient.GetterMemoEntry
                 {
-                    key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "watcher", member, store),
+                    key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "watcher", member, readOwnership),
                 };
                 receiver.RememberGetter(member, entry);
                 return entry;
@@ -58,12 +58,30 @@ namespace NeoCompose.Tests
             Assert.AreSame(Remember(NeoValueOwnership.Save), receiver.MemoizedGetter(member, NeoValueOwnership.Save));
         }
 
-        private sealed class ThrowOnKeyRead : IEqualityComparer<string>
+        [Test]
+        public void AFullGetterCacheOnlyEvictsForANewEntry()
         {
-            public bool Equals(string? a, string? b) => a == b;
-
-            public int GetHashCode(string id) =>
-                id == "key-row" ? throw new InvalidOperationException("key read") : id.GetHashCode();
+            const NeoValueOwnership save = NeoValueOwnership.Save;
+            var receiver = new NSGetterEvaluator.RowReference("watcher", save);
+            var entries = new NeoClient.GetterMemoEntry[9];
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var member = "member-" + i;
+                entries[i] = new NeoClient.GetterMemoEntry
+                {
+                    key = new NeoClient.GetterMemoKey(save, "watcher", member, save),
+                };
+                if (i < 8)
+                    receiver.RememberGetter(member, entries[i]);
+            }
+            int Hits() => Array.FindAll(entries, item =>
+                ReferenceEquals(item, receiver.MemoizedGetter(item.key.memberId, save))).Length;
+            for (int i = 0; i < 8; i++)
+                receiver.RememberGetter(entries[i].key.memberId, entries[i]);
+            Assert.AreEqual(8, Hits());
+            receiver.RememberGetter(entries[8].key.memberId, entries[8]);
+            Assert.AreSame(entries[8], receiver.MemoizedGetter(entries[8].key.memberId, save));
+            Assert.AreEqual(8, Hits());
         }
 
         [Test]
@@ -1483,6 +1501,14 @@ namespace NeoCompose.Tests
             Assert.IsTrue(cursor.MoveNext(ctx));
             cursor.Dispose(ctx);
             Assert.IsNull(local.attachedId);
+        }
+
+        private sealed class ThrowOnKeyRead : IEqualityComparer<string>
+        {
+            public bool Equals(string? a, string? b) => a == b;
+
+            public int GetHashCode(string id) =>
+                id == "key-row" ? throw new InvalidOperationException("key read") : id.GetHashCode();
         }
 
         [TestCase(false)]

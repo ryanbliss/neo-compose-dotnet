@@ -2477,6 +2477,8 @@ namespace NeoCompose.Runtime.NeoScript
             }
 
             // Keep the hot getters on this receiver even when their id hashes collide.
+            // An identity hash avoids hashing the whole id. Another string
+            // instance can miss this hint, but the client compares ids by value.
             // Null ends a probe chain. A forgotten entry can be reused but cannot end it.
             private NeoClient.GetterMemoEntry?[]? getterSlots;
             private const int GetterSlots = 8;

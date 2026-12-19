@@ -144,7 +144,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 private readonly CollectionView view;
                 private CollectionCursor cursor;
-                private TypeBinding? pairType;
+                private PairType? pairType;
 
                 internal ViewCursor(CollectionView view, Context ctx) : base(view.Owner, view.ElementType)
                 {
@@ -168,7 +168,7 @@ namespace NeoCompose.Runtime.NeoScript
                     if (view.Collection.keyEnumId is not null && key is string option)
                         key = EnumOption(option);
                     value = view.Projection == "Keys" ? key
-                        : new RuntimePair(key, cursor.ResolveEntry(ctx), pairType ??= RuntimeTypeOf(view.ElementType));
+                        : new RuntimePair(key, cursor.ResolveEntry(ctx), pairType ??= new PairType(view.ElementType));
                     return true;
                 }
 
@@ -176,18 +176,31 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        // Field reads and deconstruction need only the values. Pairs which
+        // escape share one closed type without retaining the cursor or view.
+        internal sealed class PairType
+        {
+            private readonly TypeInfo closed;
+            private TypeBinding? binding;
+
+            internal PairType(TypeInfo closed) => this.closed = closed;
+
+            internal TypeBinding Binding => binding ??= RuntimeTypeOf(closed);
+        }
+
         /// <summary>A projected pair keeps its closed type even when read through object.</summary>
         internal sealed class RuntimePair
         {
             internal readonly object? Key;
             internal readonly object? Value;
-            internal readonly TypeBinding Type;
+            private readonly PairType pairType;
+            internal TypeBinding Type => pairType.Binding;
 
-            internal RuntimePair(object? key, object? value, TypeBinding type)
+            internal RuntimePair(object? key, object? value, PairType type)
             {
                 Key = key;
                 Value = value;
-                Type = type;
+                pairType = type;
             }
         }
 

@@ -177,6 +177,25 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ProjectedEntriesKeepOneClosedTypeAfterDisposal()
+        {
+            var type = Collection(false);
+            var entries = new Dictionary<string, object?> { ["first"] = 1d, ["second"] = 2d };
+            var view = new NSGetterEvaluator.CollectionView(client, entries, type, true);
+            var cursor = view.GetEnumerator(ctx);
+            NSGetterEvaluator.RuntimePair Next()
+            {
+                Assert.IsTrue(cursor.MoveNext(ctx));
+                return (NSGetterEvaluator.RuntimePair)cursor.Current(ctx)!;
+            }
+            var first = Next();
+            var second = Next();
+            cursor.Dispose(ctx);
+            Assert.AreEqual(NSGetterEvaluator.RuntimeTypeOf(view.ElementType), first.Type);
+            Assert.AreSame(first.Type, second.Type);
+        }
+
+        [Test]
         public void CollectionViewCallsHoldNoSchemaSitesPerCall()
         {
             var dictionaryType = Collection(false);

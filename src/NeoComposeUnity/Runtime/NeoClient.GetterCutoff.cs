@@ -626,10 +626,10 @@ namespace NeoCompose.Runtime
             capturedValueReads = null;
             try
             {
-                var ctx = CreateGetterContext(key.readOwnership);
-                ctx.BindRoot(NeoScriptValueMarshaller.ResolveRoot(this, ctx));
+                var ctx = RentDirectFunctionContext(key.readOwnership);
                 object? receiver = NeoScript.NSGetterEvaluator.UnwrapRow(owner, ctx, key.ownership);
-                NeoScript.NSGetterEvaluator.DispatchNSGetterById(key.memberId, receiver, ctx);
+                object? result = NeoScript.NSGetterEvaluator.DispatchNSGetterById(key.memberId, receiver, ctx);
+                ReturnDirectFunctionContext(ctx, result);
             }
             catch (Exception)
             {

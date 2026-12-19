@@ -54,7 +54,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return TryReadOwnLocal(field.keyOf.pointer, scope, ctx, out var receiver)
                         && TryReadCurrentField(receiver, field.keyOf, ctx, out var value) ? value as string : null;
                 }
-                catch (Exception error) when (field.source != null && ctx.trace.Attach(error, field.source))
+                catch (Exception error) when (ctx.trace.Attach(error, field.source))
                 {
                     throw;
                 }
