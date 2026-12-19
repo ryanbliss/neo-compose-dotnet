@@ -1088,7 +1088,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         private static bool NamesNoTypeParameter(TypeInfo type) =>
-            !NeoNSFunctionRuntime.ContainsGeneric(type) && !NeoFunctionTypeArguments.Contains(type);
+            !NeoTypeRules.ContainsParameter(type);
 
         private static string TypeName(TypeBinding type, Context ctx) => NeoTypeNames.Of(type, ctx.client.ProjectDataForRuntime);
 

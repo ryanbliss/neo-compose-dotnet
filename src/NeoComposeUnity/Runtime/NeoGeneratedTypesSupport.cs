@@ -8757,9 +8757,9 @@ namespace NeoCompose.Runtime
                     VariablePointer variable => instanceParameters.Contains(variable.variableId),
                     ValuePointer literal => HoldsUnboundMemberTarget(literal.value.value),
                     FunctionPointer { function: ClassConstructorFunction constructor } =>
-                        NeoScript.NSGetterEvaluator.NamesEnclosingTypeParameter(constructor.info.schemaClassInfo),
+                        NeoNSFunctionRuntime.ContainsGeneric(constructor.info.schemaClassInfo),
                     FunctionPointer { function: DeclaredConstructorFunction constructor } =>
-                        NeoScript.NSGetterEvaluator.NamesEnclosingTypeParameter(constructor.info.schemaClassInfo),
+                        NeoNSFunctionRuntime.ContainsGeneric(constructor.info.schemaClassInfo),
                     _ => false,
                 });
         }

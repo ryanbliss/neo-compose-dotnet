@@ -61,73 +61,8 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>Whether <paramref name="typeInfo"/> names a function's own type parameter anywhere.</summary>
-        internal static bool Contains(TypeInfo typeInfo)
-        {
-            if (IsFunctionGeneric(typeInfo))
-                return true;
-            // Runs per evaluation of a typed expression, so it walks the
-            // type in place and allocates nothing.
-            switch (typeInfo)
-            {
-                case TupleTypeInfo tuple:
-                    return Contains(tuple.elements);
-                case CollectionTypeInfo collection:
-                    return collection.keyTypeInfo is not null && Contains(collection.keyTypeInfo)
-                        || Contains(collection.entryTypeInfo);
-                case LookupTypeInfo lookup:
-                    return Contains(lookup.entryTypeInfo);
-                case ReferenceTypeInfo reference:
-                    return Contains(reference.targetTypeInfo);
-                case DelegateTypeInfo delegateType:
-                    return Contains(delegateType.returnTypeInfo) || Contains(delegateType.argumentTypes);
-                case ActionTypeInfo actionType:
-                    return Contains(actionType.argumentTypes);
-                case ClassTypeInfo { typeArguments: { } typeArguments }:
-                    return Contains(typeArguments);
-                case InterfaceTypeInfo { typeArguments: { } interfaceArguments }:
-                    return Contains(interfaceArguments);
-                case FunctionArgumentTypeInfo argument:
-                    return argument.elements is not null && Contains(argument.elements)
-                        || argument.keyTypeInfo is not null && Contains(argument.keyTypeInfo)
-                        || argument.entryTypeInfo is not null && Contains(argument.entryTypeInfo)
-                        || argument.returnTypeInfo is not null && Contains(argument.returnTypeInfo)
-                        || argument.argumentTypes is not null && Contains(argument.argumentTypes)
-                        || argument.typeArguments is not null && Contains(argument.typeArguments)
-                        || argument.targetTypeInfo is not null && Contains(argument.targetTypeInfo);
-                default:
-                    return false;
-            }
-        }
-
-        private static bool Contains(TupleElementTypeInfo[] elements)
-        {
-            foreach (TupleElementTypeInfo element in elements)
-            {
-                if (Contains(element.typeInfo))
-                    return true;
-            }
-            return false;
-        }
-
-        private static bool Contains(TypeInfo[] types)
-        {
-            foreach (TypeInfo type in types)
-            {
-                if (Contains(type))
-                    return true;
-            }
-            return false;
-        }
-
-        private static bool Contains(Dictionary<string, TypeInfo> typeArguments)
-        {
-            foreach (KeyValuePair<string, TypeInfo> argument in typeArguments)
-            {
-                if (Contains(argument.Value))
-                    return true;
-            }
-            return false;
-        }
+        internal static bool Contains(TypeInfo typeInfo) =>
+            NeoTypeRules.ContainsParameter(typeInfo, NeoTypeRules.ParameterScope.Function);
 
         /// <summary>
         /// Replaces function type parameters with <paramref name="table"/>

@@ -4185,12 +4185,18 @@ namespace NeoCompose.Runtime.NeoScript
             // binding as script reads it (SubstituteScriptTypeInfo, P105).
             if (ctx.functionTypeArguments is { } arguments)
                 type = NeoFunctionTypeArguments.Bind(type, arguments);
-            if (NeoNSFunctionRuntime.ContainsGeneric(type) && (ctx.staticConstruction ?? ctx.interfaceConstruction) is { } construction)
+            if (!NeoNSFunctionRuntime.ContainsGeneric(type))
+                return type;
+            if ((ctx.staticConstruction ?? ctx.interfaceConstruction) is { } construction)
+            {
                 type = NeoGenericResolution.SubstituteScriptTypeInfo(ctx.client, type, NeoInterfaceDispatch.Of(ctx.client).Environment(construction));
-            if (NeoNSFunctionRuntime.ContainsGeneric(type) && ctx.thisValue is { } receiver)
+                if (!NeoNSFunctionRuntime.ContainsGeneric(type))
+                    return type;
+            }
+            if (ctx.thisValue is { } receiver)
                 type = NeoGenericResolution.SubstituteScriptTypeInfo(ctx.client, type,
                     NeoNSFunctionRuntime.ResolveReceiverGenericEnv(ctx.client, receiver, ctx, "A runtime type"));
-            if (NeoNSFunctionRuntime.ContainsGeneric(type) && ctx.initializerGenericEnv is { } environment)
+            if (ctx.initializerGenericEnv is { } environment && NeoNSFunctionRuntime.ContainsGeneric(type))
                 type = NeoGenericResolution.SubstituteScriptTypeInfo(ctx.client, type, environment);
             return type;
         }
@@ -4279,7 +4285,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!NeoStoredNumberJsonConverter.MayHoldStoredNumber(type))
                     continue;
                 typed.Add(i);
-                open |= NeoNSFunctionRuntime.ContainsGeneric(type) || NeoFunctionTypeArguments.Contains(type);
+                open |= NeoTypeRules.ContainsParameter(type);
             }
             if (typed.Count > 0 && !open)
             {
@@ -9688,7 +9694,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             TypeInfo type = ctx.functionTypeArguments is { } arguments
                 ? NeoFunctionTypeArguments.Bind(classInfo, arguments) : classInfo;
-            if (NeoNSFunctionRuntime.ContainsGeneric(type) && (ctx.staticConstruction ?? ctx.interfaceConstruction) is { } construction)
+            if ((ctx.staticConstruction ?? ctx.interfaceConstruction) is { } construction && NeoNSFunctionRuntime.ContainsGeneric(type))
                 type = NeoGenericResolution.SubstituteTypeInfo(ctx.client, type, NeoInterfaceDispatch.Of(ctx.client).Environment(construction));
             // Instance and initializer arguments are resolved with the destination slot's
             // environment by the constructor, including recursively nested owners.
@@ -9704,7 +9710,7 @@ namespace NeoCompose.Runtime.NeoScript
             ClassTypeInfo classInfo,
             Context ctx)
         {
-            if (!NamesEnclosingTypeParameter(classInfo))
+            if (!NeoNSFunctionRuntime.ContainsGeneric(classInfo))
                 return null;
             if (ctx.thisValue is { } receiver)
             {
@@ -9717,22 +9723,6 @@ namespace NeoCompose.Runtime.NeoScript
             return ctx.initializerGenericEnv
                 ?? throw new NSGetterRuntimeError(
                     "Cannot close a generic construction's type arguments without its Class receiver.");
-        }
-
-        /// <summary>
-        /// Whether a construction's type arguments name an enclosing class's
-        /// param, bare or wrapped (<c>new Bag&lt;List&lt;T&gt;&gt;()</c>).
-        /// </summary>
-        internal static bool NamesEnclosingTypeParameter(ClassTypeInfo classInfo)
-        {
-            if (classInfo.typeArguments is null)
-                return false;
-            foreach (TypeInfo typeArgument in classInfo.typeArguments.Values)
-            {
-                if (NeoNSFunctionRuntime.ContainsGeneric(typeArgument))
-                    return true;
-            }
-            return false;
         }
 
         private static object? EvalClassConstructor(
