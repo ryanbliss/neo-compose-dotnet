@@ -53,14 +53,14 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
-        global::System.Collections.Generic.IEnumerable<T> GetObjectsAtOffsets<T>(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null) where T : class, IReadOnlyNeoObject;
+        global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null) where T : class, IReadOnlyNeoObject;
 
 
 
         /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
-        global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjectsAtOffsets(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null);
+        global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjects(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null);
 
 
         /// <summary>
@@ -284,17 +284,17 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
-        public virtual global::System.Collections.Generic.IEnumerable<T> GetObjectsAtOffsets<T>(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null) where T : class, IReadOnlyNeoObject
+        public virtual global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null) where T : class, IReadOnlyNeoObject
         {
-            var result = client.ScriptGridQueries.GetObjectsAtOffsets(this, tile: true, offsets, offset, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = client.ScriptGridQueries.GetObjects(this, tile: true, offsets, offset, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObject.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObject.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoObject.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
         /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
-        public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjectsAtOffsets(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null)
-            => GetObjectsAtOffsets<IReadOnlyNeoObject>(offsets, offset);
+        public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjects(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null)
+            => GetObjects<IReadOnlyNeoObject>(offsets, offset);
 
         /// <summary>
         /// The first tile of type T found in pattern order around this tile, shifted by offset, or null. Each cell uses the grid layer precedence.
