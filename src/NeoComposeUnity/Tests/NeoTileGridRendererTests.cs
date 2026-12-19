@@ -508,6 +508,81 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void GetObjectsAtOffsets_StreamsInOrderAndClosesTheSourceOnEarlyExit()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildCellPatternTileGridProjectData());
+            var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            client.ScriptGridQueries.RegisterContent(new TestTileGridContent(primitive, Array.Empty<IReadOnlyNeoTileLayerRuntime>(),
+                new[] { primitive.BindReadOnlyObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId }) }));
+            client.ScriptGridQueries.Bind("shop-1", "town-grid", ObjectsLayerClassId, "shop-1");
+            var receiver = TestGridGetterView.Resolve(client, "shop-1");
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
+            int reads = 0;
+            int disposals = 0;
+            IEnumerable<Vector2Int> Cells()
+            {
+                try
+                {
+                    reads++;
+                    yield return Vector2Int.left;
+                    reads++;
+                    yield return Vector2Int.left;
+                }
+                finally
+                {
+                    disposals++;
+                }
+            }
+
+            var hits = (NSGetterEvaluator.ScriptSequence)client.ScriptGridQueries.GetObjectsAtOffsets(receiver, false,
+                Cells(), Vector2Int.right, Array.Empty<TypeInfo>())!;
+            Assert.AreEqual(0, reads);
+            var cursor = hits.GetEnumerator(ctx);
+            Assert.IsTrue(cursor.MoveNext(ctx));
+            Assert.AreEqual("shop-1", NSGetterEvaluator.FindRowIdByReference(cursor.Current(ctx), ctx));
+            cursor.Dispose(ctx);
+            Assert.AreEqual(1, reads);
+            Assert.AreEqual(1, disposals);
+            CollectionAssert.AreEqual(new[] { "shop-1", "shop-1" },
+                QueryValues(hits, ctx).Select(item => NSGetterEvaluator.FindRowIdByReference(item, ctx)));
+            Assert.AreEqual(3, reads);
+            Assert.AreEqual(2, disposals);
+
+            const string offsetsId = "system_bd1f4e99-0191-5725-a4f8-e794ee705e4a";
+            var cells = new object?[] { NeoVectorValues.FromVector2Int(Vector2Int.zero) };
+            Assert.IsTrue(client.ScriptGridQueries.TryInvoke(offsetsId, receiver, new object?[] { cells }, null, ctx, out var found));
+            Assert.AreEqual(1, QueryValues(found, ctx).Length);
+            var filter = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = OtherTileClassId };
+            Assert.IsTrue(client.ScriptGridQueries.TryInvoke(offsetsId, receiver, new object?[] { cells }, new[] { filter }, ctx, out var skipped));
+            CollectionAssert.IsEmpty(QueryValues(skipped, ctx));
+        }
+
+        [Test]
+        public void GetObjectsAtOffsets_DoesNotRevisitThePreviousCellWhenTheSourceChangesItsBucket()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildCellPatternTileGridProjectData());
+            var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            client.ScriptGridQueries.RegisterContent(new TestTileGridContent(primitive, Array.Empty<IReadOnlyNeoTileLayerRuntime>(),
+                new[] { primitive.BindReadOnlyObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId }) }));
+            client.ScriptGridQueries.Bind("shop-1", "town-grid", ObjectsLayerClassId, "shop-1");
+            var receiver = TestGridGetterView.Resolve(client, "shop-1");
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
+            IEnumerable<Vector2Int> Cells()
+            {
+                yield return Vector2Int.zero;
+                // Simulate a placement added to the live bucket after it was exhausted.
+                var bucket = primitive.LookupCache.ObjectCandidatesByCell(ObjectsLayerClassId)[new Vector2Int(10, 20)];
+                bucket.Add(bucket[0]);
+                yield return new Vector2Int(50, 50);
+            }
+
+            var hits = client.ScriptGridQueries.GetObjectsAtOffsets(receiver, false, Cells(), null, Array.Empty<TypeInfo>());
+            Assert.AreEqual(1, QueryValues(hits, ctx).Length);
+        }
+
+        [Test]
         public void NeoScriptGridQuery_ResolvesAuthoredPlacementWithoutPriorContentAccessAndTracksMisses()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildCellPatternTileGridProjectData());

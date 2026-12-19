@@ -229,6 +229,36 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void RepeatedContains_KeepsOrderedDuplicatesAndDropsTheIndexWhenAnEntryChanges()
+        {
+            using NeoClient client = Client();
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Session);
+            var cells = EightNeighbors.Concat(new[] { Vector2Int.zero, Vector2Int.zero }).ToArray();
+            object source = Construct(client, cells);
+            bool Contains(Vector2Int offset)
+            {
+                Assert.IsTrue(NeoCellPatternRuntime.TryInvoke(NeoCellPatternRuntime.ContainsId, source,
+                    new object?[] { NeoVectorValues.FromVector2Int(offset) }, ctx, out var result));
+                return (bool)result!;
+            }
+
+            Assert.IsTrue(Contains(Vector2Int.zero));
+            Assert.IsTrue(Contains(cells[0]));
+            CollectionAssert.AreEqual(cells, NeoCellPatternOffsets.Read(source, ctx));
+            string id = NSGetterEvaluator.FindRowIdByReference(source, ctx)!;
+            Assert.IsTrue(client.TryGetValue(id, out ObjectMemberValue? row));
+            var offsets = (ArrayMemberValue)client.ResolveClassChildRow(row!, "_offsets")!;
+            var replacement = new Vector2Int(-27, 13);
+            Assert.IsTrue(Contains(cells[0]));
+            Assert.IsFalse(Contains(replacement));
+            Assert.IsTrue(client.TryGetValue(offsets.value![0], out Vector2MemberValue? entry));
+            entry!.value = NeoVectorValues.FromVector2Int(replacement);
+            client.SetWritableValue(NeoValueOwnership.Session, entry);
+            Assert.IsFalse(Contains(cells[0]));
+            Assert.IsTrue(Contains(replacement));
+        }
+
+        [Test]
         public void RowRead_IsKeptUntilAnOffsetRowChangesAndAnEnclosingGetterRecordsItsRows()
         {
             using NeoClient client = Client();
