@@ -805,10 +805,12 @@ namespace NeoCompose.Tests
             Assert.AreEqual(true, Probe(9));
         }
 
-        [Test]
-        public void StoredSetSnapshotDoesNotUseTheReplacementsIndex()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StoredSetSnapshotDoesNotUseTheReplacementsIndex(bool custom)
         {
-            using var script = new Script(BuildProjectData());
+            var data = BuildProjectData();
+            using var script = custom ? ModuloSetScript(data) : new Script(data);
             Assert.IsTrue(script.client.TryGetMember("lucky-member", out var member));
             var reader = new NSGetterEvaluator.Context(script.client, null, null);
             script.scope["before"] = NSGetterEvaluator.ResolveValueIfId(LuckyValueId, reader, NeoValueOwnership.Save, member);
@@ -820,10 +822,21 @@ namespace NeoCompose.Tests
             };
             script.Mutate(target, CollectionMutationKind.Add, Int(5));
             var index = NSGetterEvaluator.CachedStoredEquality(script.client, NeoValueOwnership.Save, LuckyValueId)!;
-            var old = new VariablePointer { type = PointerKind.Variable, variableId = "before" };
+            // The receiver has already been evaluated when the argument publishes
+            // a write. Reading a variable instead would resolve the new row.
+            var old = new ValuePointer { type = PointerKind.Value, primitiveResolved = true, primitive = script.scope["before"] };
             var last = index.ProbeValue;
             Assert.AreEqual(true, NSGetterEvaluator.EvaluatePointer(Contains(old, Int(7), reference: false), script.scope, reader));
             Assert.AreSame(last, index.ProbeValue);
+
+            var live = new VariablePointer { type = PointerKind.Variable, variableId = "before" };
+            var enclosing = script.client.BeginGetterReadCapture();
+            object? HasFive(Pointer set) =>
+                NSGetterEvaluator.EvaluatePointer(Contains(set, Int(5), reference: false), script.scope, reader);
+            Assert.AreEqual(false, HasFive(old));
+            Assert.AreEqual(true, HasFive(live));
+            Assert.AreEqual(custom, NSGetterEvaluator.EvaluatePointer(Contains(old, Int(17), reference: false), script.scope, reader));
+            script.client.RecycleGetterCapture(script.client.EndGetterReadCapture(enclosing));
         }
 
         [Test]
@@ -1127,11 +1140,19 @@ namespace NeoCompose.Tests
         /// P108 §6. Repeated <c>Contains</c> on a stored value Set reads each
         /// entry row once per getter capture, and a new capture reads again.
         /// </summary>
-        [Test]
-        public void StoredSetContains_ReadsEachEntryOncePerCapture()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StoredSetContains_ReadsEachEntryOncePerCapture(bool noNode)
         {
             using var script = new Script(BuildProjectData());
             Pointer lucky = Ref(LuckyValueId);
+            if (noNode)
+            {
+                Assert.IsTrue(script.client.TryGetMember("lucky-member", out var member));
+                Assert.IsTrue(script.client.TryGetValue(LuckyValueId, out ArrayMemberValue? row));
+                script.scope["set"] = NSGetterEvaluator.UnwrapRow(row!, script.ctx, NeoValueOwnership.Save, member!);
+                lucky = new VariablePointer { type = PointerKind.Variable, variableId = "set" };
+            }
             int ReadsOf(NeoClient.GetterCaptureFrame capture, string id)
             {
                 int reads = 0;

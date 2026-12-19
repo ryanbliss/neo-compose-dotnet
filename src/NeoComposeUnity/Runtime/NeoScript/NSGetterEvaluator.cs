@@ -2596,7 +2596,7 @@ namespace NeoCompose.Runtime.NeoScript
                     cache.membership = client.MembershipVersion(source);
             }
 
-            internal bool HasCollectionSource(MemberValue row) => ReferenceEquals(collection?.source, row);
+            internal MemberValue? CollectionSource => collection?.source;
 
             internal bool IsCurrentCollection(NeoClient client) =>
                 collection?.source is { } source
@@ -14175,7 +14175,11 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueNode? node)
         {
             var rowCacheKey = RowCacheRowKey(ownership, row.id);
-            if (ctx.rowUnwrapCache.TryGetValue(rowCacheKey, out var rowKeys) && rowKeys.TryGet(memberId, out var cached))
+            // Private contexts miss publication. Keep a retained set array bound
+            // to its original row, but rebuild the canonical view for a new row.
+            if (ctx.rowUnwrapCache.TryGetValue(rowCacheKey, out var rowKeys) && rowKeys.TryGet(memberId, out var cached)
+                && !(cached is object?[] && ctx.TryRowReference(cached, out var set)
+                    && set.member is SetMember && !ReferenceEquals(set.CollectionSource, row)))
             {
                 // Private and retired graphs miss native commit notifications.
                 // A memo miss gives us the current row, so refresh a stale
@@ -14236,9 +14240,9 @@ namespace NeoCompose.Runtime.NeoScript
                     member);
                 if (node is { live: true } && SameId(node.id, row.id))
                     reference.node = node;
-                // Public UnwrapRow can supply a different row with the same id.
-                // Only reads through a live store node can lend the declaration.
-                if (node is { live: true } && member is ListMember or DictionaryMember)
+                // Even a node-less set snapshot needs its exact source row.
+                // The reader compares that identity before using the live index.
+                if (member is SetMember || node is { live: true } && member is ListMember or DictionaryMember)
                     reference.RecordCollectionSource(ctx.client, row);
                 // Records and arrays are built per unwrap; a vector, colour,
                 // or delegate is the row's own instance and may already be
@@ -14573,6 +14577,8 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     array[i] = arrayRow.value[i];
                 }
+                if (ctx.TryRowReference(array, out var patched) && patched.member is SetMember)
+                    patched.RecordCollectionSource(ctx.client, row);
                 return true;
             }
             if (row is FileMemberValue fileRow

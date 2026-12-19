@@ -13,7 +13,6 @@ namespace NeoCompose.Runtime.NeoScript
         // scalar supplied by the caller. Keep one answer per script function.
         internal sealed class AssetSelection
         {
-            internal static readonly AssetSelection Unanalyzed = new();
             private Instruction[]? source;
             private KeyOfPointer? list;
             private Pointer? argument;

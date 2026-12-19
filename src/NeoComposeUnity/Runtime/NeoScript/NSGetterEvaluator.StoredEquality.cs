@@ -93,12 +93,20 @@ namespace NeoCompose.Runtime.NeoScript
                     var statics = client.HashStaticReads;
                     if (previousHeld == null)
                         client.HashStaticReads = null;
-                    values.Dispose();
-                    // Preserve ordinary getter and replay captures. P127 §9.5
-                    // excludes global statics from the bucket's own inputs.
-                    if (statics != null)
+                    // Finish propagation to the outer capture before applying
+                    // the bucket's narrower rule for direct static scalars.
+                    if (statics == null)
                     {
+                        values.Dispose();
+                        return;
+                    }
+                    try
+                    {
+                        values.Dispose();
                         Reads.ExceptWith(statics);
+                    }
+                    finally
+                    {
                         if (previousHeld == null)
                             client.ReturnIdSet(statics);
                     }
@@ -551,7 +559,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (requested?.Comparer != null || FindRowReference(collection, ctx) is not { } reference
                 || reference.CollectionMember(ctx.client) is not SetMember)
                 return false;
-            var row = ctx.client.ReadTrackedReference(reference.valueId, ref reference.node, reference.ownership) as ArrayMemberValue;
+            var live = ctx.client.ReadTrackedReference(reference.valueId, ref reference.node, reference.ownership);
+            var row = (reference.CollectionSource ?? live) as ArrayMemberValue;
             var member = reference.EntryMember(ctx.client);
             if (requested != null)
             {
@@ -559,20 +568,20 @@ namespace NeoCompose.Runtime.NeoScript
                     return false;
                 if (SetDecidesByEquality(row, requested.Default.Type, ctx))
                 {
-                    contains = StoredSetEqualityIndex(row, requested.Default.Type, reference, member, ctx).Find(candidate) != null;
+                    contains = HasMatch(row, requested.Default.Type);
                     return true;
                 }
             }
-            // A typed call can have a different static type from the stored entry.
             if (member == null)
                 return false;
+            // A typed call can have a different static type from the stored entry.
             if (row != null && (row.comparer != null || MayHaveAuthoredEquality(member, ctx)))
             {
                 var type = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
                     ctx.client, member, NeoScriptExecutor.CollectionRowEnv(ctx.client, row), new HashSet<string>()));
                 if (SetDecidesByEquality(row, type, ctx))
                 {
-                    contains = StoredSetEqualityIndex(row, type, reference, member, ctx).Find(candidate) != null;
+                    contains = HasMatch(row, type);
                     return true;
                 }
             }
@@ -580,7 +589,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return true;
             // A tracked probe must still observe each entry once per capture.
             // Otherwise reuse the primitive index already maintained by writes.
-            if (row != null && ctx.client.ReadsWithoutCapture && reference.HasCollectionSource(row)
+            if (row != null && ReferenceEquals(row, live) && ctx.client.ReadsWithoutCapture
                 && CachedStoredEquality(ctx.client, reference.ownership, row.id) is { UsesPrimitiveEquality: true } index)
             {
                 contains = index.Find(candidate) != null;
@@ -591,6 +600,12 @@ namespace NeoCompose.Runtime.NeoScript
                 : StoredSetProbeKey(member, candidate, ctx, row);
             contains = key != null && StoredSetKeysOf(collection, row, member, ctx).Contains(key);
             return true;
+
+            // An old array has no live buckets. Use the snapshot's comparer
+            // without publishing an index under the replacement's row id.
+            bool HasMatch(ArrayMemberValue source, TypeBinding type) => ReferenceEquals(source, live)
+                ? StoredSetEqualityIndex(source, type, reference, member, ctx).Find(candidate) != null
+                : EqualityIndexOf(collection, candidate, StoredEquality(source, type, reference.ownership, ctx), false, ctx) >= 0;
         }
 
         // The resolver closes over its arguments, so it has its own method: a

@@ -1826,7 +1826,7 @@ namespace NeoCompose.Runtime
 
         private bool ReadsCandidate => candidateReplay != null || candidateReadPlan != null;
 
-        // These are the only overlays that can supply a row before ObserveValue.
+        // Constructor reads may also supply temporary defaults during replay.
         private bool ReadsConstruction => replayDefaultGraph != null || isReplayingVirtualInstance;
 
         private MemberValue? ReadObservedValue(string id, ref NeoValueNode? node)
@@ -1836,7 +1836,7 @@ namespace NeoCompose.Runtime
                 TryGetValue(id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (ReadsConstruction && TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ObserveValue(id, ref node, null) is { } pending)
                 return pending;
@@ -1970,7 +1970,7 @@ namespace NeoCompose.Runtime
                 TryGetValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (ReadsConstruction && TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             return ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
         }
