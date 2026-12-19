@@ -1016,6 +1016,48 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new double?[] { 7, 5, 3 }, script.Numbers(LuckyValueId));
         }
 
+        [Test]
+        public void PendingSetUsesTheFieldsStoreForReadsAndRepeatedWrites()
+        {
+            var data = BuildProjectData();
+            data.members["lucky-member"].Storage = NeoMemberStorage.Session;
+            using var script = new Script(data);
+            var lucky = new KeyOfPointer
+            {
+                type = PointerKind.KeyOf,
+                memberId = "lucky-member",
+                keyOf = new KeyOf
+                {
+                    pointer = Ref("root-save-value"),
+                    key = new ValuePointer { type = PointerKind.Value, primitiveResolved = true, primitive = "Lucky" },
+                },
+            };
+            var target = new WriteTarget
+            {
+                pointer = lucky,
+                typeInfo = SetOf(new PrimitiveTypeInfo { type = MemberKind.Int, required = true }),
+                writability = WritabilityKind.Session,
+            };
+            var client = script.client;
+            var revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                script.Mutate(target, CollectionMutationKind.Add, Int(5));
+                var pending = client.PendingScriptWrites?.Collection(NeoValueOwnership.Session, LuckyValueId);
+                Assert.That(pending, Is.Not.Null);
+                Assert.That(script.Eval(Contains(lucky, Int(5), reference: false)), Is.True);
+                script.Mutate(target, CollectionMutationKind.Add, Int(9));
+                Assert.That(client.PendingScriptWrites?.Collection(NeoValueOwnership.Session, LuckyValueId), Is.SameAs(pending));
+                Assert.That(client.WriteRevision, Is.EqualTo(revision));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            CollectionAssert.AreEqual(new double?[] { 3, 7, 5, 9 }, script.Numbers(LuckyValueId));
+        }
+
         /// <summary>
         /// P108 §6. Repeated <c>Contains</c> on a stored value Set reads each
         /// entry row once per getter capture, and a new capture reads again.

@@ -6800,8 +6800,7 @@ namespace NeoCompose.Runtime.NeoScript
                 batch = live;
                 if (keyOf.keyOf.key is ValuePointer
                     && EvalPointer(keyOf.keyOf.key, scope, ctx) is string key
-                    && StoredMemberId(receiver, key, ctx, out NeoValueOwnership memberOwnership) is string memberId
-                    && Answers(batch, memberOwnership, memberId, read) is { } member)
+                    && PendingMember(batch, receiver, keyOf.keyOf, key, ctx, read) is { } member)
                 {
                     value = null;
                     return member;
@@ -6896,39 +6895,38 @@ namespace NeoCompose.Runtime.NeoScript
             };
 
         /// <summary>
-        /// The row id <paramref name="receiver"/>'s row stores at
-        /// <paramref name="key"/>, found without reading that row; null when
-        /// no pending collection can be a member of <paramref name="receiver"/>.
+        /// Find a pending collection by field id without reading the collection
+        /// row, which would publish it before the caller can use the edit.
         /// </summary>
-        private static string? StoredMemberId(
-            object? receiver, string key, Context ctx, out NeoValueOwnership ownership)
+        private static NeoWriteBatch.PendingCollection? PendingMember(
+            NeoWriteBatch batch, object? receiver, KeyOf site, string key, Context ctx, PendingRead read)
         {
-            // A member lives in its receiver's store. A detached receiver
-            // has no stored fields until it is attached.
             if (receiver is NeoScriptObject { attachedId: null })
-            {
-                ownership = default;
                 return null;
-            }
             RowReference? reference = FindRowReference(receiver, ctx);
             string? receiverId = reference?.valueId ?? (receiver as INeoValueReference)?.valueId;
             if (string.IsNullOrEmpty(receiverId))
-            {
-                ownership = default;
                 return null;
-            }
-            ownership = reference?.ownership ?? ResolveOwnershipForValueId(ctx, receiverId!);
-            // The receiver already indexes the field by key. Look up its
-            // pending row by id, just like a variable or a static binding.
-            if (ctx.client.TryGetOverlaidValue(ownership, receiverId!, out MemberValue? receiverRow)
-                && receiverRow is ObjectMemberValue row)
-            {
-                if (row.StoredFieldId(key, expand: false) is string id)
-                    return id;
-                if (row.classId is not null && ctx.client.TryGetVirtualClassChildValueId(receiverId!, key, out string? child))
-                    return child;
-            }
-            return null;
+            var ownership = reference?.ownership ?? ResolveOwnershipForValueId(ctx, receiverId!);
+            if (!ctx.client.TryGetOverlaidValue(ownership, receiverId!, out MemberValue? receiverRow)
+                || receiverRow is not ObjectMemberValue row)
+                return null;
+            string? id = row.StoredFieldId(key, expand: false);
+            if (id == null && row.classId != null)
+                ctx.client.TryGetVirtualClassChildValueId(receiverId!, key, out id);
+            if (id == null || !batch.MayContainCollection(id))
+                return null;
+            if (batch.Collection(ownership, id) is { } pending)
+                return Answers(batch, pending, read) ? pending : null;
+            // The writer can route a declared field to another store. A
+            // freshly constructed Session child would already have matched
+            // above, so this miss needs only the declared ownership.
+            if (row.classId is not { Length: > 0 } classId
+                || !TryResolveSurfaceMember(site, reference, classId, key, ctx, out var member, out _))
+                return null;
+            // Generic substitution preserves the declared storage.
+            var declared = ctx.client.ChildOwnership(member, ownership);
+            return declared == ownership ? null : Answers(batch, declared, id, read);
         }
 
         /// <summary>The pending collection at <paramref name="id"/> when it answers <paramref name="read"/>.</summary>

@@ -373,6 +373,33 @@ namespace NeoCompose.Tests
             Assert.IsFalse(CanWriteStructuredLeaf(data, "blocked-path-mark"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ClearingACopiedGridInputsSourceRequiresAPlan(bool held)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var cache = client.GetGridLookupCache("town-grid");
+            const string id = "copied-flag";
+            var original = new BoolMemberValue { id = id, sourceValueId = "template-flag", value = true };
+            var next = new BoolMemberValue { id = id, value = false };
+            var member = new BoolMember { id = "flag-member", kind = MemberKind.Bool };
+            client.SetWritableValue(NeoValueOwnership.Save, original);
+            client.AddGridInput(cache, id);
+            if (held)
+                client.EnterScriptWrites();
+            try
+            {
+                Assert.IsFalse(client.TryWriteLeaf(NeoValueOwnership.Save, next, member, "value"));
+            }
+            finally
+            {
+                if (held)
+                    client.ExitScriptWrites();
+                client.RemoveGridInput(cache, id);
+            }
+            Assert.AreSame(original, client.saveValues[id]);
+        }
+
         [Test]
         public void AGridThatStartsReadingAHeldComponentPreventsAnotherDirectEdit()
         {

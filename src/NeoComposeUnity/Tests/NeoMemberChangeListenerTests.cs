@@ -2490,9 +2490,76 @@ namespace NeoCompose.Tests
             }
         }
 
+        [TestCase("release")]
+        [TestCase("attachment")]
+        [TestCase("placement")]
+        [TestCase("shadow")]
+        [TestCase("replacement")]
+        public void MixedPlanDoesNotExposeALeafAcrossAnOwnershipBarrier(string barrier)
+        {
+            using var client = BuildClient();
+            const NeoValueOwnership save = NeoValueOwnership.Save;
+            var plan = new NeoWritePlan(client);
+            var batch = new NeoWriteBatch(plan, held: true);
+            var count = new NumberMemberValue { id = "count", value = 7 };
+            batch.HoldLeaf(save, count, "value");
+            batch.Plan.Set(save, new NumberMemberValue { id = "other", value = 2 });
+            Assert.AreSame(count, batch.OverlayLeaf(count.id, null));
+            var shadow = new NeoValueNode(count.id)
+            {
+                session = new NumberMemberValue { id = count.id, value = 9 },
+            };
+            Assert.IsNull(batch.OverlayLeaf(count.id, shadow));
+            Assert.AreSame(count, batch.Leaf(save, count.id));
+            switch (barrier)
+            {
+                case "release":
+                    batch.Release(save, "other", null, "save");
+                    break;
+                case "attachment":
+                    batch.TrackAttachment(new object());
+                    break;
+                case "placement":
+                    plan.PlacementGridId = "grid";
+                    batch.Placed();
+                    break;
+                case "shadow":
+                    plan.Set(NeoValueOwnership.Session, new NumberMemberValue { id = count.id, value = 8 });
+                    break;
+                case "replacement":
+                    plan.SetLeaf(save, count, null, NeoWritePlan.LeafStage.Replacement);
+                    break;
+            }
+            Assert.IsNull(batch.Leaf(save, count.id));
+            Assert.IsNull(batch.OverlayLeaf(count.id, null));
+            Assert.IsFalse(batch.SuppliesLeaf(count));
+        }
+
+        [Test]
+        public void RestagingAVisibleLeafAsAnOrdinaryRowRequiresPublication()
+        {
+            using var client = BuildClient();
+            client.EnterScriptWrites();
+            try
+            {
+                long before = client.WriteRevision;
+                WriteCount(client, 7);
+                var replacement = new NumberMemberValue { id = "count", value = 8 };
+                client.PendingScriptWrites!.Plan.Set(NeoValueOwnership.Save, replacement);
+                Assert.AreSame(replacement, client.ResolveValueRow("count"));
+                Assert.AreEqual(before + 1, client.WriteRevision);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
         [TestCase("held")]
         [TestCase("transferred")]
         [TestCase("planned")]
+        [TestCase("structure-first")]
+        [TestCase("structure-last")]
         public void PublishingTheLeafAGetterAlreadyReadKeepsItsAnswer(string path)
         {
             using var client = BuildClient();
@@ -2500,12 +2567,20 @@ namespace NeoCompose.Tests
             client.EnterScriptWrites();
             try
             {
+                long before = client.WriteRevision;
+                void AddUnrelatedRow() => client.ScriptWriteBatch("other")!.Plan.Set(
+                    NeoValueOwnership.Session, new NumberMemberValue { id = "other", value = 1 });
                 if (path == "planned")
                     _ = client.ScriptWriteBatch("count")!.Plan;
+                if (path == "structure-first")
+                    AddUnrelatedRow();
                 WriteCount(client, 7);
+                if (path == "structure-last")
+                    AddUnrelatedRow();
                 var outer = client.BeginGetterReadCapture();
                 var count = (NumberMemberValue)client.ResolveValueRow("count")!;
                 client.MemoizeGetter(key, count.value, null, client.EndGetterReadCapture(outer));
+                Assert.AreEqual(before, client.WriteRevision);
                 if (path == "transferred")
                     _ = client.PendingScriptWrites!.Plan;
                 client.CommitScriptWrites();

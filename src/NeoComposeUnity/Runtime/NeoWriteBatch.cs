@@ -528,7 +528,7 @@ namespace NeoCompose.Runtime
                 ? HeldIndex(ownership, row.id) : -1;
             if (planRead || plan.Client.SetRemovals is not null || index < 0 && leaves is { Count: MaxHeldLeaves })
             {
-                Plan.SetLeaf(ownership, row, changedField);
+                Plan.SetLeaf(ownership, row, changedField, NeoWritePlan.LeafStage.Script);
                 return;
             }
             NSGetterEvaluator.InvalidateStoredEquality(plan.Client, ownership, row.id, row);
@@ -557,9 +557,58 @@ namespace NeoCompose.Runtime
         internal MemberValue? Leaf(NeoValueOwnership ownership, string id)
         {
             if (planRead)
-                return plan.StagesOnlyLeaves ? plan.Rows.GetValueOrDefault((ownership, id)) : null;
+                return plan.StagesOnlyLeaves ? plan.Rows.GetValueOrDefault((ownership, id)) : MixedLeaf(ownership, id);
             int index = HeldIndex(ownership, id);
             return index >= 0 ? leaves![index].Row : null;
+        }
+
+        // Transfers can change the owning store, and placement validation can read the pending leaf.
+        private bool CanReadMixedLeaf => !HasReleases && !HasAttachments && !HasPlacement;
+
+        private MemberValue? MixedLeaf(NeoValueOwnership owner, string id)
+        {
+            if (!CanReadMixedLeaf)
+                return null;
+            var rows = plan.Rows;
+            var key = (owner, id);
+            if (!rows.TryGetValue(key, out var value) || value == null || !plan.Options(key).VisibleLeaf)
+                return null;
+            if (owner != NeoValueOwnership.Session && rows.ContainsKey((NeoValueOwnership.Session, id))
+                || owner != NeoValueOwnership.Save && rows.ContainsKey((NeoValueOwnership.Save, id))
+                || owner != NeoValueOwnership.User && rows.ContainsKey((NeoValueOwnership.User, id)))
+                return null;
+            return value;
+        }
+
+        private MemberValue? MixedLeaf(string id, NeoValueNode? overlay)
+        {
+            if (!CanReadMixedLeaf)
+                return null;
+            var rows = plan.Rows;
+            bool session = rows.TryGetValue((NeoValueOwnership.Session, id), out var transient);
+            bool save = rows.TryGetValue((NeoValueOwnership.Save, id), out var persisted);
+            bool user = rows.TryGetValue((NeoValueOwnership.User, id), out var profile);
+            if (session && save || user && (session || save))
+                return null;
+            var row = transient ?? persisted ?? profile;
+            if (row == null)
+                return null;
+            var store = session ? NeoValueOwnership.Session : save ? NeoValueOwnership.Save : NeoValueOwnership.User;
+            if (!session && overlay?.session != null || user && overlay?.save != null)
+                return null;
+            return plan.Options((store, id)).VisibleLeaf ? row : null;
+        }
+
+        // A committed shadow takes precedence over a lower store's edit.
+        internal MemberValue? OverlayLeaf(string id, NeoValueNode? node)
+        {
+            if (planRead && !plan.StagesOnlyLeaves)
+                return MixedLeaf(id, node);
+            var session = Leaf(NeoValueOwnership.Session, id);
+            if (session != null || node?.session != null)
+                return session;
+            var save = Leaf(NeoValueOwnership.Save, id);
+            return save != null || node?.save != null ? save : Leaf(NeoValueOwnership.User, id);
         }
 
         // The first component edit ruled out geometry. No owner edge can
@@ -575,10 +624,13 @@ namespace NeoCompose.Runtime
         internal bool SuppliesLeaf(MemberValue row)
         {
             if (planRead)
-                return plan.StagesOnlyLeaves
-                    && (ReferenceEquals(Leaf(NeoValueOwnership.Save, row.id), row)
-                        || ReferenceEquals(Leaf(NeoValueOwnership.Session, row.id), row)
-                        || ReferenceEquals(Leaf(NeoValueOwnership.User, row.id), row));
+            {
+                if (!plan.StagesOnlyLeaves)
+                    return ReferenceEquals(MixedLeaf(row.id, null), row);
+                return ReferenceEquals(plan.Rows.GetValueOrDefault((NeoValueOwnership.Save, row.id)), row)
+                    || ReferenceEquals(plan.Rows.GetValueOrDefault((NeoValueOwnership.Session, row.id)), row)
+                    || ReferenceEquals(plan.Rows.GetValueOrDefault((NeoValueOwnership.User, row.id)), row);
+            }
             if (leaves != null)
                 foreach (var leaf in leaves)
                     if (ReferenceEquals(leaf.Row, row))
@@ -609,7 +661,7 @@ namespace NeoCompose.Runtime
             List<HeldLeaf> held = leaves!;
             leaves = null;
             foreach (HeldLeaf leaf in held)
-                plan.SetLeaf(leaf.Ownership, leaf.Row, leaf.ChangedField, alreadyHeld: true);
+                plan.SetLeaf(leaf.Ownership, leaf.Row, leaf.ChangedField, NeoWritePlan.LeafStage.Held);
             held.Clear();
             leaves = held;
         }
@@ -774,7 +826,7 @@ namespace NeoCompose.Runtime
 
         private bool ContainsPending(string id) => staged?.Contains(id) == true || HasCollection(id);
 
-        private bool MayContainCollection(string id)
+        internal bool MayContainCollection(string id)
         {
             if (pendingIds == null)
                 return true;
@@ -1772,19 +1824,7 @@ namespace NeoCompose.Runtime
         {
             if (ReadableLeaves(id) is not { } batch)
                 return null;
-            MemberValue? row;
-            if (ownership is { } store)
-                row = batch.Leaf(store, id);
-            else
-            {
-                // Preserve overlay precedence even when the staged write
-                // belongs to a store below a committed shadow.
-                row = batch.Leaf(NeoValueOwnership.Session, id) ?? node?.session
-                    ?? batch.Leaf(NeoValueOwnership.Save, id) ?? node?.save
-                    ?? batch.Leaf(NeoValueOwnership.User, id);
-                if (ReferenceEquals(row, node?.session) || ReferenceEquals(row, node?.save))
-                    return null;
-            }
+            var row = ownership is { } store ? batch.Leaf(store, id) : batch.OverlayLeaf(id, node);
             if (observe && row != null)
                 NotePendingRead(id);
             return row;

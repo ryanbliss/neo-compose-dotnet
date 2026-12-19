@@ -13,8 +13,8 @@ namespace NeoCompose.Runtime
     public partial class NeoClient
     {
         // A runtime leaf write replaces one scalar row at its stable id. The
-        // row keeps its type, class, container, map key and source, so
-        // nothing structural can change. Such a write skips the write plan,
+        // row keeps its type, class, container and map key. With no change
+        // to the graph, the write skips the write plan,
         // candidate replay and validation walk: it stores the row, bumps the
         // revision, forgets the getters that read it and fans out the
         // notifications a committed plan would. Every other write still goes
@@ -89,7 +89,7 @@ namespace NeoCompose.Runtime
             if (HeldLeafBatch(ownership, next, member, ref node) is { } pending)
             {
                 pendingPlan = pending.Plan;
-                pendingPlan.SetLeaf(ownership, next, changedField);
+                pendingPlan.SetLeaf(ownership, next, changedField, NeoWritePlan.LeafStage.Script);
                 return true;
             }
             return TryWriteLeafOutsideBatch(ownership, next, member, changedField, node);
@@ -591,7 +591,7 @@ namespace NeoCompose.Runtime
             string? mapKey = string.IsNullOrEmpty(next.mapKey) ? previous.mapKey : next.mapKey;
             if (previous.GetType() != next.GetType() || previous.classId != next.classId
                 || previous.containerId != next.containerId || previous.mapKey != mapKey
-                || previous.sourceValueId != next.sourceValueId
+                || previous.sourceValueId != next.sourceValueId && !CanClearCopiedSource(previous, next)
                 || PlacementMayReadLeaf(next))
                 return false;
             next.mapKey = mapKey;
@@ -646,7 +646,8 @@ namespace NeoCompose.Runtime
             if (node is null)
                 return false;
             MemberValue? authored = node.Asset(data);
-            MemberValue? previous = StoredRow(node, ownership)
+            MemberValue? stored = StoredRow(node, ownership);
+            MemberValue? previous = stored
                 ?? (ownership == NeoValueOwnership.Session ? node.save : null)
                 ?? authored;
             if (previous is null)
@@ -655,8 +656,24 @@ namespace NeoCompose.Runtime
                 next.mapKey = previous.mapKey;
             return !previous.IsRemoved && previous.GetType() == next.GetType()
                 && previous.classId == next.classId && previous.containerId == next.containerId
-                && previous.mapKey == next.mapKey && previous.sourceValueId == next.sourceValueId;
+                && previous.mapKey == next.mapKey
+                && (previous.sourceValueId == next.sourceValueId
+                    || stored != null && CommitsLeavesDirectly && CanClearCopiedSource(previous, next)
+                        && !gridInputs.ContainsKey(next.id));
         }
+
+        internal static bool IsPlainScalar(MemberValue row) =>
+            row is NumberMemberValue or BoolMemberValue
+            && row is { typeSource: null, genericBindings: null, valueType: null, comparer: null };
+
+        // Assigning a scalar to a copied field drops its source id, just as
+        // StageInPlaceReplacement does. Only a plain, independently stored
+        // row can do so without publishing a replacement to plan listeners.
+        private bool CanClearCopiedSource(MemberValue previous, MemberValue next) =>
+            next.sourceValueId == null && IsPlainScalar(previous) && IsPlainScalar(next)
+            && !hasListenerSources && OnWritableValuesPublished == null && OnWritableValuesChanged == null
+            && !HasLeafMetadata(previous) && !IsSharedValue(next.id)
+            && !virtualFootprintByRoot.ContainsKey(next.id) && !nestedReplayRootsByOwner.ContainsKey(next.id);
 
         /// <summary>The store half of a leaf write: the row, the revision and the getter memo.</summary>
         private void StoreLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node)

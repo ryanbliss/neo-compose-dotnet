@@ -536,9 +536,9 @@ namespace NeoCompose.Runtime
             Stage(ownership, row, null, silent: false, explicitPartition: true);
         }
 
-        private enum LeafStage
+        internal enum LeafStage
         {
-            None, New, Held
+            None, Replacement, Script, Held
         }
 
         private void Stage(NeoValueOwnership ownership, MemberValue row, string? changedField, bool silent,
@@ -550,20 +550,22 @@ namespace NeoCompose.Runtime
             if (leaf != LeafStage.None)
                 leafStages++;
             SetOptions(key, new RowOptions(changedField, silent, explicitPartition || HasExplicitPartition(key),
-                visibleLeaf: leaf != LeafStage.None && HeldBy != null && StagesOnlyLeaves));
+                visibleLeaf: HeldBy != null && (leaf is LeafStage.Script or LeafStage.Held
+                    || leaf == LeafStage.Replacement && StagesOnlyLeaves)));
         }
 
         /// <summary>
-        /// A held batch exposes leaves through the same overlay before and
-        /// after it opens its plan. Transferring one it already checked and
-        /// touched must keep the getters that read that replacement.
+        /// A script leaf passed the independent write checks before staging,
+        /// even if the plan also edits a collection. A general replacement
+        /// may depend on earlier structural edits. Later edits to other ids
+        /// do not invalidate a visible leaf. Restaging it replaces the flag.
+        /// A transferred leaf was already checked and touched.
         /// </summary>
-        internal void SetLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField, bool alreadyHeld = false)
+        internal void SetLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField, LeafStage leaf)
         {
-            if (!alreadyHeld)
+            if (leaf != LeafStage.Held)
                 PrepareSet(ownership, row, silent: false);
-            Stage(ownership, row, changedField, silent: false, explicitPartition: false,
-                alreadyHeld ? LeafStage.Held : LeafStage.New);
+            Stage(ownership, row, changedField, silent: false, explicitPartition: false, leaf);
         }
 
         /// <summary>
@@ -1369,10 +1371,9 @@ namespace NeoCompose.Runtime
                 ? PrivateDefault(scope, next.id, rowIndex.GetValueOrDefault(next.id))
                 : node.live && node.id == next.id && node.virtualOwnership == scope && node.session == null
                     && node.user == null && node.save == null && node.Asset(data) == null ? node.virtualRow : null;
-            return inherited is { typeSource: null, genericBindings: null, containerId: null, comparer: null } previous
-                && next is NumberMemberValue or BoolMemberValue && previous.GetType() == next.GetType()
-                && !HasLeafMetadata(next) && next.valueType == null && next.typeSource == null
-                && next.genericBindings == null && next.comparer == null && next.mapKey == null
+            return inherited is { containerId: null } previous && IsPlainScalar(previous)
+                && IsPlainScalar(next) && previous.GetType() == next.GetType()
+                && !HasLeafMetadata(next) && next.mapKey == null
                 && next.classId == previous.classId
                 && TryCommittedPlacement(next.id, out var field) && (parent == null || field.parentValueId == parent)
                 && field.ownership == scope && field.parentOwnership == scope && WithinObject(field)
@@ -1976,7 +1977,7 @@ namespace NeoCompose.Runtime
             List<string>? removals = previous is null ? null : ReleasedRows(plan, ownership, previous, next, member);
             plan.HeldBy?.Discard(ownership, next.id);
             if (removals is null && IsPlainLeaf(next, member))
-                plan.SetLeaf(ownership, next, changedField);
+                plan.SetLeaf(ownership, next, changedField, NeoWritePlan.LeafStage.Replacement);
             else
                 plan.Set(ownership, next, changedField);
             plan.RecordReplacement(ownership, next.id);

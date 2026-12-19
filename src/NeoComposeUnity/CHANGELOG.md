@@ -4,6 +4,7 @@
 
 ## [0.100.2] - 2026-12-19
 
+- Repeated collection edits use the field’s storage even when its owner lives in another store. Sparse booleans and copied scalar fields can share a script publication.
 - Getter lookups can share a receiver cache even when their hashes collide. Rechecking a getter dependency reuses an idle execution context. Dictionary iteration builds the runtime type of a key-value pair only when requested.
 - Replacing a stored number or boolean in a list or dictionary can leave its membership untouched. Nested scalar calls with no temporary roots skip deferred cleanup.
 - Effects keep subscriptions to unchanged inputs. Lazy getters skip consecutive duplicate row subscriptions. Completed empty getter scans and scans through list-forwarding enumerators can be reused until their inputs change.

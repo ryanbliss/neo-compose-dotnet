@@ -7080,14 +7080,16 @@ namespace NeoCompose.Runtime
                 // invariants; the placement API keeps the grid indexes current
                 // and falls through to the plain leaf write for every other
                 // member.
-                if (stored is null && existing is NumberMemberValue || !client.TryWritePlacement(ownership, parent, key, replaced, member, childNode))
+                // ReadPrivateDefault can supply a scalar without binding a
+                // node. Probing it as stored would create a node and invalidate
+                // the sparse read used to pin it below.
+                if (stored is null && (childNode == null || existing is NumberMemberValue)
+                    || !client.TryWritePlacement(ownership, parent, key, replaced, member, childNode))
                 {
                     // A first write to a virtual scalar must pin the value,
                     // even when it equals the default. Reuse the checked row:
                     // scalars have neither owned children nor collection aliases.
-                    if (stored != null || existing.valueType != null || replaced.valueType != null
-                        || existing is not (NumberMemberValue or BoolMemberValue)
-                        || replaced is not (NumberMemberValue or BoolMemberValue)
+                    if (stored != null || !NeoClient.IsPlainScalar(existing) || !NeoClient.IsPlainScalar(replaced)
                         || parentOwnership == NeoValueOwnership.Asset || client.IsSharedValue(existingId)
                         || childNode != null && (!childNode.live || !ReferenceEquals(childNode.virtualRow, existing))
                         || client.PendingScriptWrites is { } held && (held.Touches(existingId, childNode) || held.Touches(parentRowId, parentNode)))
