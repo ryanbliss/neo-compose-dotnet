@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.100.0] - 2026-12-19
+
+- Replace `GetObjectsAtOffsets` on objects and tiles with a `GetObjects` overload accepting `IEnumerable<Vector2Int>`. Rename calls and regenerate bindings. The cell pattern overload is unchanged.
+
 ## [0.99.0] - 2026-12-19
 
 - Placed objects and tiles can query objects directly from a sequence of relative cell offsets. Enumeration preserves order and repeated matches, and stops reading offsets when the caller stops.

@@ -508,7 +508,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void GetObjectsAtOffsets_StreamsInOrderAndClosesTheSourceOnEarlyExit()
+        public void GetObjects_Offsets_StreamsInOrderAndClosesTheSourceOnEarlyExit()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildCellPatternTileGridProjectData());
             var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid",
@@ -535,7 +535,7 @@ namespace NeoCompose.Tests
                 }
             }
 
-            var hits = (NSGetterEvaluator.ScriptSequence)client.ScriptGridQueries.GetObjectsAtOffsets(receiver, false,
+            var hits = (NSGetterEvaluator.ScriptSequence)client.ScriptGridQueries.GetObjects(receiver, false,
                 Cells(), Vector2Int.right, Array.Empty<TypeInfo>())!;
             Assert.AreEqual(0, reads);
             var cursor = hits.GetEnumerator(ctx);
@@ -549,7 +549,7 @@ namespace NeoCompose.Tests
             Assert.AreEqual(3, reads);
             Assert.AreEqual(2, disposals);
 
-            const string offsetsId = "system_bd1f4e99-0191-5725-a4f8-e794ee705e4a";
+            const string offsetsId = "system_18b9916a-9f55-45b2-a7e1-10e0b702698e";
             var cells = new object?[] { NeoVectorValues.FromVector2Int(Vector2Int.zero) };
             Assert.IsTrue(client.ScriptGridQueries.TryInvoke(offsetsId, receiver, new object?[] { cells }, null, ctx, out var found));
             Assert.AreEqual(1, QueryValues(found, ctx).Length);
@@ -559,7 +559,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void GetObjectsAtOffsets_DoesNotRevisitThePreviousCellWhenTheSourceChangesItsBucket()
+        public void GetObjects_Offsets_DoesNotRevisitThePreviousCellWhenTheSourceChangesItsBucket()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildCellPatternTileGridProjectData());
             var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid",
@@ -578,7 +578,7 @@ namespace NeoCompose.Tests
                 yield return new Vector2Int(50, 50);
             }
 
-            var hits = client.ScriptGridQueries.GetObjectsAtOffsets(receiver, false, Cells(), null, Array.Empty<TypeInfo>());
+            var hits = client.ScriptGridQueries.GetObjects(receiver, false, Cells(), null, Array.Empty<TypeInfo>());
             Assert.AreEqual(1, QueryValues(hits, ctx).Length);
         }
 
