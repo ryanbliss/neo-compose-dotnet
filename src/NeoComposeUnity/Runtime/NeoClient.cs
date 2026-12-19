@@ -280,7 +280,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void SetVirtualValue(string id, MemberValue row, NeoValueOwnership owner, bool evictViews = false)
+        private void SetVirtualValue(string id, MemberValue row, NeoValueOwnership owner, bool noScriptViews = false)
         {
             rowIndex.TryGetValue(id, out var slot);
             if (slot.row == null)
@@ -288,7 +288,7 @@ namespace NeoCompose.Runtime
                 slot.indexed = nodesByValueId.ContainsKey(id) || generatedValuesByValueId.ContainsKey(id);
                 slot.observed = getterMemoEntriesByRow.ContainsKey(id);
             }
-            slot.noScriptViews = evictViews && owner == NeoValueOwnership.Save;
+            slot.noScriptViews = noScriptViews;
             slot.row = row;
             slot.owner = owner;
             rowIndex[id] = slot;
@@ -4523,14 +4523,14 @@ namespace NeoCompose.Runtime
             }
             var store = sourceOwnership ?? (TryGetValueOwnership(sourceValueId, out var inferredSourceOwnership)
                 ? inferredSourceOwnership : NeoValueOwnership.Asset);
-            if (store == NeoValueOwnership.Asset && EnclosingWritePlan is null
+            if (store is NeoValueOwnership.Asset or NeoValueOwnership.Session && EnclosingWritePlan is null
                 && sourceMember is ClassMember { Payload: not NeoMemberPayloadKind.Partial } declaration)
             {
                 EnsureVirtualReplayArgumentReady(sourceValueId);
-                if (CloneFlatAsset(sourceValueId, sourceRow, declaration) is { } snapshot)
+                if (FlatCloneOf(store, sourceRow, declaration) is { } snapshot)
                 {
                     // Native random streams need an identity before their first draw.
-                    if (tracker is not null && sourceClassId != NeoScript.NeoRandomContract.Class
+                    if (snapshot.CanDefer && tracker is not null && sourceClassId != NeoScript.NeoRandomContract.Class
                         && WorldKinds(sourceClassId).Length == 0)
                     {
                         local = NeoGeneratedTypesSupport.CreateLocalClone(this, tracker, snapshot);
@@ -5815,7 +5815,7 @@ namespace NeoCompose.Runtime
             bool unchanged = ReferenceEquals(source, row) || !TryGetCommittedValue(sourceOwnership, valueId, out MemberValue? committed)
                 || NeoSemanticJson.MemberRowsEqual(committed, row, ignoreChangeListeners: true);
             Random.PreserveInstanceOnMove(plan, sourceOwnership, valueId, targetOwnership, valueId);
-            MemberValue copy = localRows >= 0 ? row.ForTransfer() : CloneValueRow(row);
+            MemberValue copy = localRows >= 0 ? row.CopySharingPayload() : CloneValueRow(row);
             if (containerId is not null)
             {
                 if (placementRoot == valueId)

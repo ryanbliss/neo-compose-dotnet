@@ -18,13 +18,14 @@ namespace NeoCompose.Runtime
                     continue;
                 InvalidateListenerOwner(previous, pair.Key);
                 InvalidateListenerOwner(pair.Value, pair.Key);
+                if (!slotValue.noScriptViews)
+                    EvictSharedEvaluationRow(pair.Key);
                 slotValue.owner = pair.Value;
-                slotValue.noScriptViews = pair.Value == NeoValueOwnership.Save;
+                slotValue.noScriptViews = true;
                 rowIndex[pair.Key] = slotValue;
                 var row = slotValue.row!;
                 NoteEffectRowChange(previous, pair.Key, row);
                 NoteEffectRowChange(pair.Value, pair.Key, row);
-                EvictSharedEvaluationRow(pair.Key);
                 SyncVirtualValueNode(slotValue.node, row, pair.Value);
             }
             if (virtualClassParentIdsByRoot.TryGetValue(expansion.Root.id, out var parents))

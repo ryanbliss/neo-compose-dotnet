@@ -105,6 +105,35 @@ namespace NeoCompose.Tests
             }
         }
 
+        [Test]
+        public void PromotingAScriptVariantEvictsTheSessionViewOfItsDefault()
+        {
+            using var client = Client();
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Session);
+            client.EnterScriptWrites();
+            try
+            {
+                var row = NeoVariantSupport.TryInitializeRow(client, sprout, null, null)!;
+                Assert.IsTrue(client.TryGetVirtualClassChildValueId(row.id, "Data", out var id));
+                var field = client.ResolveValueRow(id!)!;
+                var key = new NSGetterEvaluator.RowKey(NeoValueOwnership.Session, id!);
+                NSGetterEvaluator.UnwrapRow(field, ctx, NeoValueOwnership.Session);
+                Assert.IsTrue(ctx.rowUnwrapCache.ContainsKey(key));
+
+                Assert.AreEqual(row.id, client.ImportValueReference(NeoValueOwnership.Save, row.id));
+                Assert.IsFalse(ctx.rowUnwrapCache.ContainsKey(key));
+                Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, id!, out MemberValue? promoted));
+                Assert.AreSame(field, promoted);
+                var view = NSGetterEvaluator.UnwrapRow(promoted!, ctx, NeoValueOwnership.Save);
+                Assert.AreEqual(NeoValueOwnership.Save, NSGetterEvaluator.FindRowReference(view, ctx)?.ownership);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
         [TestCase("publish")]
         [TestCase("capture")]
         [TestCase("reject")]

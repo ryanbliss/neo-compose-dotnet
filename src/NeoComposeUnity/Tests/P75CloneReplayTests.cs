@@ -109,6 +109,61 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void StoredFieldsCloneFromTheCurrentSourceAndPopulatedContainersKeepIndependentEntries()
+        {
+            var data = BuildProjectData();
+            data.classes["save-root-class"].schema.Remove("Thing");
+            ((ObjectMemberValue)data.values["value-save"]).value!.Remove("Thing");
+            data.classes["thing-class"].allowedStorage = NeoMemberStorage.Inherit;
+            var member = (ClassMember)data.members["thing-member"];
+            member.Storage = NeoMemberStorage.Inherit;
+            data.classes["assets-root-class"].schema["Thing"] = member.id;
+            ((ObjectMemberValue)data.values["value-assets"]).value!["Thing"] = "thing-instance";
+
+            data.classes["thing-class"].schema["Weights"] = "weights";
+            data.members["weights"] = new DictionaryMember
+            {
+                id = "weights",
+                name = "Weights",
+                kind = MemberKind.Dictionary,
+                entryMemberId = "weight",
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            data.members["weight"] = new IntMember
+            {
+                id = "weight",
+                name = "Weight",
+                kind = MemberKind.Int,
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            data.values["thing-instance"] = ObjectValue("thing-instance", "thing-class", new Dictionary<string, string>
+            {
+                ["Count"] = "number",
+                ["Weights"] = "map",
+            });
+            data.values["number"] = new NumberMemberValue { id = "number", value = 5 };
+            data.values["map"] = new ObjectMemberValue { id = "map", value = new Dictionary<string, string>() };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            NeoMemberClassWritable Copy(string id, NeoValueOwnership store)
+            {
+                var cloned = client.CloneValueReference(id, store, member);
+                return new NeoMemberClassWritable(client, member, cloned, NeoValueOwnership.Session);
+            }
+
+            var first = Copy("thing-instance", NeoValueOwnership.Asset);
+            first.Get<NeoMemberIntWritable>("Count").Set(17);
+            var second = Copy(first.value!.id, NeoValueOwnership.Session);
+            Assert.AreEqual(17, second.Get<NeoMemberIntWritable>("Count").value!.value);
+            Assert.AreNotEqual(first.Get<NeoMemberIntWritable>("Count").value!.id, second.Get<NeoMemberIntWritable>("Count").value!.id);
+            var weights = first.Get<NeoMemberDictionaryWritable>("Weights");
+            weights.SetSerialized("a", NeoValueWritePayload.FromValue(3d));
+            Assert.IsEmpty(second.Get<NeoMemberDictionaryWritable>("Weights").value!.value!);
+            var third = Copy(first.value!.id, NeoValueOwnership.Session);
+            Assert.AreNotEqual(weights.value!.value!["a"], third.Get<NeoMemberDictionaryWritable>("Weights").value!.value!["a"]);
+            Assert.AreEqual(5, client.assets.Get<NeoMemberClass>("Thing").Get<NeoMemberInt>("Count").value!.value);
+        }
+
+        [Test]
         public void DetachedCopiesOfAnAuthoredRecipeHaveIndependentResolvedFields()
         {
             var data = BuildProjectData();

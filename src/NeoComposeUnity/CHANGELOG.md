@@ -4,6 +4,8 @@
 
 ## [0.100.2] - 2026-12-19
 
+- Effects keep subscriptions to unchanged inputs. Completed empty getter scans and scans through list-forwarding enumerators can be reused until their inputs change.
+- Looking up a string key in a cached dictionary resolves only the requested entry. Stored dictionaries preserve insertion order without rebuilding the keys on every append. Cloning a class with independent fields copies their current values directly, including empty collections.
 - Grid queries leave writes to unrelated grids pending. Scripts can batch edits to collections inherited from constructor defaults.
 - Moving an instance validates its placement without revisiting every unchanged default. Scripts can read and override sparse defaults without allocating a second row handle.
 - Repeated spawns can reuse variant definitions with private defaults. Grid imports and constructor checks share a class hierarchy index.

@@ -1557,7 +1557,7 @@ namespace NeoCompose.Runtime
                 plan.MarkInstalled();
                 foreach (var expansion in candidate.Expansions.Values)
                 {
-                    InstallVirtualExpansion(expansion, includeNested: false);
+                    InstallVirtualExpansion(expansion, includeNested: false, fresh: true);
                     RecycleExpansion(expansion);
                 }
                 plan.NotifyCommitted();

@@ -7594,7 +7594,8 @@ namespace NeoCompose.Runtime
                     && BitConverter.DoubleToInt64Bits(previous) == BitConverter.DoubleToInt64Bits(RequireComponent(value))
                     && client.CanWriteStructuredLeaf(ownership, current, ref node, unchanged: true))
                     return true;
-                MemberValue next = client.CloneRowForWrite(current);
+                // ApplyField composes a fresh payload, leaving all prior views intact.
+                MemberValue next = current.CopySharingPayload();
                 if (!client.CanWriteStructuredLeaf(ownership, next, ref node))
                     return false;
                 ApplyField(next, value);

@@ -57,20 +57,23 @@ namespace NeoCompose.Runtime
             return ids;
         }
 
-        // A flat authored recipe already has its resolved fields. With no
+        // A flat copy needs only the source and its resolved fields. With no
         // nested ownership, generic placement or listeners, the only work is
         // to give the root and each independent field a new identity.
         private readonly Dictionary<string, FlatClone> immutableCopies = new();
-        private FlatClone? CloneFlatAsset(string id, ObjectMemberValue current, ClassMember declaration)
+        private FlatClone? FlatCloneOf(NeoValueOwnership store, ObjectMemberValue source, ClassMember declaration)
         {
-            const NeoValueOwnership asset = NeoValueOwnership.Asset;
+            string id = source.id;
+            bool asset = store == NeoValueOwnership.Asset;
             if (candidateReplay is not null || isReplayingVirtualInstance || candidateReadPlan is not null
                 || TracksRowReads || scriptWriteBatch?.Touches(id) == true
-                || !data.values.TryGetValue(id, out var stored) || !ReferenceEquals(current, stored)
-                || !TryGetCommittedOwnership(id, out var store) || store != asset)
+                || !TryGetCommittedOwnership(id, out var committed) || store != committed)
                 return null;
-            if (!hasListenerSources && authoredListenerRoots.Count == 0 && PersistedData.changeListeners is not { Count: > 0 }
-                && immutableCopies.TryGetValue(id, out var cached) && ReferenceEquals(cached.Source, current)
+            // Only an authored root in the immutable store has an epoch we
+            // can use across copies. A replayed field can change independently.
+            bool authored = asset && ReferenceEquals(source, data.values.GetValueOrDefault(id));
+            if (authored && !hasListenerSources && authoredListenerRoots.Count == 0 && PersistedData.changeListeners is not { Count: > 0 }
+                && immutableCopies.TryGetValue(id, out var cached) && ReferenceEquals(cached.Source, source)
                 && cached.AssetsEpoch == data.valuesEpoch && cached.Declaration.id == declaration.id)
             {
                 if (cached.Inputs != null)
@@ -79,18 +82,32 @@ namespace NeoCompose.Runtime
                             return null;
                 return cached;
             }
-            if (stored is not ObjectMemberValue
+            if (source is not
                 {
-                    classId: { } classId, value: { Count: 0 }, genericBindings: null,
+                    classId: { } classId, value: { } storedFields, genericBindings: null,
                     typeSource: null, valueType: null, copiedChangeListeners: null, comparer: null
-                } source
-                || !TryResolveVirtualClassChildren(id, out var fields)
+                }
                 || ResolveClassNode(classId) is { DeclaresParam: true } or { Tracked: true }
                 || identitySensitiveExpansionRoots.Contains(id) || IsAuthoredPartialValue(id))
                 return null;
+            bool explicitFields = storedFields.Count != 0;
+            Dictionary<string, string>? fields;
+            if (explicitFields)
+            {
+                if (IsVirtualInstanceRoot(source) || source.constructorArgs != null || source.inlineFields != null
+                    || TryFootprintRoot(id, out var parent) && identitySensitiveExpansionRoots.Contains(parent))
+                    return null;
+                if (TryResolveVirtualClassChildren(id, out var defaults))
+                    foreach (string key in defaults.Keys)
+                        if (!storedFields.ContainsKey(key))
+                            return null;
+                fields = storedFields;
+            }
+            else if (!authored || !TryResolveVirtualClassChildren(id, out fields))
+                return null;
             foreach (var link in EnumerateConstructorSettledAggregateLinks(source, declaration))
                 return null;
-            bool cacheable = true;
+            bool cacheable = authored && !explicitFields;
             List<string>? inputs = null;
             foreach (var input in EnumerateTypedConstructorReferences(source, NeoValueOwnership.Session))
             {
@@ -103,29 +120,53 @@ namespace NeoCompose.Runtime
                     return null;
             }
             string root = authoredListenerRoots.Count == 0 && PersistedData.changeListeners is not { Count: > 0 }
-                ? id : ListenerBindingRoot(id, asset);
-            if (HasInheritedListenerSlots(root, id, asset)
+                ? id : ListenerBindingRoot(id, store);
+            if (HasInheritedListenerSlots(root, id, store)
                 || PersistedData.changeListeners?.GetValueOrDefault(root)?.GetValueOrDefault(id) is { Count: > 0 }
-                || CopiedListenerBaseline(asset, id, out _) is { Count: > 0 })
+                || CopiedListenerBaseline(store, id, out _) is { Count: > 0 }
+                || !asset && PendingConstructionListeners(id) is { Count: > 0 })
                 return null;
 
-            // All children are direct virtual fields of this one root. Their
-            // recorded identities already give the inputs to ClonedGraphId.
             var snapshot = new FlatClone(source, fields.Count) { Declaration = declaration };
             int index = 0;
             foreach (var field in fields)
             {
                 if (TryResolveOwnedChildMember(source, declaration, field.Key) is not { } member
-                    || member.Storage == NeoMemberStorage.Immutable || ChildOwnership(member, asset) != asset
-                    || !TryGetValue(asset, field.Value, out var child)
-                    || child is not (BoolMemberValue or NumberMemberValue or StringMemberValue or SpriteMemberValue)
-                        && !(member is LookupMember && child is ArrayMemberValue)
+                    || member.Storage == NeoMemberStorage.Immutable || ChildOwnership(member, store) != store
+                    || scriptWriteBatch?.Touches(field.Value) == true
+                    || !TryGetValue(store, field.Value, out var child)
                     || child.valueType is not null || child.typeSource is not null || child.genericBindings is not null
-                    || !TryResolveVirtualPlacement(child.id, out var placement) || placement.rootId != id
-                    || placement.parentValueId != id || placement.schemaKey != field.Key
-                    || placement.identityRoot != id || placement.identity is not string identity
                     || virtualFootprintByRoot.ContainsKey(child.id))
                     return null;
+                bool scalar = child is BoolMemberValue or NumberMemberValue or StringMemberValue or SpriteMemberValue
+                    || member is LookupMember && child is ArrayMemberValue;
+                string? identity = null;
+                if (explicitFields)
+                {
+                    // A stored leaf gets a fresh id. Collections with contents,
+                    // comparer rows or unordered members need graph copying.
+                    bool independent = scalar || (member, child) switch
+                    {
+                        (DictionaryMember, ObjectMemberValue { value.Count: 0 }) => true,
+                        (ListMember list, ArrayMemberValue { value.Length: 0 }) => !IsUnorderedList(list),
+                        _ => false
+                    };
+                    if (!independent || child.IsRemoved || child.copiedChangeListeners != null
+                        || child.comparer != null || child.classId != null || child.constructorArgs != null
+                        || child.containerId != null || IsVirtualInstanceRoot(child)
+                        || TryResolveVirtualPlacement(child.id, out var position)
+                            && (position.identityRoot == id || position.rootId == id))
+                        return null;
+                }
+                else
+                {
+                    if (!scalar
+                        || !TryResolveVirtualPlacement(child.id, out var placement) || placement.rootId != id
+                        || placement.parentValueId != id || placement.schemaKey != field.Key
+                        || placement.identityRoot != id || placement.identity == null)
+                        return null;
+                    identity = placement.identity;
+                }
                 snapshot.Fields[index++] = (field.Key, identity, child);
             }
             snapshot.Inputs = inputs;
@@ -149,12 +190,15 @@ namespace NeoCompose.Runtime
             internal NeoGeneratedTypesSupport.DetachedClassPlan? LocalPlan;
             internal ClassMember Declaration = null!;
             internal readonly ObjectMemberValue Source;
-            internal readonly (string key, string identity, MemberValue value)[] Fields;
+            internal readonly (string key, string? identity, MemberValue value)[] Fields;
+            // A flat clone is either all defaults with deterministic identities
+            // or all explicit rows with fresh ids. No field can mix the two.
+            internal bool CanDefer => Fields.Length == 0 || Fields[0].identity != null;
 
             internal FlatClone(ObjectMemberValue source, int count)
             {
                 Source = source;
-                Fields = new (string, string, MemberValue)[count];
+                Fields = new (string, string?, MemberValue)[count];
             }
 
             private ObjectMemberValue? template;
@@ -180,6 +224,8 @@ namespace NeoCompose.Runtime
                 {
                     if (requested != null ? field.key != requested : parent.Materialized!.ContainsKey(field.key))
                         continue;
+                    if (field.identity == null)
+                        throw new InvalidOperationException("Only default fields can expand lazily.");
                     var id = VirtualValueId(parent.id, field.identity);
                     if (client.HasReplayCollision(id))
                         throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
@@ -196,18 +242,18 @@ namespace NeoCompose.Runtime
 
             internal ObjectMemberValue Stage(NeoClient client, List<MemberValue> rows)
             {
-                using var hash = System.Security.Cryptography.SHA1.Create();
+                using var hash = CanDefer ? System.Security.Cryptography.SHA1.Create() : null;
                 var copy = (ObjectMemberValue)client.FreshCopy(Source, NeoGeneratedTypesSupport.NewRowId(), clonedSpine: false);
                 if (client.HasReplayCollision(copy.id))
                     throw new InvalidOperationException($"Clone identity '{copy.id}' is already in use.");
                 copy.value!.EnsureCapacity(Fields.Length);
                 foreach (var field in Fields)
                 {
-                    var id = VirtualValueId(copy.id, field.identity, hash);
+                    var id = field.identity == null ? NeoGeneratedTypesSupport.NewRowId() : VirtualValueId(copy.id, field.identity, hash!);
                     if (client.HasReplayCollision(id))
                         throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
-                    copy.value.Add(field.key, id);
-                    rows.Add(client.FreshCopy(field.value, id, clonedSpine: true));
+                    copy.value[field.key] = id;
+                    rows.Add(client.FreshCopy(field.value, id, clonedSpine: field.identity != null));
                 }
                 rows.Add(copy);
                 return copy;
