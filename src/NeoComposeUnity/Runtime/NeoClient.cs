@@ -1768,7 +1768,7 @@ namespace NeoCompose.Runtime
 
         internal bool TryGetValue<TValue>(string id, [NotNullWhen(true)] out TValue? value) where TValue : MemberValue
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
             {
                 value = staged as TValue;
                 return value is not null;
@@ -1834,7 +1834,7 @@ namespace NeoCompose.Runtime
                 TryGetValue(id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ObserveValue(id, ref node, null) is { } pending)
                 return pending;
@@ -1968,7 +1968,7 @@ namespace NeoCompose.Runtime
                 TryGetValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             return ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
         }
@@ -2457,10 +2457,17 @@ namespace NeoCompose.Runtime
             return binding;
         }
 
+        // A binding signal is only for getters and effects. Recognize the
+        // exact strings we issued so ordinary ids can have any prefix.
+        private HashSet<string>? staticSignals;
+
         internal string StaticReadKey(string memberId, NeoValueOwnership ownership)
         {
             if (!staticReadKeys.TryGetValue(memberId, out string? key))
+            {
                 staticReadKeys[memberId] = key = $"static:{ownership}:{memberId}";
+                (staticSignals ??= new(NeoReferenceEqualityComparer.Instance)).Add(key);
+            }
             return key;
         }
 
@@ -3129,6 +3136,7 @@ namespace NeoCompose.Runtime
             immutableCopies.Clear();
             Comparers = null;
             staticReadKeys.Clear();
+            staticSignals?.Clear();
             staticBindings.Clear();
             StaticBindingRevision++;
             foreach (NeoClassNode node in classNodes.Values)
@@ -3583,7 +3591,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadOverlaidValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ReadsCandidate)
             {
@@ -5351,6 +5359,8 @@ namespace NeoCompose.Runtime
 
         private bool IsStaticHashInput(string id)
         {
+            if (staticSignals?.Contains(id) == true)
+                return true;
             if (TryInferDirectMemberForValueId(id, out var member))
                 return IsStaticValue(member);
             var bindings = CurrentStaticBindings().staticByBoundValue;

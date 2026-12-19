@@ -648,6 +648,51 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void TupleHashDelegateDoesNotSubscribeToStaticBindingSignals()
+        {
+            const NeoValueOwnership session = NeoValueOwnership.Session;
+            var tuple = new TupleTypeInfo
+            {
+                type = MemberKind.Tuple,
+                required = true,
+                elements = new[]
+                {
+                    new TupleElementTypeInfo { typeInfo = Type(MemberKind.Int) },
+                    new TupleElementTypeInfo { typeInfo = Type(MemberKind.String) },
+                },
+            };
+            var type = NeoTypeBindings.FromTypeInfo(tuple);
+            string signal = client.StaticReadKey("counter", session);
+            int hashes = 0;
+            var functions = Comparer(_ => true, _ =>
+            {
+                hashes++;
+                client.NoteRowRead(signal);
+                client.NoteRowRead("static:ordinary-input");
+                return 0d;
+            }, MemberKind.Object);
+            var comparer = new NSGetterEvaluator.NeoBuiltInComparer(NeoBuiltInComparerKind.Create,
+                NeoComparerFamilyKind.Equality, type, functions.Delegates);
+            var row = new ArrayMemberValue
+            {
+                id = "tuples",
+                value = new[] { "pair" },
+                comparer = new NeoCollectionComparer
+                {
+                    kind = NeoCollectionComparerKind.BuiltIn,
+                    comparer = comparer.StoredPayload(),
+                    runtimeIdentity = comparer,
+                },
+            };
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, type, session, ctx, row.value,
+                _ => new RuntimeTuple(new object?[] { 3d, "x" }, tuple));
+            Assert.AreEqual(1, hashes);
+            Assert.IsFalse(client.Comparers!.EqualityReaders.ContainsKey(signal));
+            NSGetterEvaluator.InvalidateStoredEquality(client, session, "static:ordinary-input");
+            Assert.IsFalse(index.Valid);
+        }
+
+        [Test]
         public void SetIndexOverTuplesDropsOnAnElementWrite()
         {
             var row = new ArrayMemberValue { id = "b7-tuples", value = new[] { "b7-tuple" } };

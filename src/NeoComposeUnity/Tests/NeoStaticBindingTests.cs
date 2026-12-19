@@ -206,6 +206,7 @@ namespace NeoCompose.Tests
             Assert.IsTrue(index.Valid);
             score.Clear();
             Assert.Greater(client.StaticBindingRevision, revision);
+            Assert.IsTrue(index.Valid);
             NSGetterEvaluator.InvalidateStoredEquality(client, session, namesId);
             Assert.IsFalse(index.Valid);
         }

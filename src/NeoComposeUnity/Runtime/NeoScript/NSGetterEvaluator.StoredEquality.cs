@@ -60,7 +60,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (composite || comparerId is not null)
                 {
                     entryReads = new(StringComparer.Ordinal);
-                    hashesWithScript = comparerId != null || ReachesAuthoredEquality(type, ctx);
+                    hashesWithScript = SetDecidesByEquality(row, type, ctx);
                 }
                 if (valueKeys)
                     VisibleKeys = new Dictionary<string, object?>(StringComparer.Ordinal);

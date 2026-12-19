@@ -1475,6 +1475,8 @@ namespace NeoCompose.Tests
             Assert.IsTrue(host.Contains(3));
             read = () => script.Eval(pointer);
             Assert.IsTrue(host.Add(5));
+            string signal = script.client.StaticReadKey("counter", NeoValueOwnership.Session);
+            Assert.IsFalse(script.client.Comparers!.EqualityReaders.ContainsKey(signal));
             var counter = NeoGeneratedTypesSupport.StaticBinding(script.client, "counter", NeoValueOwnership.Session);
             counter.SetValue(NeoGeneratedTypesSupport.Value(1));
             hashes = 0;
