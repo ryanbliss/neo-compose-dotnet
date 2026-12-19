@@ -8,13 +8,10 @@ using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
 {
-    // Getter value cutoff. A memoized getter whose value is comparable is a
-    // dependency node: a getter or effect that read it depends on its value,
-    // not on its reads. When a node's inputs change, its dependents become
-    // suspect and are verified before anything reads or runs them; they
-    // recompute only when a node's value moved. At the notification
-    // boundary, a getter change that re-reads to an equal value calls no
-    // handler.
+    // A reader depends on a getter's value or, for results without
+    // equality semantics, on the evaluation that produced it. When inputs
+    // change, dependents verify those edges before running again.
+    // Listeners skip changes that re-read to an equal value.
     public partial class NeoClient
     {
         /// <summary>
@@ -201,11 +198,15 @@ namespace NeoCompose.Runtime
         {
             internal GetterMemoEntry entry;
             internal readonly GetterValueSnapshot value;
+            private readonly long evaluationId;
+
+            internal bool SameEvaluation => evaluationId == entry.evaluationId;
 
             internal DependencyEdge(GetterMemoEntry entry, GetterValueSnapshot value)
             {
                 this.entry = entry;
                 this.value = value;
+                evaluationId = entry.evaluationId;
             }
         }
 
@@ -276,7 +277,7 @@ namespace NeoCompose.Runtime
         private static bool AllCurrent(List<DependencyEdge> deps)
         {
             for (int i = 0; i < deps.Count; i++)
-                if (deps[i].entry is not { forgotten: false, abandoned: false, suspect: false })
+                if (!deps[i].SameEvaluation || deps[i].entry is not { forgotten: false, abandoned: false, suspect: false })
                     return false;
             return true;
         }
@@ -381,6 +382,20 @@ namespace NeoCompose.Runtime
                     for (int i = 0; i < deps.Count; i++)
                     {
                         DependencyEdge edge = deps[i];
+                        // A fresh list or constructed object has no cheap equality
+                        // check. Keep the reader only if the original evaluation
+                        // survived, including verification of its own inputs.
+                        if (!edge.value.comparable)
+                        {
+                            GetterMemoEntry source = edge.entry;
+                            if (source.forgotten || source.abandoned || (source.suspect && !VerifySuspect(source))
+                                || !edge.SameEvaluation)
+                            {
+                                ForgetSuspect(entry);
+                                return false;
+                            }
+                            continue;
+                        }
                         GetterMemoEntry? current = CurrentDependency(edge.entry);
                         if (current is null || !SnapshotGetterValue(current).SameAs(edge.value))
                         {

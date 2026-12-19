@@ -124,7 +124,7 @@ namespace NeoCompose.Runtime
             internal HashSet<string>? sequenceRows;
             internal HashSet<GridRead>? sequenceGridReads;
             internal HashSet<string>? sequenceGrids;
-            // A comparable getter is a dependency node. `reads` then holds
+            // A getter with tracked dependencies can itself be a node. `reads` then holds
             // only the rows it read itself (its index set), and replayReads
             // every row, for enclosing captures that fold.
             internal IdBuffer? replayReads;
@@ -134,6 +134,9 @@ namespace NeoCompose.Runtime
             // A verified node's grid reads with the cells its dependencies
             // read now, for enclosing captures that fold.
             internal GridReadBuffer? replayGridReads;
+            // Verification updates links without replacing the result. Only a
+            // fresh evaluation can invalidate a reader of an opaque result.
+            internal long evaluationId;
             internal int depGeneration;
             internal bool suspect;
             internal bool verifying;
@@ -1145,8 +1148,8 @@ namespace NeoCompose.Runtime
                 DropDependent(entry);
                 entry = null;
             }
-            // A comparable NSProperty getter indexes only its own reads and
-            // depends on the nodes it read through.
+            // Even a constructed result can stay cached when the getters
+            // it used still answer the same. Index only its own reads.
             bool node = false;
             GetterValueSnapshot nodeValue = default;
             if (capture.ownReads is { } ownReads)
@@ -1155,7 +1158,7 @@ namespace NeoCompose.Runtime
                     && (capture.deps is null || AllCurrent(capture.deps)))
                 {
                     nodeValue = SnapshotGetterValue(key.memberId, scalar, row, list);
-                    node = nodeValue.comparable;
+                    node = nodeValue.comparable || capture.deps is { Count: > 0 };
                 }
                 if (node)
                 {
@@ -1170,6 +1173,7 @@ namespace NeoCompose.Runtime
                     enclosingOwn.Truncate(capture.ownFoldStart);
             }
             GetterMemoEntry dependent = IndexDependent(key, entry, capture);
+            dependent.evaluationId = capture.id;
             if (!ReferenceEquals(dependent, entry))
                 getterMemo[key] = dependent;
             if (capture.ownReads is not null || dependent.node || dependent.deps is not null)

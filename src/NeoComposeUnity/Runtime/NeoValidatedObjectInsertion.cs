@@ -101,8 +101,21 @@ namespace NeoCompose.Runtime
                     return false;
             }
             var tileDependencies = new HashSet<string>();
-            if (primitive.HasObjectCarriedPlacements(root, tileDependencies))
-                return false;
+            bool carriesLinks = primitive.HasObjectCarriedPlacements(root, tileDependencies);
+            if (carriesLinks)
+            {
+                // An empty object link adds no occupants. Check the inserted
+                // subtree after replay, leaving transfers, shared nodes, tiles
+                // and populated links to the full grid validator.
+                if (grids is null || grids.Count != 1 || PreviousReplayRow(root.id)?.containerId is not null)
+                    return false;
+                var subtree = primitive.BuildDetachedPlacementGraph(root);
+                foreach (var node in subtree.Nodes.Values)
+                {
+                    if (graph.Nodes.ContainsKey(node.Row.id) || node.PlacementLayerId is not null || node.CarriesTiles)
+                        return false;
+                }
+            }
             var dependencies = new HashSet<string> { root.id };
             RequirePlacementClass(root.id, "object");
             ValidateObjectFootprint(root);
@@ -123,7 +136,7 @@ namespace NeoCompose.Runtime
                 return false;
             return cache.PrepareObjectInsertion(plan, insertion.layerId, insertion.listId, singleAdd,
                 new NeoObjectPlacementRecord(root.id, origin, footprint, 0, root.classId!,
-                    root.StoredFieldId("assetValueId"), ownership, link.LinkValueId), dependencies, tileDependencies);
+                    root.StoredFieldId("assetValueId"), ownership, link.LinkValueId), dependencies, tileDependencies, carriesLinks);
         }
     }
 
@@ -199,7 +212,7 @@ namespace NeoCompose.Runtime
         }
 
         internal bool PrepareObjectInsertion(NeoWritePlan plan, string layerId, string listId, bool singleAdd,
-            NeoObjectPlacementRecord added, HashSet<string> dependencies, HashSet<string> tileDependencies)
+            NeoObjectPlacementRecord added, HashSet<string> dependencies, HashSet<string> tileDependencies, bool carriesLinks)
         {
             // Never seed an index or graph from speculative rows. TrySpawn
             // warmed both from committed rows before preparing its plan.
@@ -210,6 +223,11 @@ namespace NeoCompose.Runtime
             foreach (var cell in added.Footprint)
                 if (index.CandidatesByCell.TryGetValue(cell, out var occupants) && occupants.Count != 0)
                     throw Occupied(layerId, added.InstanceId, occupants[0].InstanceId, cell);
+
+            // The single-record update cannot publish a new link's layer
+            // and dependencies. Leave publication to normal invalidation.
+            if (carriesLinks)
+                return true;
 
             dependencies.UnionWith(tileDependencies);
             added = WithOrder(added, insertedAt, dependencies);

@@ -56,6 +56,34 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void EmptyCarriedObjectLinkAcceptsItsFirstPlacementAndChecksCollisions()
+        {
+            var data = BuildNestedObjectPlacementData();
+            ((ArrayMemberValue)data.values["shop-part-children"]).value = new[] { "part-link" };
+            ((ArrayMemberValue)data.values["nested-objects"]).value = Array.Empty<string>();
+            ((ObjectMemberValue)data.values["shop-object"]).value!["Children"] = "socket-list";
+            data.values["socket-list"] = new ArrayMemberValue { id = "socket-list", value = new[] { "nested-objects-link" } };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var cache = grid.LookupCache;
+            var carrier = ClonePlacementObject(client);
+            var target = new Vector2Int(40, 50);
+            var placement = WritableObjectLink(client, "objects-link").TrySpawn(target, carrier);
+            Assert.IsTrue(placement.Ok, placement.Message);
+            var children = ((ObjectMemberValue)client.ResolveValueRow(carrier.valueId!)!).StoredFieldId("Children");
+            var socket = WritableObjectLink(client, cache.Primitive.ResolveListEntryIds(children!, null).Single());
+            var part = ClonePlacementObject(client);
+            var blocked = socket.TrySpawn(target, part);
+            Assert.AreEqual("tile-grid-object-cell-occupied", blocked.ErrorCode);
+            var placed = socket.TrySpawn(target + Vector2Int.right, part);
+            Assert.IsTrue(placed.Ok, placed.Message);
+            var record = cache.ObjectRecord(ObjectsLayerClassId, part.valueId!)!.Value;
+            Assert.AreEqual(target + Vector2Int.right, record.Cell);
+            Assert.AreEqual(carrier.valueId, record.ParentObjectId);
+        }
+
+        [Test]
         public void NestedLinkMembersOccupyTheirOwningGridAndMoveWithAncestors()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildNestedObjectPlacementData());

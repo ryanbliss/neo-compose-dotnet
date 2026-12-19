@@ -2999,6 +2999,53 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void GridCellGetterTracksItsPlacementIndependentlyOfSiblingMembership()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            const string listId = "objects-link-objects";
+            ((ArrayMemberValue)data.values[listId]).value = Array.Empty<string>();
+            data.values["shop-1"].containerId = listId;
+            ConfigureObjectPlacementFootprint(data, "shop-object", Vector2Int.one);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var factories = BuildClassBackedReadOnlyFactories();
+            var writable = BuildClassBackedWritableFactories();
+            var types = new Dictionary<Type, string> { [typeof(TestComposedObject)] = ObjectClassId };
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, writable, types);
+            var layer = grid.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
+            var asset = (TestComposedObject)NeoGeneratedTypesSupport.ResolveClassValue(client, "shop-object", factories, writable)!;
+            var cache = grid.LookupCache;
+            var original = cache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value;
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "shop-1", "grid-cell", NeoValueOwnership.Save);
+            int evaluations = 0;
+            Vector2Int ReadCell()
+            {
+                if (client.FindMemoizedGetter(key) is { } cached)
+                    return (Vector2Int)cached.ReadScalar()!;
+                evaluations++;
+                var capture = client.BeginGetterReadCapture();
+                var cell = client.WorldPlacementOrigin("shop-1").origin;
+                client.MemoizeGetter(key, cell, null, client.EndGetterReadCapture(capture));
+                return cell;
+            }
+
+            client.RunTransaction(() =>
+            {
+                Assert.AreEqual(original.Cell, ReadCell());
+                Assert.IsTrue(layer.SpawnClone(new Vector2Int(101, 0), asset).Ok);
+                Assert.AreEqual(original.Cell, ReadCell());
+                var sibling = cache.ObjectRecords(ObjectsLayerClassId).Single(r => r.InstanceId != "shop-1");
+                Assert.IsTrue(grid.TryDespawnObject(sibling.InstanceId).Ok);
+                Assert.AreEqual(original.Cell, ReadCell());
+                Assert.AreEqual(1, evaluations);
+                NeoGeneratedTypesSupport.SetPlacementVector3(WritableObject(client, "shop-1"), "Position", new NeoReadOnlyVector3(103, 0, 0));
+                Assert.AreEqual(new Vector2Int(103, 0), ReadCell());
+                Assert.AreEqual(2, evaluations);
+                Assert.IsTrue(grid.TryDespawnObject("shop-1").Ok);
+                Assert.IsNull(client.FindMemoizedGetter(key));
+            });
+        }
+
+        [Test]
         public void MovingAnEmptyPlacementPreservesPendingRanksAndNotifiesObservers()
         {
             var data = BuildClassBackedTileGridProjectData();

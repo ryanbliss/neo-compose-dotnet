@@ -357,9 +357,15 @@ namespace NeoCompose.Runtime.NeoScript
             }
             var reference = NSGetterEvaluator.FindRowReference(value, ctx);
             string? valueId = reference?.valueId;
-            var rowOwners = reference?.ownership == NeoValueOwnership.Session ? retainedOwners : null;
-            if (valueId is not null && (_allocatedRootIds is null || _allocatedRootIds.Count == 0) && retainedOwners is null)
-                return;
+            bool session = reference?.ownership == NeoValueOwnership.Session;
+            var rowOwners = session ? retainedOwners : null;
+            if (valueId is not null)
+            {
+                if ((_allocatedRootIds is null || _allocatedRootIds.Count == 0) && retainedOwners is null)
+                    return;
+                if (!session && NSGetterEvaluator.HasOnlyStoredFields(value))
+                    return;
+            }
             if (!(retention is null ? visited!.Add(value) : retention.Visit(value)))
                 return;
             // The source (including an authored comparer) must outlive the call
@@ -384,7 +390,10 @@ namespace NeoCompose.Runtime.NeoScript
 
             if (valueId is not null)
             {
-                MarkAllocationGroupEscaped(valueId, ctx, ownedChildren, rowOwners);
+                if (session)
+                    MarkAllocationGroupEscaped(valueId, ctx, ownedChildren, rowOwners);
+                if (NSGetterEvaluator.HasOnlyStoredFields(value))
+                    return;
             }
 
             // A local collection also owns its comparer. Initializers may
@@ -2800,6 +2809,10 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueOwnership ownership,
             NeoValueNode? node) =>
             UnwrapCached(row, ctx, ownership, node: node);
+
+        // Stored fields contain row IDs. Only the local overlay can hold
+        // references to additional temporary objects.
+        internal static bool HasOnlyStoredFields(object value) => value is NeoObjectRecord { HasLocalFields: false };
 
         /// <summary>Whether <paramref name="value"/> is a record this context unwrapped from a row.</summary>
         internal static bool IsRowRecord(object? value, Context ctx) =>
