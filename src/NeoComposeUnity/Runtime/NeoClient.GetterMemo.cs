@@ -320,11 +320,22 @@ namespace NeoCompose.Runtime
             getterConstructedRows = null;
             getterGridReadCapture = null;
             getterReadCapture = RentReadList();
-            getterOwnReadCapture = RentReadList();
+            getterOwnReadCapture = getterReadCapture;
             getterDepCapture = null;
             if (!readsOnly && CapturesValueReads)
                 getterValueReadCapture = RentReadList();
             return previous;
+        }
+
+        // Direct reads and replay reads are identical until the first
+        // nested dependency. Split once, preserving the direct prefix.
+        private void SeparateDirectReads(int prefix)
+        {
+            if (getterOwnReadCapture is not { } own || !ReferenceEquals(own, getterReadCapture))
+                return;
+            var direct = RentReadList();
+            direct.AddRange(own.items, prefix);
+            getterOwnReadCapture = direct;
         }
 
         private IdBuffer RentReadList() => readListPool.Count != 0 ? readListPool.Pop() : new IdBuffer();
@@ -370,12 +381,12 @@ namespace NeoCompose.Runtime
                     RemoveConstructed(reads, constructed);
                 if (valueReads is { } ids)
                     RemoveConstructed(ids, constructed);
-                if (ownReads is not null)
+                if (ownReads is not null && !ReferenceEquals(ownReads, getterReadCapture))
                     RemoveConstructed(ownReads, constructed);
             }
             if (getterReadCapture is not null)
                 KeepDistinct(getterReadCapture);
-            if (ownReads is not null)
+            if (ownReads is not null && !ReferenceEquals(ownReads, getterReadCapture))
                 KeepDistinct(ownReads);
             // The enclosing capture indexes every read this one made unless
             // Memoize turns this one into a dependency node.
@@ -384,8 +395,13 @@ namespace NeoCompose.Runtime
             if (previous.ownReads is { } enclosingOwn && getterReadCapture is { } full)
             {
                 ownFoldStart = enclosingOwn.Count;
-                enclosingOwn.AddRange(full);
-                ownFoldEnd = enclosingOwn.Count;
+                if (ReferenceEquals(enclosingOwn, previous.reads))
+                    ownFoldEnd = ownFoldStart + full.Count;
+                else
+                {
+                    enclosingOwn.AddRange(full);
+                    ownFoldEnd = enclosingOwn.Count;
+                }
             }
             var capture = new GetterCaptureFrame(getterReadCapture, getterGridReadCapture, valueReads, getterConstructedRows, getterCaptureId,
                 ownReads, deps, ownFoldStart, ownFoldEnd, previous.id);
@@ -575,7 +591,7 @@ namespace NeoCompose.Runtime
                 ReturnGridReads(capture.gridReads);
             if (capture.valueReads is not null)
                 ReturnReadList(capture.valueReads);
-            if (capture.ownReads is not null)
+            if (capture.ownReads is not null && !ReferenceEquals(capture.ownReads, capture.reads))
                 ReturnReadList(capture.ownReads);
         }
 
@@ -622,7 +638,7 @@ namespace NeoCompose.Runtime
                 NoteMutableRead(id);
             if (getterReadCapture is { } reads)
                 RecordRowRead(reads, id);
-            if (getterOwnReadCapture is { } own)
+            if (getterOwnReadCapture is { } own && !ReferenceEquals(own, getterReadCapture))
                 RecordRowRead(own, id);
         }
 
@@ -649,7 +665,7 @@ namespace NeoCompose.Runtime
                 ObserveScriptWrites(rowId);
             if (getterReadCapture is { } reads)
                 RecordRowRead(reads, rowId);
-            if (getterOwnReadCapture is { } own)
+            if (getterOwnReadCapture is { } own && !ReferenceEquals(own, getterReadCapture))
                 RecordRowRead(own, rowId);
         }
 
@@ -670,7 +686,7 @@ namespace NeoCompose.Runtime
             {
                 capturedIn = getterCaptureId;
                 RecordRowRead(reads, rowId);
-                if (getterOwnReadCapture is { } own)
+                if (getterOwnReadCapture is { } own && !ReferenceEquals(own, reads))
                     RecordRowRead(own, rowId);
             }
         }
@@ -750,6 +766,8 @@ namespace NeoCompose.Runtime
             entry.orderSlot = 0;
             entry.replayedIn = getterCaptureId;
             IdBuffer? replay = entry.replayReads ?? entry.reads;
+            if (entry.node)
+                SeparateDirectReads(getterReadCapture.Count);
             if (replay is not null)
                 getterReadCapture.AddRange(replay);
             if (getterOwnReadCapture is { } own)
@@ -757,7 +775,7 @@ namespace NeoCompose.Runtime
                 // A node is a dependency; anything else folds.
                 if (entry.node)
                     (getterDepCapture ??= new List<DependencyEdge>()).Add(new DependencyEdge(entry, SnapshotGetterValue(entry)));
-                else if (replay is not null)
+                else if (replay is not null && !ReferenceEquals(own, getterReadCapture))
                     own.AddRange(replay);
             }
             if ((entry.replayGridReads ?? entry.gridReads) is { } gridReads)
@@ -865,7 +883,7 @@ namespace NeoCompose.Runtime
             {
                 if (capture.reads is { Count: not 0 } reads)
                     RemoveOwnResult(reads, ownResult);
-                if (capture.ownReads is { Count: not 0 } ownReads)
+                if (capture.ownReads is { Count: not 0 } ownReads && !ReferenceEquals(capture.ownReads, capture.reads))
                     RemoveOwnResult(ownReads, ownResult);
             }
             GetterMemoEntry? entry = Memoize(key, capture, valueless: false, scalar, row, list);
@@ -1031,7 +1049,7 @@ namespace NeoCompose.Runtime
                     Add(id);
             }
 
-            private void AddRange(string[] ids, int length)
+            internal void AddRange(string[] ids, int length)
             {
                 int needed = count + length;
                 if (needed > items.Length)
@@ -1178,20 +1196,28 @@ namespace NeoCompose.Runtime
                 if (node)
                 {
                     capture = new GetterCaptureFrame(ownReads, capture.gridReads, capture.valueReads, capture.constructedRows, capture.id,
-                        capture.reads, capture.deps, capture.ownFoldStart, capture.ownFoldEnd, capture.enclosingId);
+                        ReferenceEquals(ownReads, capture.reads) ? null : capture.reads, capture.deps,
+                        capture.ownFoldStart, capture.ownFoldEnd, capture.enclosingId);
                 }
-                else
+                else if (!ReferenceEquals(ownReads, capture.reads))
                     ReturnReadList(ownReads);
                 // The enclosing capture depends on this node instead of its reads.
-                if (node && getterOwnReadCapture is { } enclosingOwn && getterCaptureId == capture.enclosingId
-                    && capture.ownFoldStart >= 0 && enclosingOwn.Count == capture.ownFoldEnd)
-                    enclosingOwn.Truncate(capture.ownFoldStart);
+                if (node && getterOwnReadCapture is { } enclosingOwn && getterCaptureId == capture.enclosingId)
+                {
+                    // Intervening reads must stay direct. Either way the graph
+                    // index and the replay log need independently owned buffers.
+                    bool trim = capture.ownFoldStart >= 0 && enclosingOwn.Count == capture.ownFoldEnd;
+                    if (ReferenceEquals(enclosingOwn, getterReadCapture))
+                        SeparateDirectReads(trim ? capture.ownFoldStart : enclosingOwn.Count);
+                    else if (trim)
+                        enclosingOwn.Truncate(capture.ownFoldStart);
+                }
             }
             GetterMemoEntry dependent = IndexDependent(key, entry, capture);
             dependent.evaluationId = capture.id;
             if (!ReferenceEquals(dependent, entry))
                 getterMemo[key] = dependent;
-            if (capture.ownReads is not null || dependent.node || dependent.deps is not null)
+            if (node || capture.ownReads is not null || dependent.node || dependent.deps is not null)
                 LinkDependencies(dependent, node, node ? capture.ownReads : null, node ? capture.deps : null);
             if (node && getterOwnReadCapture is not null && getterCaptureId == capture.enclosingId)
                 (getterDepCapture ??= new List<DependencyEdge>()).Add(new DependencyEdge(dependent, nodeValue));

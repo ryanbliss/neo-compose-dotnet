@@ -27,7 +27,6 @@ namespace NeoCompose.Runtime
         private const string PositionKey = "Position";
         private const string CellKey = "Cell";
         private readonly List<ObjectMove> objectMoveScratch = new();
-        private readonly Dictionary<string, bool> placedObjects = new(StringComparer.Ordinal);
 
         /// <summary>
         /// Whether writes to <paramref name="key"/> on <paramref name="owner"/>
@@ -44,8 +43,7 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Whether a positioned object or link participates in an indexed grid's
         /// placement graph. Composition ancestors participate when moving them
-        /// moves carried placements. The first read after invalidation probes
-        /// the grid caches; subsequent reads use the memoized result.
+        /// moves carried placements. The graph owns its reverse edges.
         /// </summary>
         private bool IsPlacedObject(string objectId)
         {
@@ -53,35 +51,17 @@ namespace NeoCompose.Runtime
             // plan either way, so it keeps the placement route unprobed.
             if (candidateReplay is not null || candidateReadPlan is not null)
                 return true;
-            if (placedObjects.TryGetValue(objectId, out bool placed))
-                return placed;
-            foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
+            while (UnindexedGrids.Count != 0)
             {
-                if (cache.IndexesObject(objectId))
-                {
-                    placed = true;
-                    break;
-                }
+                var pending = new NeoTileGridLookupCache[UnindexedGrids.Count];
+                UnindexedGrids.CopyTo(pending);
+                foreach (var cache in pending)
+                    _ = cache.Primitive.PlacementGraph;
             }
-            placedObjects[objectId] = placed;
-            return placed;
+            return PlacementGrid(objectId) != null;
         }
 
-        /// <summary>
-        /// Called whenever an object layer index may be dropped (every plan
-        /// commit, a grid change, a partition reload) or a grid gains a lookup
-        /// cache, any of which can change which objects are placed.
-        /// </summary>
-        internal void ForgetObjectPlacements() => placedObjects.Clear();
-
-        internal void ForgetPlacedObject(string id)
-        {
-            placedObjects.Remove(id);
-            scriptGridQueries?.Unbind(id);
-        }
-
-        /// <summary>A validated insertion placed <paramref name="objectId"/>; no other object's placement changed.</summary>
-        internal void RememberPlacedObject(string objectId) => placedObjects[objectId] = true;
+        internal void ForgetPlacedObject(string id) => scriptGridQueries?.Unbind(id);
 
         /// <summary>
         /// Writes <paramref name="next"/> as the value of <paramref name="key"/>
@@ -123,35 +103,29 @@ namespace NeoCompose.Runtime
             // Getter watchers hear the move once every index it touches is
             // current.
             HoldGetterChanges();
-            bool gridLeaf = false;
             try
             {
                 // Validation changes no index; a collision leaves the store
                 // and every index as they were.
-                foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
-                    if (ObjectMove.Prepare(cache, owner.id, (value.x, value.y)) is { } move)
+                for (var reader = ReadersOf(owner.id); reader != null; reader = reader.Next)
+                    if (reader.Graph && ObjectMove.Prepare(reader.Grid, owner.id, (value.x, value.y)) is { } move)
                         moves.Add(move);
                 StoreLeaf(ownership, next, node!);
                 // Each move publishes its change to the getter memo as it
                 // applies, before anything else reads.
                 foreach (var move in moves)
                     move.Apply();
-                gridLeaf = InvalidateGridLeaf(next.id);
                 NotifyWritableValueChanged(ownership, next.id, "value", membershipChanged: false, node: node);
                 // Lifecycle filters read generated properties, whose nodes
                 // refresh during the value notifications above.
                 foreach (var move in moves)
                     move.Cache.RaiseChanged(move);
-                if (gridLeaf)
-                    PublishGridLeaf(ownership, next.id);
             }
             finally
             {
                 foreach (var move in moves)
                     move.Release();
                 moves.Clear();
-                if (gridLeaf)
-                    EndGridChange();
                 ReleaseGetterChanges();
             }
             return true;

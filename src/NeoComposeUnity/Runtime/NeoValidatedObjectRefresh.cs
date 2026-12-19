@@ -92,19 +92,11 @@ namespace NeoCompose.Runtime
                 || string.IsNullOrEmpty(next.containerId)
                 || before.containerId != next.containerId)
                 return false;
-            NeoTileGridLookupCache? cache = null;
-            string? layerId = null;
-            NeoObjectPlacementRecord? record = null;
-            foreach (var pair in gridLookupCaches)
-            {
-                if (pair.Value.TryGetIndexedObject(next.id, out layerId, out record))
-                {
-                    cache = pair.Value;
-                    break;
-                }
-            }
+            var cache = PlacementGrid(next.id);
+            if (cache == null || !cache.TryGetIndexedObject(next.id, out var layerId, out var record))
+                return false;
             // Prior nested placements must be invalidated even when the candidate removes their links.
-            if (cache is null || cache.CarriesTiles(next.id)
+            if (cache.CarriesTiles(next.id)
                 || (cache.Primitive.PlacementGraph.Nodes.TryGetValue(next.id, out var priorNode) && priorNode.Children.Count != 0))
                 return false;
             var placementDependencies = new HashSet<string>(StringComparer.Ordinal);
@@ -131,6 +123,20 @@ namespace NeoCompose.Runtime
         /// <summary>The built object layer index holding <paramref name="objectId"/>, building none.</summary>
         internal bool TryGetIndexedObject(string objectId, out string? layerId, out NeoObjectPlacementRecord? record)
         {
+            if (primitive.CachedPlacementGraph is { } graph)
+            {
+                layerId = graph.Nodes.GetValueOrDefault(objectId)?.PlacementLayerId;
+                if (layerId != null && objectLayers.TryGetValue(layerId, out var layer)
+                    && layer.ById.TryGetValue(objectId, out var current))
+                {
+                    record = current;
+                    return true;
+                }
+                layerId = null;
+                record = null;
+                return false;
+            }
+            // A prepared layer may be installed before the graph is built.
             foreach (var pair in objectLayers)
             {
                 if (pair.Value.ById.TryGetValue(objectId, out var placed))
@@ -192,7 +198,8 @@ namespace NeoCompose.Runtime
             {
                 if (refresh.GridValueId != primitive.GridValueId)
                     continue;
-                TrackTileInputs(refresh.CarriedDependencyIds);
+                foreach (var id in refresh.CarriedDependencyIds)
+                    primitive.TrackStructure(id);
                 // A dropped layer reports the object through its rebuild.
                 if (!objectLayers.TryGetValue(refresh.LayerId, out var index)
                     || !index.ById.ContainsKey(refresh.ObjectId))
@@ -203,7 +210,7 @@ namespace NeoCompose.Runtime
                     tracked.UnionWith(refresh.CarriedDependencyIds);
                 }
                 foreach (var id in refresh.PlacementDependencyIds)
-                    TrackObjectInput(index, id);
+                    Track(index.DependencyIds, id);
                 (refreshedObjects ??= new()).Add(refresh);
             }
         }

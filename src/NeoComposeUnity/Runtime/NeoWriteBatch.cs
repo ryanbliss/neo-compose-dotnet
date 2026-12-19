@@ -426,6 +426,7 @@ namespace NeoCompose.Runtime
         // it (HoldLeaf), oldest first: a script loop that writes a field and
         // reads it back commits each one, and a plan costs more than the leaf.
         private bool planRead;
+        private bool touchesGridRow;
         private List<HeldLeaf>? leaves;
         // A longer run stages into the plan, which finds a row by its id.
         private const int MaxHeldLeaves = 8;
@@ -494,6 +495,7 @@ namespace NeoCompose.Runtime
         {
             leaves = null;
             staged!.Clear();
+            touchesGridRow = false;
             touchedBits = collectionBits;
         }
 
@@ -502,6 +504,15 @@ namespace NeoCompose.Runtime
         {
             committed.Clear();
             leaves ??= committed;
+        }
+
+        // A cursor advancing over an index does not observe ordinary
+        // scalar edits. Reading a touched row still observes the batch.
+        internal bool GridNeedsRows()
+        {
+            if (HasAttachments || HasReleases)
+                return true;
+            return planRead && !plan.StagesOnlyLeaves || touchesGridRow;
         }
 
         internal bool IsStaging => staging != 0;
@@ -514,6 +525,12 @@ namespace NeoCompose.Runtime
         internal bool GridDependent
         {
             get; private set;
+        }
+
+        internal void ObserveNewGridInput(string id)
+        {
+            if (Touches(id))
+                GridDependent = true;
         }
 
         /// <summary>Runs one mutation. One that throws leaves the batch as it was.</summary>
@@ -572,7 +589,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal void Touch(string id)
         {
-            staged!.Add(id);
+            if (staged!.Add(id))
+                touchesGridRow |= plan.Client.HasGridInput(id);
             touchedBits |= Bit(id);
             plan.Client.InvalidateGetterMemoForRow(id);
         }
@@ -644,7 +662,7 @@ namespace NeoCompose.Runtime
                 });
             collectionBits |= Bit(id);
             touchedBits |= Bit(id);
-            GridDependent = GridDependent || Plan.Client.GridDependsOn(id);
+            GridDependent = GridDependent || Plan.Client.HasGridInput(id);
         }
 
         /// <summary>The ids of the pending collections.</summary>
@@ -729,6 +747,7 @@ namespace NeoCompose.Runtime
                 return null;
             plan = new NeoWritePlan(taken.Client) { HeldBy = this };
             planRead = false;
+            touchesGridRow = false;
             staged = new HashSet<string>(StringComparer.Ordinal);
             touchedBits = collectionBits;
             return taken;
@@ -1601,17 +1620,8 @@ namespace NeoCompose.Runtime
                 return;
             if (batch.GridDependent)
                 CommitScriptWrites();
-            else
+            else if (batch.GridNeedsRows())
                 CommitScriptRows();
-        }
-
-        /// <summary>Whether a built layer index read row <paramref name="id"/>.</summary>
-        internal bool GridDependsOn(string id)
-        {
-            foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
-                if (cache.DependsOn(id))
-                    return true;
-            return false;
         }
 
         /// <summary>

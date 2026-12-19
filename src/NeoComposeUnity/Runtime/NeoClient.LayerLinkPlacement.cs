@@ -76,7 +76,7 @@ namespace NeoCompose.Runtime
             if (worldDepth == 0 || !CommitsLeavesDirectly || OnSaveValueChanged != null || !ReadsUnobserved ||
                 hasListenerSources || containerNotificationSuspensions != 0 || !cache.CanCoalesce ||
                 list.EntryMember.extendsMemberId != null || list.EntryMember.storageKey != null || !CanDeferMembershipChange(list) ||
-                !cache.Primitive.PlacementGraph.RootObjectLinks.TryGetValue(links.id, out var parent) ||
+                !cache.Primitive.PlacementGraph.LinksByList.TryGetValue(links.id, out var parent) || parent.Parent != null || parent.Link is not { IsTileLink: false } ||
                 !parent.CompleteMembership || parent.Offset != (0d, 0d) || !cache.DirectChildrenOnly(layer, parent))
                 return false;
             if (!NeoGeneratedTypesSupport.CreatePacked(local, ctx, links.id, NormalizeMapKey(links.mapKey), cell, out var root))
@@ -372,8 +372,8 @@ namespace NeoCompose.Runtime
             if (worldDepth > 0 && candidateReplay == null && candidateReadPlan == null && gridChangesPending == 0 &&
                 !CapturesValueReads && SetRemovals == null && ActiveSequenceOwners == null &&
                 scriptWriteBatch == null && !isReplayingVirtualInstance && departedReads == DepartedReads.None && replayDefaultGraph == null &&
-                lastGrid is { } cached && cached.Primitive.CachedPlacementGraph is { } graph &&
-                graph.Nodes.TryGetValue(valueId, out var target) && target.Parent?.Parent == null)
+                PlacementGrid(valueId) is { } cached && cached.Primitive.CachedPlacementGraph is { } graph &&
+                graph.Nodes.TryGetValue(valueId, out var target))
             {
                 // Match the parent walk below. Moving or detaching changes the placement
                 // row itself. Its container list also changes on every sibling edit.

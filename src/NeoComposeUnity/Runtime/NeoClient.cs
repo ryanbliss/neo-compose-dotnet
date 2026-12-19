@@ -7831,6 +7831,7 @@ namespace NeoCompose.Runtime
 
         private void RebuildStoreMembership(NeoValueOwnership ownership)
         {
+            membershipSnapshots.Clear();
             var (byContainer, byRow) = MembershipMaps(ownership);
             byContainer.Clear();
             byRow.Clear();
@@ -7855,7 +7856,32 @@ namespace NeoCompose.Runtime
             };
         }
 
-        private static void AddMembership(
+        // Published snapshots never change under an iterator. An edit to
+        // an entry can also hide the same id in a lower store.
+        private long userMembershipRevision;
+        private int membershipEpoch;
+        private readonly Dictionary<string, List<string>> membershipSnapshots = new(System.StringComparer.Ordinal);
+
+        private void ForgetMembership(string id)
+        {
+            if (membershipSnapshots.Count == 0)
+                return;
+            Forget(sessionContainerByRow);
+            Forget(saveContainerByRow);
+            Forget(userSource.userContainerByRow);
+            if (AttachedUserClient != null)
+                Forget(userSource.virtualContainerByRow);
+            Forget(virtualContainerByRow);
+            Forget(authoredContainerByRow);
+
+            void Forget(Dictionary<string, string> byRow)
+            {
+                if (byRow.TryGetValue(id, out string? container))
+                    membershipSnapshots.Remove(container);
+            }
+        }
+
+        private void AddMembership(
             Dictionary<string, HashSet<string>> byContainer,
             Dictionary<string, string> byRow,
             string rowId,
@@ -7866,7 +7892,8 @@ namespace NeoCompose.Runtime
                 members = new HashSet<string>();
                 byContainer[containerId] = members;
             }
-            members.Add(rowId);
+            if (members.Add(rowId))
+                membershipSnapshots.Remove(containerId);
             byRow[rowId] = containerId;
         }
 
@@ -7908,6 +7935,8 @@ namespace NeoCompose.Runtime
             if (!inserted || value is ObjectMemberValue)
                 IndexLookupBindingRow(ownership, value.id, value);
             var (byContainer, byRow) = MembershipMaps(ownership);
+            if (!inserted && membershipSnapshots.Count != 0)
+                ForgetMembership(value.id);
             if (!inserted && byRow.TryGetValue(value.id, out var previousContainerId)
                 && previousContainerId != value.containerId)
             {
@@ -7959,6 +7988,7 @@ namespace NeoCompose.Runtime
             if (ownership == NeoValueOwnership.Session)
                 sharedValueIds.Remove(id);
             var (byContainer, byRow) = MembershipMaps(ownership);
+            ForgetMembership(id);
             if (byRow.TryGetValue(id, out var containerId))
             {
                 if (byContainer.TryGetValue(containerId, out var members))
@@ -8248,6 +8278,7 @@ namespace NeoCompose.Runtime
                     {
                         members.Remove(rowId);
                     }
+                    membershipSnapshots.Remove(containerId);
                     authoredContainerByRow.Remove(rowId);
                 }
                 data.values.Remove(rowId);
@@ -8443,9 +8474,39 @@ namespace NeoCompose.Runtime
             return LiveContainerEntries(containerValueId, order);
         }
 
+        private bool ReadsCommittedMembership => candidateReadPlan == null && candidateReplay == null
+            && replayDefaultGraph == null && departedReads == DepartedReads.None
+            && scriptWriteBatch == null && SetRemovals == null && !isReplayingVirtualInstance
+            && ActiveScriptContext?.allocationTracker.HasDetachedEntries != true;
+
+        // Reference identity is the version of an unordered list. Its array row
+        // alone cannot tell whether the membership changed.
+        internal object? MembershipVersion(string id) =>
+            ReadsCommittedMembership && membershipEpoch == data.valuesEpoch
+                && (AttachedUserClient == null || AttachedUserClient.NodeRevision == userMembershipRevision)
+                ? membershipSnapshots.GetValueOrDefault(id) : null;
+
         // The caller has already resolved a non-null list in the active view.
         private IReadOnlyList<string> LiveContainerEntries(string containerValueId, IComparer<string>? order = null)
         {
+            // Candidate plans, departures and pending writes have their
+            // own visibility rules. Only retain complete, committed joins.
+            bool committed = order == null && ReadsCommittedMembership;
+            // Partition replacement and a shared User store can change membership
+            // outside this client's own row index updates.
+            if (committed && (membershipEpoch != data.valuesEpoch
+                || AttachedUserClient is { } user && userMembershipRevision != user.NodeRevision))
+            {
+                membershipSnapshots.Clear();
+                membershipEpoch = data.valuesEpoch;
+                userMembershipRevision = AttachedUserClient?.NodeRevision ?? 0;
+            }
+            if (committed && membershipSnapshots.TryGetValue(containerValueId, out var snapshot))
+            {
+                if (CapturesValueReads || ActiveSequenceOwners != null)
+                    NoteValueReads(snapshot);
+                return snapshot;
+            }
             int capacity = authoredEntriesByContainer.TryGetValue(containerValueId, out var authored) ? authored.Count : 0;
             if (saveEntriesByContainer.TryGetValue(containerValueId, out var saved))
                 capacity = System.Math.Max(capacity, saved.Count);
@@ -8477,12 +8538,15 @@ namespace NeoCompose.Runtime
                         members.Add(memberId);
                     }
                 }
+                committed &= seen.Count == members.Count;
             }
             finally
             {
                 ReturnIdSet(seen);
             }
             members.Sort(order ?? System.StringComparer.Ordinal);
+            if (committed && members.Count != 0)
+                membershipSnapshots[containerValueId] = members;
             return members;
         }
 

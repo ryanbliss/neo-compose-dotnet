@@ -607,6 +607,140 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void MatchingExtensionReceiverDoesNotResolveEveryStoredEntry()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var receiver = NSGetterEvaluator.EvaluatePointer(new ReferencePointer
+            {
+                type = PointerKind.Reference,
+                valueId = ItemsListValueId,
+            }, new Dictionary<string, object?>(), ctx);
+            var list = new CollectionTypeInfo
+            {
+                type = MemberKind.List,
+                required = true,
+                entryTypeInfo = new ClassTypeInfo { type = MemberKind.Class, classId = ItemClassId, required = true },
+            };
+            var extension = new NSFunctionMember
+            {
+                name = "Sample",
+                extension = new ExtensionMemberDescriptor { receiverType = list },
+            };
+            NeoExtensionRuntime.ValidateReceiver(extension, receiver, null, ctx);
+            Assert.AreSame(receiver, NeoScriptValueMarshaller.Normalize(client, NeoValueOwnership.Save, receiver, list, ctx, "items"));
+            Assert.IsFalse(ctx.rowUnwrapCache.Keys.Any(k => k.rowId == "item-a" || k.rowId == "item-b"));
+            var other = new NSGetterEvaluator.Context(client, null, null);
+            var supplied = NSGetterEvaluator.UnwrapRow(new ArrayMemberValue
+            {
+                id = ItemsListValueId,
+                value = new[] { "bag-value" },
+            }, other, NeoValueOwnership.Save);
+            Assert.Throws<System.InvalidOperationException>(() => NeoExtensionRuntime.ValidateReceiver(extension, supplied, null, other));
+
+            var expected = list.entryTypeInfo;
+            list.entryTypeInfo = new ClassTypeInfo { type = MemberKind.Class, classId = BagClassId, required = true };
+            Assert.Throws<System.InvalidOperationException>(() => NeoExtensionRuntime.ValidateReceiver(extension, receiver, null, ctx));
+            list.entryTypeInfo = expected;
+
+            Assert.IsTrue(NSGetterEvaluator.MatchesStoredCollection(receiver, list, ctx));
+            client.AddSaveValue("item-c", MemberValue("item-c", ItemsListValueId));
+            Assert.IsFalse(NSGetterEvaluator.MatchesStoredCollection(receiver, list, ctx));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CountAndPositionConsumeStoredIdsWithoutBuildingAScriptArray(bool field)
+        {
+            var data = BuildProjectData();
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var scope = new Dictionary<string, object?>();
+            Pointer source = field ? new KeyOfPointer
+            {
+                type = PointerKind.KeyOf,
+                memberId = "items-member",
+                keyOf = new KeyOf
+                {
+                    pointer = new ReferencePointer { type = PointerKind.Reference, valueId = "bag-value" },
+                    key = new ValuePointer
+                    {
+                        type = PointerKind.Value,
+                        value = new Value
+                        {
+                            typeInfo = new PrimitiveTypeInfo { type = MemberKind.String },
+                            value = Newtonsoft.Json.Linq.JToken.FromObject("Items"),
+                        },
+                    },
+                },
+            } : new ReferencePointer { type = PointerKind.Reference, valueId = ItemsListValueId };
+            var count = new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new CountFunction
+                {
+                    type = FunctionKind.Count,
+                    info = new FunctionCollectionOptionalBoolInfo { collectionPointer = source },
+                },
+            };
+            var selected = new KeyOfPointer
+            {
+                type = PointerKind.KeyOf,
+                keyOf = new KeyOf
+                {
+                    pointer = source,
+                    key = new ValuePointer
+                    {
+                        type = PointerKind.Value,
+                        value = new Value
+                        {
+                            typeInfo = new PrimitiveTypeInfo { type = MemberKind.Int, required = true },
+                            value = Newtonsoft.Json.Linq.JToken.FromObject(1),
+                        },
+                    },
+                },
+            };
+            void Check(int length, string expected)
+            {
+                Assert.AreEqual(length, NSGetterEvaluator.EvaluatePointer(count, scope, ctx));
+                var entry = NSGetterEvaluator.EvaluatePointer(selected, scope, ctx);
+                Assert.AreEqual(expected, NSGetterEvaluator.FindRowIdByReference(entry, ctx));
+                Assert.IsFalse(ctx.rowUnwrapCache.Keys.Any(k => k.rowId == ItemsListValueId));
+            }
+            Check(2, "item-b");
+            client.AddSaveValue("item-aa", new ObjectMemberValue
+            {
+                id = "item-aa",
+                containerId = ItemsListValueId,
+                classId = ItemClassId,
+                value = new Dictionary<string, string>(),
+            });
+            Check(3, "item-aa");
+        }
+
+        [Test]
+        public void MembershipSnapshotSurvivesUnrelatedEditsAndKeepsOldIteratorsStable()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
+            var original = client.GetUnorderedListEntryIds(ItemsListValueId);
+            client.AddSaveValue("unrelated", new NumberMemberValue { id = "unrelated", value = 1 });
+            Assert.AreSame(original, client.GetUnorderedListEntryIds(ItemsListValueId));
+            client.AddSaveValue("item-aa", new ObjectMemberValue
+            {
+                id = "item-aa",
+                classId = ItemClassId,
+                containerId = ItemsListValueId,
+                value = new Dictionary<string, string>(),
+            });
+            var expanded = client.GetUnorderedListEntryIds(ItemsListValueId);
+            CollectionAssert.AreEqual(new[] { "item-a", "item-aa", "item-b" }, expanded);
+            CollectionAssert.AreEqual(new[] { "item-a", "item-b" }, original);
+            client.RemoveWritableShadow(NeoValueOwnership.Save, "item-aa");
+            CollectionAssert.AreEqual(original, client.GetUnorderedListEntryIds(ItemsListValueId));
+            Assert.AreEqual(3, expanded.Count);
+        }
+
+        [Test]
         public void MembershipIndex_LayersOverlaysAndSubtractsTombstones()
         {
             var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());

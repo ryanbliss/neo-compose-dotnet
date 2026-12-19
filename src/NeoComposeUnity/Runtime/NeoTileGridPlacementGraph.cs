@@ -67,13 +67,85 @@ namespace NeoCompose.Runtime
             _ => BuildPlacementGraph(),
         };
 
+        internal NeoTileGridLookupCache? GridCache;
+
+        // A transform edit can drop the graph while unrelated layers stay
+        // live. Keep their shared discovery edges until the next build.
+        private HashSet<string>? retainedStructure;
+
+        internal bool StructuralInput(string id) =>
+            placementGraph?.IsStructural(id) ?? retainedStructure?.Contains(id) == true;
+
+        internal void TrackStructure(string id)
+        {
+            if (placementGraph != null)
+                placementGraph.Track(id);
+            else if (GridCache != null && (retainedStructure ??= new(StringComparer.Ordinal)).Add(id))
+                client.AddGridInput(GridCache, id, graph: true);
+        }
+
+        internal void ForgetInput(string id)
+        {
+            if (placementGraph != null)
+                placementGraph.Transforms.Remove(id);
+            if ((placementGraph?.Dependencies ?? retainedStructure)?.Remove(id) == true && GridCache != null)
+                client.RemoveGridInput(GridCache, id, graph: true);
+        }
+
+        internal bool StructureDependsOn(HashSet<string> changed)
+        {
+            if (placementGraph is not { } graph)
+                return retainedStructure?.Overlaps(changed) == true;
+            foreach (var id in changed)
+                if (graph.IsStructural(id))
+                    return true;
+            return false;
+        }
+
         private GridPlacementGraph BuildCommittedPlacementGraph()
         {
             using (client.ReadCommitted())
-                return BuildPlacementGraph();
+            {
+                var graph = BuildPlacementGraph();
+                graph.Cache = GridCache;
+                if (GridCache != null)
+                {
+                    ReleaseStructure();
+                    foreach (var id in graph.Dependencies)
+                        client.AddGridInput(GridCache, id, graph: true);
+                    client.UnindexedGrids.Remove(GridCache);
+                }
+                return graph;
+            }
         }
 
-        internal void ForgetPlacementGraph() => placementGraph = null;
+        private void ReleaseStructure()
+        {
+            if (retainedStructure == null)
+                return;
+            foreach (var id in retainedStructure)
+                client.RemoveGridInput(GridCache!, id, graph: true);
+            retainedStructure = null;
+        }
+
+        internal void ForgetPlacementGraph(bool keepStructure = true)
+        {
+            if (!keepStructure)
+                ReleaseStructure();
+            if (placementGraph is { Cache: { } cache } graph)
+            {
+                foreach (var id in graph.Dependencies)
+                {
+                    if (keepStructure && graph.IsStructural(id))
+                        (retainedStructure ??= new(StringComparer.Ordinal)).Add(id);
+                    else
+                        client.RemoveGridInput(cache, id, graph: true);
+                }
+                graph.Cache = null;
+                client.UnindexedGrids.Add(cache);
+            }
+            placementGraph = null;
+        }
 
         // The validated insertion path admits one new object without carried
         // occupants. Its subtree can contain empty object links.
@@ -182,15 +254,9 @@ namespace NeoCompose.Runtime
             return lo;
         }
 
-        private static PlacementNode? ObjectLinkNode(GridPlacementGraph graph, string listId)
-        {
-            if (graph.RootObjectLinks.TryGetValue(listId, out var root))
-                return root;
-            foreach (var node in graph.Ordered)
-                if (node.Link is { IsTileLink: false } link && link.ListValueId == listId)
-                    return node;
-            return null;
-        }
+        private static PlacementNode? ObjectLinkNode(GridPlacementGraph graph, string listId) =>
+            graph.LinksByList.TryGetValue(listId, out var node) && node.Link is { IsTileLink: false }
+                ? node : null;
 
         // Validation proved this root has no carried placements and keeps its
         // position/footprint. Refresh its row and dependencies without rereading
@@ -205,8 +271,8 @@ namespace NeoCompose.Runtime
                 return;
             }
             node.Row = row;
-            graph.Dependencies.UnionWith(refresh.PlacementDependencyIds);
-            graph.Dependencies.UnionWith(refresh.CarriedDependencyIds);
+            foreach (var id in refresh.CarriedDependencyIds)
+                graph.Track(id);
             ReadTransform(node);
             graph.TrackTransform(node);
         }
@@ -253,6 +319,17 @@ namespace NeoCompose.Runtime
 
             internal PlacementNode(ObjectMemberValue row) => Row = row;
 
+            internal void IncludeTransform(HashSet<string> inputs, bool enabled = false)
+            {
+                for (var node = this; node != null; node = node.Parent)
+                {
+                    if (node.PositionRowId is { } position)
+                        inputs.Add(position);
+                    if (enabled && node.EnabledRowId is { } flag)
+                        inputs.Add(flag);
+                }
+            }
+
             internal Vector2Int Cell => RoundedPlacementCell(Offset.x, Offset.y);
         }
 
@@ -289,19 +366,47 @@ namespace NeoCompose.Runtime
             }
 
             internal readonly Dictionary<(string layer, bool tile), List<NeoGridLayerLinkModel>> DirectLinks = new();
-            internal readonly Dictionary<string, PlacementNode> RootObjectLinks = new(StringComparer.Ordinal);
+            internal readonly Dictionary<string, PlacementNode> LinksByList = new(StringComparer.Ordinal);
             internal readonly HashSet<string> Dependencies = new(StringComparer.Ordinal);
-            internal readonly HashSet<string> EnabledDependencies = new(StringComparer.Ordinal);
+            internal NeoTileGridLookupCache? Cache;
+            internal void Track(string id)
+            {
+                if (Dependencies.Add(id) && Cache != null)
+                    Cache.Primitive.Client.AddGridInput(Cache, id, graph: true);
+            }
+
+            // Lists and rows that can introduce a link affect discovery.
+            // Positions and enabled flags affect only the layers below them.
+            internal readonly HashSet<string> Transforms = new(StringComparer.Ordinal);
+
+            internal bool IsStructural(string id) =>
+                Dependencies.Contains(id) && !Transforms.Contains(id)
+                && !(LinksByList.TryGetValue(id, out var node) && node.Link is { IsTileLink: true });
+
+            // Prepared layers can be installed before a committed graph
+            // exists. Only those need their own copy of discovery inputs.
+            internal void IncludeUnboundStructure(HashSet<string> inputs)
+            {
+                if (Cache != null)
+                    return;
+                foreach (var id in Dependencies)
+                    if (IsStructural(id))
+                        inputs.Add(id);
+            }
+
             // Only carried tile links consume Enabled. Track it after the
             // subtree is known so unrelated variant edits keep the graph.
             internal void TrackTransform(PlacementNode node)
             {
                 if (node.PositionRowId is string position)
-                    Dependencies.Add(position);
+                {
+                    Track(position);
+                    Transforms.Add(position);
+                }
                 if (node.CarriesTiles && node.EnabledRowId is string enabled)
                 {
-                    Dependencies.Add(enabled);
-                    EnabledDependencies.Add(enabled);
+                    Track(enabled);
+                    Transforms.Add(enabled);
                 }
             }
 
@@ -378,11 +483,9 @@ namespace NeoCompose.Runtime
                 ReadTransform(node);
                 AddPlacementNode(graph, node);
                 visiting.Add(row.id);
+                graph.LinksByList.TryAdd(link.ListValueId, node);
                 if (!link.IsTileLink)
-                {
-                    graph.RootObjectLinks.TryAdd(link.ListValueId, node);
                     CollectPlacementMembers(graph, node, visiting, 0);
-                }
                 node.CarriesTiles |= node.Children.Exists(child => child.CarriesTiles);
                 graph.TrackTransform(node);
                 visiting.Remove(row.id);
@@ -407,7 +510,8 @@ namespace NeoCompose.Runtime
             HashSet<string> visiting, int depth)
         {
             var ownership = ResolveCollectionOwnership(link.Link!);
-            var entries = ResolveListEntryIds(link.Link!.ListValueId, graph.Dependencies);
+            graph.Track(link.Link!.ListValueId);
+            var entries = ResolveListEntryIds(link.Link!.ListValueId, null);
             link.CompleteMembership = true;
             foreach (string id in entries)
             {
@@ -424,7 +528,7 @@ namespace NeoCompose.Runtime
             HashSet<string> visiting, int depth, string? layerId = null, string? sourceLinkId = null,
             NeoValueOwnership? ownership = null)
         {
-            graph.Dependencies.Add(id);
+            graph.Track(id);
             if (client.ResolveValueRow(id) is not ObjectMemberValue { classId: { } linkClassId } row || row.IsRemoved)
                 return null;
             if (depth > MaxCompositionDepth || !visiting.Add(id))
@@ -451,7 +555,7 @@ namespace NeoCompose.Runtime
                 string key = tileLink ? "Tiles" : "Objects";
                 if (client.ResolveClassChildRow(row, key) is ArrayMemberValue list)
                 {
-                    graph.Dependencies.Add(list.id);
+                    graph.Track(list.id);
                     string target = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(client, id, linkClassId, tileLink);
                     node.Link = new NeoGridLayerLinkModel(id, linkClassId, target, null, list.id, tileLink);
                 }
@@ -463,7 +567,8 @@ namespace NeoCompose.Runtime
                 CollectPlacementMembers(graph, node, visiting, depth);
             if (client.ResolveClassChildRow(row, "Children") is ArrayMemberValue children)
             {
-                foreach (string childId in ResolveListEntryIds(children.id, graph.Dependencies))
+                graph.Track(children.id);
+                foreach (string childId in ResolveListEntryIds(children.id, null))
                 {
                     var child = CollectPlacementNode(graph, childId, node, visiting, depth + 1);
                     if (child is not null)
@@ -479,6 +584,7 @@ namespace NeoCompose.Runtime
             graph.TrackTransform(node);
             if (node.Link is { } retainedLink)
             {
+                graph.LinksByList.TryAdd(retainedLink.ListValueId, node);
                 var ids = retainedLink.IsTileLink ? graph.TileLayerIds : graph.ObjectLayerIds;
                 if (!ids.Contains(retainedLink.LayerId))
                     ids.Add(retainedLink.LayerId);

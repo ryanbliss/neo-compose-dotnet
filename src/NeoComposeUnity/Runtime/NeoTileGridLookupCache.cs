@@ -22,7 +22,7 @@ namespace NeoCompose.Runtime
     /// index for a lazy rebuild. An object's Position write goes through the
     /// placement API instead, which patches only the moved footprint and its
     /// projected tiles (see <see cref="ObjectMove.Prepare"/>). A leaf write
-    /// to an Enabled or nested Position a carried link flattens through
+    /// to an Enabled flag a carried link flattens through
     /// re-flattens its layers through <see cref="InvalidateLeaf"/>.
     /// </summary>
     internal sealed partial class NeoTileGridLookupCache : IDisposable
@@ -63,16 +63,7 @@ namespace NeoCompose.Runtime
             get; private set;
         }
 
-        // Any index that may be dropped may also be rebuilt with other
-        // objects, so the client forgets which objects are placed. A plan
-        // commit drops this way even when no object layer read its rows: the
-        // layer list itself may have changed. The next write per object
-        // reprobes, a few dictionary lookups.
-        private void DropObjectLayers()
-        {
-            ObjectLayersVersion++;
-            primitive.Client.ForgetObjectPlacements();
-        }
+        private void DropObjectLayers() => ObjectLayersVersion++;
         internal IReadOnlyList<string> ObjectLayerIds => objectLayerIds ??= primitive.ResolveObjectLayerIds();
         internal IReadOnlyList<string> TileLayerIds => tileLayerIds ??= primitive.ResolveTileLayerIds();
 
@@ -80,8 +71,7 @@ namespace NeoCompose.Runtime
         {
             primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, gridValueId);
             primitive.PlacementGraphRetention = NeoPlacementGraphRetention.Committed;
-            client.OnWritableValuesPublished += InvalidatePublishedValues;
-            client.OnWritableValuesChanged += NotifyPublishedValues;
+            primitive.GridCache = this;
             client.OnValuePartitionChanged += HandleValuePartitionChanged;
         }
 
@@ -99,12 +89,11 @@ namespace NeoCompose.Runtime
 
         public void Dispose()
         {
-            primitive.Client.OnWritableValuesPublished -= InvalidatePublishedValues;
-            primitive.Client.OnWritableValuesChanged -= NotifyPublishedValues;
+            primitive.ForgetPlacementGraph(keepStructure: false);
+            primitive.Client.UnindexedGrids.Remove(this);
             primitive.Client.OnValuePartitionChanged -= HandleValuePartitionChanged;
             Changed = null;
-            additions.Clear();
-            loadedInputs.Clear();
+            ClearInputs();
             tileLayers.Clear();
             ForgetRecentTileLayers();
             objectLayers.Clear();
@@ -115,7 +104,6 @@ namespace NeoCompose.Runtime
             knownObjectLayers.Clear();
             convertedTileCells.Clear();
             refreshedObjects?.Clear();
-            primitive.ForgetPlacementGraph();
             objectLayerIds = null;
             tileLayerIds = null;
         }
@@ -283,21 +271,20 @@ namespace NeoCompose.Runtime
         public void Apply(NeoTileGridChangedArgs args)
         {
             primitive.Client.InvalidateGetterMemoForGrid(primitive.GridValueId);
-            PublishInputs();
-            var dropped = false;
+
             foreach (var change in args.TileLayers)
             {
-                dropped |= tileLayers.Remove(change.LayerId);
+                if (tileLayers.Remove(change.LayerId, out var old))
+                    Unsubscribe(old.DependencyIds);
             }
             if (args.TileLayers.Count != 0)
                 ForgetRecentTileLayers();
             foreach (var change in args.ObjectLayers)
             {
-                dropped |= objectLayers.Remove(change.LayerId);
+                if (objectLayers.Remove(change.LayerId, out var old))
+                    Unsubscribe(old.DependencyIds);
                 DropObjectLayers();
             }
-            if (dropped)
-                ForgetLoadedInputs();
         }
 
         // A transaction can retire many virtual defaults together. Keep one
@@ -324,7 +311,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void InvalidatePublishedValues(
+        internal void InvalidatePublishedValues(
             IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed,
             NeoWritePlan plan)
         {
@@ -366,10 +353,11 @@ namespace NeoCompose.Runtime
         private void InvalidateLayers(NeoWritePlan plan, HashSet<string> ids)
         {
             ExcludeRefreshedObjects(plan, ids);
+            bool structureChanged = primitive.StructureDependsOn(ids);
             bool graphChanged = primitive.PlacementGraphDependsOn(ids);
             if (graphChanged)
             {
-                primitive.ForgetPlacementGraph();
+                primitive.ForgetPlacementGraph(keepStructure: !structureChanged);
                 objectLayerIds = null;
                 tileLayerIds = null;
             }
@@ -379,17 +367,10 @@ namespace NeoCompose.Runtime
                         primitive.RefreshPlacementGraphObject(refresh);
             int tileCount = tileLayers.Count;
             int objectCount = objectLayers.Count;
-            if (additions.Count != 0)
-                foreach (var id in ids)
-                    if (additions.ContainsKey(id))
-                    {
-                        PublishInputs();
-                        break;
-                    }
-            InvalidateDependents(tileLayers, changedTileLayers, ids);
+            InvalidateDependents(tileLayers, changedTileLayers, ids, structureChanged);
             if (tileCount != tileLayers.Count)
                 ForgetRecentTileLayers();
-            InvalidateDependents(objectLayers, changedObjectLayers, ids);
+            InvalidateDependents(objectLayers, changedObjectLayers, ids, structureChanged);
             if (graphChanged || objectCount != objectLayers.Count)
                 DropObjectLayers();
             KeepRefreshedObjects(plan);
@@ -419,8 +400,7 @@ namespace NeoCompose.Runtime
                         PatchRecord(index);
                 // Old Cell dependencies can remain: a conversion can materialize
                 // a default once, but repeated conversions retain that child ID.
-                layer.DependencyIds.Add(conversion.NextCellValueId);
-                loadedInputs.Add(conversion.NextCellValueId);
+                Track(layer.DependencyIds, conversion.NextCellValueId);
 
                 void PatchRecord(int index)
                 {
@@ -452,11 +432,10 @@ namespace NeoCompose.Runtime
             // The getters were all forgotten with the partition; an effect
             // that queried the grid reads its placements again.
             primitive.Client.InvalidateGetterMemoForGrid(primitive.GridValueId);
-            primitive.ForgetPlacementGraph();
+            primitive.ForgetPlacementGraph(keepStructure: false);
             objectLayerIds = null;
             tileLayerIds = null;
-            additions.Clear();
-            loadedInputs.Clear();
+            ClearInputs();
             tileLayers.Clear();
             ForgetRecentTileLayers();
             objectLayers.Clear();
@@ -473,108 +452,34 @@ namespace NeoCompose.Runtime
                 GetObjectLayerIndex(layerId);
         }
 
-        /// <summary>
-        /// Whether an object layer's committed index holds
-        /// <paramref name="objectId"/>, building each index not yet built, as
-        /// <see cref="ObjectMove.Prepare"/> does.
-        /// </summary>
-        internal bool IndexesObject(string objectId)
+        private void Subscribe(HashSet<string> ids)
         {
-            return primitive.PlacementGraph.Nodes.ContainsKey(objectId);
+            foreach (string id in ids)
+                primitive.Client.AddGridInput(this, id);
         }
 
-        /// <summary>Whether a built layer index read row <paramref name="valueId"/>.</summary>
-        /// <summary>
-        /// Whether a committed plan that writes row <paramref name="valueId"/>
-        /// forgets the placement graph or what was resolved from it. With no
-        /// graph built, every plan drops the layer ids and object layers.
-        /// </summary>
-        internal bool PlacementGraphReads(string valueId) =>
-            primitive.CachedPlacementGraph is { } graph
-                ? graph.Dependencies.Contains(valueId)
-                : objectLayerIds is not null || tileLayerIds is not null || objectLayers.Count != 0;
-
-        // New placements usually affect one object layer and all current tile
-        // layers. Keep that subscription once until layers change. A placement
-        // removed before then pays a single removal regardless of layer count.
-        private readonly Dictionary<string, (ObjectLayerIndex? objects, bool tiles)> additions = new(StringComparer.Ordinal);
-        private readonly HashSet<string> loadedInputs = new(StringComparer.Ordinal);
-        private bool rebuildInputs;
-
-        // Layers can share an input. Drop their union with the old indexes
-        // and reconstruct it once when a membership check needs it.
-        private void ForgetLoadedInputs()
+        private void Unsubscribe(HashSet<string> ids)
         {
-            loadedInputs.Clear();
-            rebuildInputs = true;
+            foreach (string id in ids)
+                primitive.Client.RemoveGridInput(this, id);
         }
 
-        private HashSet<string> LoadedInputs
+        private void ClearInputs()
         {
-            get
-            {
-                if (rebuildInputs)
-                {
-                    foreach (var layer in tileLayers.Values)
-                        loadedInputs.UnionWith(layer.DependencyIds);
-                    foreach (var layer in objectLayers.Values)
-                        loadedInputs.UnionWith(layer.DependencyIds);
-                    rebuildInputs = false;
-                }
-                return loadedInputs;
-            }
+            foreach (var layer in tileLayers.Values)
+                Unsubscribe(layer.DependencyIds);
+            foreach (var layer in objectLayers.Values)
+                Unsubscribe(layer.DependencyIds);
         }
 
-        private void TrackObjectInput(ObjectLayerIndex index, string id)
+        private void Track(HashSet<string> ids, string id)
         {
-            var state = additions.GetValueOrDefault(id);
-            if (state.objects == null)
-                additions[id] = (index, state.tiles);
-            else if (state.objects != index)
-            {
-                index.DependencyIds.Add(id);
-                loadedInputs.Add(id);
-            }
-        }
-        private void TrackTileInput(string id)
-        {
-            if (tileLayers.Count != 0)
-                additions[id] = (additions.GetValueOrDefault(id).objects, true);
-        }
-        private void TrackTileInputs(HashSet<string> ids)
-        {
-            if (tileLayers.Count != 0)
-                foreach (var id in ids)
-                    TrackTileInput(id);
+            if (ids.Add(id))
+                primitive.Client.AddGridInput(this, id);
         }
 
-        private void PublishInputs()
-        {
-            foreach (var entry in additions)
-            {
-                loadedInputs.Add(entry.Key);
-                entry.Value.objects?.DependencyIds.Add(entry.Key);
-                if (entry.Value.tiles)
-                    foreach (var index in tileLayers.Values)
-                        index.DependencyIds.Add(entry.Key);
-            }
-            additions.Clear();
-        }
-
-        internal bool DependsOn(string valueId)
-        {
-            if (additions.ContainsKey(valueId))
-                return true;
-            if (!LoadedInputs.Contains(valueId))
-                return false;
-            foreach (TileLayerIndex layer in tileLayers.Values)
-                if (layer.DependencyIds.Contains(valueId))
-                    return true;
-            foreach (ObjectLayerIndex layer in objectLayers.Values)
-                if (layer.DependencyIds.Contains(valueId))
-                    return true;
-            return false;
-        }
+        internal bool DependsOn(string valueId) => primitive.Client.GridDependsOn(valueId, this)
+            || primitive.StructuralInput(valueId);
 
         // HashSet.Overlaps takes IEnumerable and boxes an enumerator per layer.
         private static bool Overlaps(HashSet<string> dependencies, HashSet<string> changed)
@@ -588,16 +493,14 @@ namespace NeoCompose.Runtime
         private void InvalidateDependents<TIndex>(
             Dictionary<string, TIndex> indexes,
             Dictionary<string, TIndex> changedIndexes,
-            HashSet<string> valueIds)
+            HashSet<string> valueIds, bool structureChanged = false)
             where TIndex : class, ILayerIndex
         {
             List<string>? stale = null;
             foreach (var pair in indexes)
             {
-                if (!Overlaps(pair.Value.DependencyIds, valueIds))
+                if (!structureChanged && !Overlaps(pair.Value.DependencyIds, valueIds))
                     continue;
-                if (stale == null)
-                    PublishInputs();
                 stale ??= new List<string>();
                 stale.Add(pair.Key);
                 changedIndexes.TryAdd(pair.Key, pair.Value);
@@ -606,27 +509,23 @@ namespace NeoCompose.Runtime
                 return;
             foreach (var layerId in stale)
             {
+                Unsubscribe(indexes[layerId].DependencyIds);
                 indexes.Remove(layerId);
             }
-            ForgetLoadedInputs();
         }
 
         /// <summary>
-        /// Drops the tile layers whose carried links read a row a runtime
-        /// leaf write just replaced: an Enabled, or a Position below the
-        /// placed object. A placed object's own Position moves through
-        /// <see cref="ObjectMove"/> instead. <see cref="PublishLeaf"/> reports
-        /// the re-flattened cells once value notifications have run, the
-        /// order a plan commit uses.
+        /// A carried link may have been discovered before its layer was queried.
+        /// Drop the cached transform even when there is no tile index to notify.
         /// </summary>
         internal bool InvalidateLeaf(string valueId)
         {
+            if (primitive.CachedPlacementGraph?.Transforms.Contains(valueId) == true)
+                primitive.ForgetPlacementGraph(keepStructure: true);
             foreach (var layer in tileLayers.Values)
             {
-                if (!layer.LeafDependencyIds.Contains(valueId))
+                if (!layer.DependencyIds.Contains(valueId))
                     continue;
-                primitive.ForgetPlacementGraph();
-                PublishInputs();
                 InvalidateDependents(tileLayers, changedTileLayers, new HashSet<string> { valueId });
                 ForgetRecentTileLayers();
                 return true;
@@ -662,7 +561,7 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        private void NotifyPublishedValues(
+        internal void NotifyPublishedValues(
             IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed)
         {
             if (changedTileLayers.Count == 0 && changedObjectLayers.Count == 0 && convertedTileCells.Count == 0
@@ -821,8 +720,7 @@ namespace NeoCompose.Runtime
 
         private TileLayerIndex BuildTileLayerIndex(NeoTileLayerBuild build)
         {
-            PublishInputs();
-            loadedInputs.UnionWith(build.DependencyIds);
+            Subscribe(build.DependencyIds);
             var byCell = new Dictionary<Vector2Int, List<NeoTilePlacementRecord>>();
             foreach (var record in build.Records)
             {
@@ -892,7 +790,7 @@ namespace NeoCompose.Runtime
                     cellRecords.Add(record);
                 }
             }
-            loadedInputs.UnionWith(dependencyIds);
+            Subscribe(dependencyIds);
             return new ObjectLayerIndex(records, byCell, dependencyIds);
         }
 
@@ -932,7 +830,6 @@ namespace NeoCompose.Runtime
                 }
                 CandidatesByCell = candidatesByCell;
                 DependencyIds = build.DependencyIds;
-                LeafDependencyIds = build.LeafDependencyIds;
                 CarriedLinkIds = build.CarriedLinkIds;
                 for (int i = 0; i < records.Count; i++)
                     if (records[i].SourceObjectInstanceId is string objectId)
@@ -976,10 +873,6 @@ namespace NeoCompose.Runtime
                 get;
             }
             public HashSet<string> DependencyIds
-            {
-                get;
-            }
-            public HashSet<string> LeafDependencyIds
             {
                 get;
             }
@@ -1147,18 +1040,145 @@ namespace NeoCompose.Runtime
     public partial class NeoClient
     {
         private readonly Dictionary<string, NeoTileGridLookupCache> gridLookupCaches = new();
-        // The caches in creation order, for the per-write walks: a typed
-        // array skips Mono's shared generic dictionary enumerator.
-        private NeoTileGridLookupCache[] gridLookupCacheList = System.Array.Empty<NeoTileGridLookupCache>();
+        // A row can feed several layers and the placement graph independently.
+        // Most belong to just one grid. Shared rows link only their actual readers.
+        private sealed class GridInput
+        {
+            internal readonly NeoTileGridLookupCache Grid;
+            internal GridInput? Next;
+            internal int Layers;
+            internal bool Graph;
 
-        // Consecutive operations usually address one grid. Reuse its live
-        // index without scanning every loaded grid or caching a stale node.
-        private NeoTileGridLookupCache? lastGrid;
+            internal GridInput(NeoTileGridLookupCache grid, GridInput? next)
+            {
+                Grid = grid;
+                Next = next;
+            }
+        }
+
+        private readonly Dictionary<string, GridInput> gridInputs = new(StringComparer.Ordinal);
+        internal bool HasGridInput(string id) => gridInputs.ContainsKey(id);
+        private GridInput? ReadersOf(string id) => gridInputs.GetValueOrDefault(id);
+
+        internal void AddGridInput(NeoTileGridLookupCache grid, string id, bool graph = false)
+        {
+            var head = ReadersOf(id);
+            var reader = head;
+            while (reader != null && reader.Grid != grid)
+                reader = reader.Next;
+            if (reader == null)
+            {
+                gridInputs[id] = reader = new GridInput(grid, head);
+                scriptWriteBatch?.ObserveNewGridInput(id);
+            }
+            if (graph)
+                reader.Graph = true;
+            else
+                reader.Layers++;
+        }
+
+        internal void RemoveGridInput(NeoTileGridLookupCache grid, string id, bool graph = false)
+        {
+            GridInput? previous = null;
+            for (var reader = ReadersOf(id); reader != null; reader = reader.Next)
+            {
+                if (reader.Grid != grid)
+                {
+                    previous = reader;
+                    continue;
+                }
+                if (graph)
+                    reader.Graph = false;
+                else
+                    reader.Layers--;
+                if (reader.Graph || reader.Layers != 0)
+                    return;
+                if (previous != null)
+                    previous.Next = reader.Next;
+                else if (reader.Next != null)
+                    gridInputs[id] = reader.Next;
+                else
+                    gridInputs.Remove(id);
+                return;
+            }
+        }
+
+        internal bool GridDependsOn(string id, NeoTileGridLookupCache? grid = null)
+        {
+            for (var reader = ReadersOf(id); reader != null; reader = reader.Next)
+                if (reader.Layers != 0 && (grid == null || reader.Grid == grid))
+                    return true;
+            return false;
+        }
+
+        private bool PlacementGraphReads(string id)
+        {
+            for (var reader = ReadersOf(id); reader != null; reader = reader.Next)
+                if (reader.Graph)
+                    return true;
+            return false;
+        }
+
+        private NeoTileGridLookupCache? PlacementGrid(string id)
+        {
+            for (var reader = ReadersOf(id); reader != null; reader = reader.Next)
+                if (reader.Graph && reader.Grid.Primitive.CachedPlacementGraph?.Nodes.ContainsKey(id) == true)
+                    return reader.Grid;
+            return null;
+        }
+
+        private HashSet<NeoTileGridLookupCache>? gridPublication;
+
+        // Invalidation can remove the edges we are following. Keep the targets
+        // through the commit callbacks, including a nested publication.
+        private void PublishPlan(IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed, NeoWritePlan plan)
+        {
+            var targets = gridPublication ?? new HashSet<NeoTileGridLookupCache>();
+            gridPublication = null;
+            try
+            {
+                if (gridInputs.Count != 0)
+                    foreach (var row in changed)
+                        for (var reader = ReadersOf(row.valueId); reader != null; reader = reader.Next)
+                            targets.Add(reader.Grid);
+                if (plan.ValidatedObjectSlot != null)
+                    Include(plan.ObjectInsertion?.gridId);
+                Include(plan.ValidatedObjectRemovalGrid);
+                if (plan.ValidatedTileConversions is { } conversions)
+                    foreach (var conversion in conversions)
+                        Include(conversion.GridValueId);
+                if (plan.ValidatedObjectRefreshes is { } refreshes)
+                    foreach (var refresh in refreshes)
+                        Include(refresh.GridValueId);
+                foreach (var grid in targets)
+                    grid.InvalidatePublishedValues(changed, plan);
+                OnWritableValuesPublished?.Invoke(changed, plan);
+                plan.NotifyCommitted();
+                foreach (var grid in targets)
+                    grid.NotifyPublishedValues(changed);
+                OnWritableValuesChanged?.Invoke(changed);
+            }
+            finally
+            {
+                targets.Clear();
+                gridPublication = targets;
+            }
+
+            void Include(string? id)
+            {
+                if (id != null && gridLookupCaches.TryGetValue(id, out var grid))
+                    targets.Add(grid);
+            }
+        }
+
+        // An unbuilt graph has no reverse edges yet. Only placement
+        // validation needs to prove absence across those grids.
+        internal readonly HashSet<NeoTileGridLookupCache> UnindexedGrids = new();
 
         internal string? IndexedGridOf(string id, out (double x, double y) offset)
         {
             offset = default;
-            if (gridChangesPending != 0 || !ReadsUnobserved || lastGrid is not { } cache
+            if (gridChangesPending != 0 || !ReadsUnobserved || PlacementGrid(id) is not { } cache
                 || cache.Primitive.CachedPlacementGraph is not { } graph
                 || !graph.Nodes.TryGetValue(id, out var node))
                 return null;
@@ -1168,7 +1188,6 @@ namespace NeoCompose.Runtime
 
         internal NeoReadOnlyTileGridPrimitive.GridPlacementGraph? UnobservedPlacementGraph(string gridValueId) =>
             !ReadsUnobserved ? null :
-            lastGrid is { } recent && recent.Primitive.GridValueId == gridValueId ? recent.Primitive.CachedPlacementGraph :
             gridLookupCaches.TryGetValue(gridValueId, out var cache) ? cache.Primitive.CachedPlacementGraph : null;
 
         internal NeoTileGridLookupCache GetGridLookupCache(string gridValueId)
@@ -1176,22 +1195,18 @@ namespace NeoCompose.Runtime
             if (!gridLookupCaches.TryGetValue(gridValueId, out var cache))
             {
                 gridLookupCaches[gridValueId] = cache = new NeoTileGridLookupCache(this, gridValueId);
-                int count = gridLookupCacheList.Length;
-                System.Array.Resize(ref gridLookupCacheList, count + 1);
-                gridLookupCacheList[count] = cache;
-                ForgetObjectPlacements();
+                UnindexedGrids.Add(cache);
             }
-            lastGrid = cache;
             return cache;
         }
 
         private void DisposeGridLookupCaches()
         {
-            foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
+            foreach (var cache in gridLookupCaches.Values)
                 cache.Dispose();
-            lastGrid = null;
+            UnindexedGrids.Clear();
+            gridInputs.Clear();
             gridLookupCaches.Clear();
-            gridLookupCacheList = System.Array.Empty<NeoTileGridLookupCache>();
         }
     }
 }

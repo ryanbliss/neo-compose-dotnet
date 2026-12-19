@@ -2566,6 +2566,8 @@ namespace NeoCompose.Runtime
                 case MemberKind.Bool or MemberKind.Int or MemberKind.Float or MemberKind.String
                     when value is double or bool or string or int:
                     break;
+                case MemberKind.List or MemberKind.Set or MemberKind.Dictionary
+                    when ReferenceEquals(client, ctx.client) && NSGetterEvaluator.MatchesStoredCollection(value, typeInfo, ctx):
                 case MemberKind.Class when IsPair(value, typeInfo):
                 case MemberKind.Interface when NSGetterEvaluator.IsIntrinsicSequence(value, typeInfo, ctx):
                     return value;
@@ -2890,6 +2892,9 @@ namespace NeoCompose.Runtime
             ValueSubject subject)
         {
             if (value is null || NSGetterEvaluator.IsClrFormatProvider(value, typeInfo))
+                return;
+            if (typeInfo.type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary
+                && ReferenceEquals(client, ctx.client) && NSGetterEvaluator.MatchesStoredCollection(value, typeInfo, ctx))
                 return;
 
             switch (typeInfo.type)

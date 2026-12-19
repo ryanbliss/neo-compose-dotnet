@@ -366,6 +366,25 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ReadBetweenCaptureAndMemoizationKeepsIndependentReplayAndDirectReads()
+        {
+            using Fixture fixture = Build();
+            NeoClient client = fixture.client;
+            var input = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-value", NeoValueOwnership.Save);
+            var outer = client.BeginGetterReadCapture();
+            var inner = client.BeginGetterReadCapture();
+            client.NoteRowRead("a");
+            var captured = client.EndGetterReadCapture(inner);
+            client.NoteRowRead("b");
+            client.MemoizeGetter(input, 1, null, captured);
+            var frame = client.EndGetterReadCapture(outer);
+            Assert.IsNotNull(frame.deps);
+            Assert.AreNotSame(frame.ownReads, frame.reads);
+            Assert.AreEqual(2, frame.ownReads!.Count);
+            client.RecycleGetterCapture(frame);
+        }
+
+        [Test]
         public void EqualResultsRefreshTransitiveReadsWhenTheSourceMoves()
         {
             using Fixture fixture = Build();

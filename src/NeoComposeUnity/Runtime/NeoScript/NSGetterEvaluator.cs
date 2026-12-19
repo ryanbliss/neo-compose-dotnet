@@ -534,6 +534,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         private Dictionary<string, (NeoValueOwnership store, JsonMember member, bool tombstone)>? detachedEntries;
 
+        internal bool HasDetachedEntries => detachedEntries is { Count: > 0 };
         internal NeoValueOwnership? DetachedStore(string id) =>
             detachedEntries?.TryGetValue(id, out var entry) == true ? entry.store : null;
 
@@ -2396,6 +2397,8 @@ namespace NeoCompose.Runtime.NeoScript
             private CollectionCache? collection;
             private sealed class CollectionCache
             {
+                internal MemberValue? source;
+                internal object? membership;
                 internal bool collectionMembersResolved;
                 internal JsonMember? collectionMember;
                 internal JsonMember? entryMember;
@@ -2509,19 +2512,24 @@ namespace NeoCompose.Runtime.NeoScript
                 };
             }
 
-            // A collection row's entry nodes by position, so iterating it
-            // again skips each entry's id lookup. A slot holds while the
-            // position stores that exact id string and its node lives.
+            // Probing one position in a large list must not allocate a slot
+            // for every row. Collisions evict a hint; the id verifies every hit.
+            private const int EntrySlots = 64;
 
-            internal NeoValueNode? EntryNode(int index, object? id) =>
-                collection?.entryNodes is { } slots && index < slots.Length && ReferenceEquals(slots[index].id, id)
+            internal NeoValueNode? EntryNode(int index, object? id)
+            {
+                index &= EntrySlots - 1;
+                return collection?.entryNodes is { } slots && index < slots.Length && ReferenceEquals(slots[index].id, id)
                     ? slots[index].node
                     : null;
+            }
 
             internal void RememberEntryNode(int index, int count, object? id, NeoValueNode? node)
             {
                 if (id is not string entryId || node is not { live: true })
                     return;
+                index &= EntrySlots - 1;
+                count = Math.Min(count, EntrySlots);
                 ref var entryNodes = ref (collection ??= new()).entryNodes;
                 if (entryNodes is null || entryNodes.Length < count)
                     Array.Resize(ref entryNodes, count);
@@ -2545,6 +2553,7 @@ namespace NeoCompose.Runtime.NeoScript
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal object? EntryValue(int index, string id, NeoClient client)
             {
+                index &= EntrySlots - 1;
                 if (collection?.entryNodes is not { } slots || index >= slots.Length)
                     return null;
                 ref EntrySlot slot = ref slots[index];
@@ -2568,6 +2577,7 @@ namespace NeoCompose.Runtime.NeoScript
             /// </summary>
             internal void RememberEntryValue(int index, string id, object? value, long revision, NeoClient client)
             {
+                index &= EntrySlots - 1;
                 if (value is not (double or bool)
                     || collection?.entryNodes is not { } slots
                     || index >= slots.Length
@@ -2626,6 +2636,20 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 return ResolveCollectionMembers(client).entryMember;
             }
+
+            internal void RecordCollectionSource(NeoClient client, MemberValue source)
+            {
+                var cache = collection ??= new();
+                cache.source = source;
+                if (member is ListMember list && client.IsUnorderedList(list))
+                    cache.membership = client.MembershipVersion(valueId);
+            }
+
+            internal bool IsCurrentCollection(NeoClient client) =>
+                collection?.source is { } source
+                && ReferenceEquals(source, client.ReadValue(ownership, valueId, ref node))
+                && (member is not ListMember list || !client.IsUnorderedList(list)
+                    || collection.membership != null && ReferenceEquals(collection.membership, client.MembershipVersion(valueId)));
 
             /// <summary>The row's own collection type, built once: its member and bindings don't change.</summary>
             internal CollectionTypeInfo? HeldType(NeoClient client)
@@ -3429,7 +3453,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>A value reference's row.</summary>
-        private static object? EvalReference(ReferencePointer rp, Context ctx)
+        private static NeoValueNodeSite ReferenceSite(ReferencePointer rp, Context ctx)
         {
             NeoValueNodeSite? site = rp.valueNode;
             if (site is null || !ReferenceEquals(site.schemaResolution, ctx.client.SchemaResolution))
@@ -3437,6 +3461,12 @@ namespace NeoCompose.Runtime.NeoScript
                 rp.valueNode = site = new NeoValueNodeSite(ctx.client.SchemaResolution);
                 ctx.client.RememberSchemaResolutionSite(rp);
             }
+            return site;
+        }
+
+        private static object? EvalReference(ReferencePointer rp, Context ctx)
+        {
+            var site = ReferenceSite(rp, ctx);
             return ReadReference(rp.valueId, rp.withProvenance == true, ref site.node, ctx);
         }
 
@@ -6181,7 +6211,24 @@ namespace NeoCompose.Runtime.NeoScript
                 if (UnreadLocalList(keyOf.pointer, scope, ctx) is { } unread
                     && TryReadUnreadListEntry(unread, keyOf.key, scope, ctx, out object? entry))
                     return entry;
-                receiver = EvalPointer(keyOf.pointer, scope, ctx);
+                if (keyOf.pointer is ReferencePointer or KeyOfPointer
+                    && (keyOf.key is ValuePointer { primitive: double or int } or ValuePointer { value.typeInfo.type: MemberKind.Int } or VariablePointer))
+                {
+                    if (ListOperand(keyOf.pointer, scope, ctx, out receiver) is { } backing)
+                    {
+                        if ((keyOf.key is VariablePointer variable && scope.TryReadNumber(variable, out double offset))
+                            || (keyOf.key is ValuePointer literalKey && TryAsDouble(EvalPointer(literalKey, scope, ctx), out offset)))
+                        {
+                            var ids = NeoMemberList.ResolveEntryValueIds(ctx.client, backing.row, ctx.client.IsUnorderedList(backing.member));
+                            string id = ids[ListPosition(ids.Count, offset)];
+                            var member = ctx.client.TryResolveCollectionEntryMember(backing.member, backing.row);
+                            return ResolveValueIfId(id, ctx, backing.ownership, member);
+                        }
+                        receiver = UnwrapCached(backing.row, ctx, backing.ownership, backing.member);
+                    }
+                }
+                else
+                    receiver = EvalPointer(keyOf.pointer, scope, ctx);
             }
             // A current memo already is the object the full receiver path
             // would unwrap. Keep one dispatch check for both paths.
@@ -9959,7 +10006,8 @@ namespace NeoCompose.Runtime.NeoScript
             }
             else
             {
-                c = EvalPointer(cf.info.collectionPointer, scope, ctx);
+                if (ListOperand(cf.info.collectionPointer, scope, ctx, out c) is { } stored)
+                    return NeoMemberList.ResolveEntryValueIds(ctx.client, stored.row, ctx.client.IsUnorderedList(stored.member)).Count;
             }
             // A list, the usual collection, is no dictionary: its length
             // skips VisibleCollectionLength's interface test.
@@ -11102,39 +11150,69 @@ namespace NeoCompose.Runtime.NeoScript
         private static NeoMember CreateCommittedListNode(NeoClient client, ListMember listMember, string valueId) =>
             client.CreateCommittedNode(() => NeoMember.Create(client, listMember, valueId));
 
-        // An index reads the backing list's identity. A direct stored field
-        // has it already, before building a snapshot of every item in the list.
-        private static (string valueId, NeoValueOwnership ownership) IndexSource(
-            FunctionListIndexInfo info, NeoScriptScope scope, Context ctx)
+        // Count and positional reads consume the list here. Keep the stored
+        // ids until a caller actually needs an independently writable alias.
+        // A field's receiver is evaluated exactly once, including on a miss.
+        private static (ArrayMemberValue row, ListMember member, NeoValueOwnership ownership)? ListOperand(
+            Pointer pointer, NeoScriptScope scope, Context ctx, out object? collection, string? assetIndex = null)
         {
-            object? collection;
-            if (info.collectionPointer is KeyOfPointer { source: null, keyOf.key: ValuePointer { primitive: string key } } field
-                && field.memberId == info.listMemberId && !ctx.client.HasPendingScriptWrites)
+            collection = null;
+            var client = ctx.client;
+            if (assetIndex == null && pointer is ReferencePointer { source: null, withProvenance: not true } reference
+                && !client.HasPendingScriptWrites)
+            {
+                var site = ReferenceSite(reference, ctx);
+                var ownership = ResolveOwnershipForValueId(ctx, reference.valueId, ref site.node);
+                var node = site.node;
+                var row = client.ReadReplayReference(reference.valueId, ref node, ownership)
+                    ?? throw new NSGetterRuntimeError($"Missing value reference: {reference.valueId}");
+                if (row is ArrayMemberValue { value: not null, valueType: null } array
+                    && client.TryInferMemberForValueId(row.id, out JsonMember? declared) && declared is ListMember list)
+                {
+                    ObserveRow(array, ctx, node);
+                    return (array, list, ownership);
+                }
+                collection = RuntimeCollection(UnwrapCached(row, ctx, ownership, node: node), ctx);
+                return null;
+            }
+            if (pointer is KeyOfPointer { source: null, keyOf.key: ValuePointer literal } field
+                && (assetIndex == null || field.memberId == assetIndex) && !client.HasPendingScriptWrites)
             {
                 object? receiver = EvalPointer(field.keyOf.pointer, scope, ctx);
-                if (receiver is NeoObjectRecord { reference: { } parent } record
+                if ((literal.primitiveResolved ? literal.primitive : literal.value?.typeInfo?.type == MemberKind.String
+                        ? EvalPointer(literal, scope, ctx) : null) is string key
+                    && receiver is NeoObjectRecord { reference: { } parent } record
                     && ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex)
                     && ReferenceEquals(record.Source, ctx.client.ReadReplayReference(parent.valueId, ref parent.node, parent.ownership))
                     && record.Source.classId is string classId
                     && SurfaceRowMember(parent, classId, key, field.keyOf, ctx) is { member: ListMember list } entry
-                    && entry.memberId == list.id && list.id == info.listMemberId
+                    && entry.memberId == list.id && (assetIndex == null || list.id == assetIndex)
                     && record.TryGetValue(key, out var selected) && selected is string id
-                    && ctx.client.ChildValueOwnership(list, parent.ownership, id) == NeoValueOwnership.Asset)
+                    && client.ChildValueOwnership(list, parent.ownership, id) is var owner
+                    && (assetIndex == null || owner == NeoValueOwnership.Asset))
                 {
                     ctx.client.ReadReplayField(parent.valueId, key);
                     ctx.client.NoteRowRead(parent.valueId, ref parent.capturedIn);
                     ctx.client.ReadNestedConstructorResult(id);
                     NeoValueNode? node = null;
-                    if (ctx.client.ReadReplayReference(id, ref node, NeoValueOwnership.Asset) is ArrayMemberValue { value: not null, valueType: null } asset)
+                    if (client.ReadReplayReference(id, ref node, owner) is ArrayMemberValue { value: not null, valueType: null } stored)
                     {
-                        ObserveRow(asset, ctx, node);
-                        return (id, NeoValueOwnership.Asset);
+                        ObserveRow(stored, ctx, node);
+                        return (stored, list, owner);
                     }
                 }
                 collection = RuntimeCollection(EvaluateKeyOf(field, receiver, scope, ctx), ctx);
             }
             else
-                collection = EvalPointer(info.collectionPointer, scope, ctx);
+                collection = EvalPointer(pointer, scope, ctx);
+            return null;
+        }
+
+        private static (string valueId, NeoValueOwnership ownership) IndexSource(
+            FunctionListIndexInfo info, NeoScriptScope scope, Context ctx)
+        {
+            if (ListOperand(info.collectionPointer, scope, ctx, out var collection, info.listMemberId) is { } stored)
+                return (stored.row.id, stored.ownership);
             if (collection is null)
             {
                 throw new NSGetterRuntimeError(
@@ -14218,6 +14296,10 @@ namespace NeoCompose.Runtime.NeoScript
                     ownership,
                     effectiveClassId,
                     member);
+                // Public UnwrapRow can supply a different row with the same id.
+                // Only reads through a live store node can lend the declaration.
+                if (node is { live: true } && member is ListMember or DictionaryMember)
+                    reference.RecordCollectionSource(ctx.client, row);
                 // Records and arrays are built per unwrap; a vector, colour,
                 // or delegate is the row's own instance and may already be
                 // indexed.
@@ -15054,13 +15136,33 @@ namespace NeoCompose.Runtime.NeoScript
             StringMember member,
             Context ctx) => NeoMemberString.ResolveText(ctx.client, member, value);
 
+        // Only the current row view carries the store's validation guarantee.
+        // A retained alias, converted sequence or host collection still needs
+        // normal conversion and validation at the call boundary.
+        internal static bool MatchesStoredCollection(object? value, TypeInfo type, Context ctx)
+        {
+            if (value is not (object?[] or NeoObjectRecord { HasLocalFields: false })
+                || FindRowReference(value, ctx) is not { } row
+                || ctx.client.PendingScriptWrites?.Touches(row.valueId) == true
+                || !row.IsCurrentCollection(ctx.client)
+                || !ctx.rowUnwrapCache.TryGetValue(RowCacheRowKey(row.ownership, row.valueId), out var views))
+                return false;
+            for (int i = 0; i < views.Count; i++)
+                if (ReferenceEquals(views[i].value, value))
+                    return row.HeldType(ctx.client) is { } held && NeoClient.TypeInfoMatches(held, type);
+            return false;
+        }
+
         // Always a new array, even when empty: an unwrapped List is keyed by
         // reference, and a shared empty array would alias every empty row.
         private static object?[] ToObjectArray(IReadOnlyList<string> arr)
         {
             var result = new object?[arr.Count];
-            for (int i = 0; i < arr.Count; i++)
-                result[i] = arr[i];
+            if (arr is ICollection source)
+                source.CopyTo(result, 0);
+            else
+                for (int i = 0; i < arr.Count; i++)
+                    result[i] = arr[i];
             return result;
         }
 

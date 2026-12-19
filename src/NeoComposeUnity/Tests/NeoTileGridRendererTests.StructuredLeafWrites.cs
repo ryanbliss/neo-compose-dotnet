@@ -51,6 +51,111 @@ namespace NeoCompose.Tests
             });
         }
 
+        [TestCase(2)]
+        [TestCase(12)]
+        public void GridReadsLeaveUnrelatedWritesInTheScriptBatch(int count)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            var member = new IntMember { id = "shade", name = "Shade", kind = MemberKind.Int };
+            data.members[member.id] = member;
+            data.classes[ObjectClassId].schema[member.name] = member.id;
+            ((ObjectMemberValue)data.values["shop-1"]).value!["Shade"] = "shade-0";
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            for (int i = 0; i < count; i++)
+                client.AddSaveValue($"shade-{i}", new NumberMemberValue { id = $"shade-{i}", value = 0 });
+            var cache = client.GetGridLookupCache("town-grid");
+            var objects = cache.ObjectRecords(ObjectsLayerClassId);
+            var tiles = cache.TileRecords(BackgroundLayerClassId);
+            var graph = cache.Primitive.PlacementGraph;
+            Assert.IsFalse(client.HasGridInput("shade-0"));
+            int publications = 0;
+            client.OnWritableValuesChanged += _ => publications++;
+            client.EnterScriptWrites();
+            try
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    var next = new NumberMemberValue { id = $"shade-{i}", value = 1 };
+                    Assert.IsTrue(client.TryWriteLeaf(NeoValueOwnership.Save, next, member, "value"));
+                    client.CommitScriptWritesForGrid();
+                    Assert.AreEqual(0, publications);
+                }
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.AreEqual(1, publications);
+            Assert.AreEqual(1, ((NumberMemberValue)client.ResolveValueRow("shade-0")!).value);
+            Assert.AreSame(graph, cache.Primitive.PlacementGraph);
+            Assert.AreSame(objects, cache.ObjectRecords(ObjectsLayerClassId));
+            Assert.AreSame(tiles, cache.TileRecords(BackgroundLayerClassId));
+        }
+
+        [Test]
+        public void CarriedLinkObservesEnabledBeforeItsFirstTileQuery()
+        {
+            var data = BuildNestedCarriedLinkProjectData();
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var cache = client.GetGridLookupCache("town-grid");
+            var objects = cache.ObjectRecords(ObjectsLayerClassId);
+            Assert.IsTrue(cache.Primitive.PlacementGraph.Nodes["part-link"].Enabled);
+
+            void SetEnabled(bool enabled) => Assert.IsTrue(client.TryWriteLeaf(NeoValueOwnership.Session,
+                new BoolMemberValue { id = "shop-part-enabled", value = enabled },
+                data.members["object-enabled-member"], "value"));
+
+            SetEnabled(false);
+            var tiles = cache.TileRecords(BackgroundLayerClassId);
+            Assert.IsFalse(cache.Primitive.PlacementGraph.Nodes["part-link"].Enabled);
+            SetEnabled(true);
+            Assert.Greater(cache.TileRecords(BackgroundLayerClassId).Count, tiles.Count);
+            Assert.AreSame(objects, cache.ObjectRecords(ObjectsLayerClassId));
+        }
+
+        [Test]
+        public void EmptyObjectLinkTracksItsOriginBeforeTheFirstSpawn()
+        {
+            var data = BuildNestedObjectPlacementData();
+            ((ArrayMemberValue)data.values["objects-link-objects"]).value = System.Array.Empty<string>();
+            data.values.Remove("shop-1");
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var cache = client.GetGridLookupCache("town-grid");
+            Assert.Zero(cache.ObjectRecords(ObjectsLayerClassId).Count);
+            Assert.IsTrue(cache.DependsOn("root-link-position"));
+            var spawned = ClonePlacementObject(client);
+            Assert.IsTrue(WritableObjectLink(client, "objects-link").TrySpawn(new UnityEngine.Vector2Int(60, 60), spawned).Ok);
+            client.SetWritableValue(NeoValueOwnership.Session, new Vector3MemberValue
+            {
+                id = "root-link-position",
+                value = new NeoVector3Value { x = 2, y = 0, z = 0 },
+            });
+            Assert.AreEqual(new UnityEngine.Vector2Int(62, 60), cache.ObjectRecord(ObjectsLayerClassId, spawned.valueId!)!.Value.Cell);
+        }
+
+        [Test]
+        public void TileLayerIgnoresPositionsThatCannotMoveItsTiles()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            ((ArrayMemberValue)data.values["shop-1-children"]).value = System.Array.Empty<string>();
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var cache = client.GetGridLookupCache("town-grid");
+            var tiles = cache.TileRecords(BackgroundLayerClassId);
+            Assert.IsFalse(cache.DependsOn("shop-1-position"));
+            Assert.IsTrue(client.HasGridInput("shop-1-position"));
+            cache.ObjectRecords(ObjectsLayerClassId);
+            Assert.IsTrue(cache.DependsOn("shop-1-position"));
+            client.SetWritableValue(NeoValueOwnership.Save, new Vector3MemberValue
+            {
+                id = "shop-1-position",
+                value = new NeoVector3Value { x = 23, y = 20, z = 0 },
+            });
+            Assert.AreSame(tiles, cache.TileRecords(BackgroundLayerClassId));
+            Assert.AreEqual(23, cache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell.x);
+            cache.Dispose();
+            Assert.IsFalse(client.HasGridInput("shop-1-position"));
+        }
+
         [Test]
         public void PlacedObjectPositionFieldWriteKeepsThePlan()
         {
@@ -75,6 +180,15 @@ namespace NeoCompose.Tests
             };
 
             Assert.IsFalse(CanWriteStructuredLeaf(data, "class-backed-placement-offset"));
+        }
+
+        [Test]
+        public void TileColorUsesTheStructuredWritePlan()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            ((ObjectMemberValue)data.values["class-backed-placement"]).value!["Tint"] = "tile-color";
+            data.values["tile-color"] = new ColorMemberValue { id = "tile-color", value = new NeoColorValue() };
+            Assert.IsFalse(CanWriteStructuredLeaf(data, "tile-color"));
         }
 
         [Test]

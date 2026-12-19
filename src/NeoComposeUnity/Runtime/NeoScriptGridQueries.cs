@@ -557,13 +557,13 @@ namespace NeoCompose.Runtime
 
         private (INeoTileGridContent content, Vector2Int cell, string placementId) ResolveTile(string receiverId)
         {
-            string gridId = AreaOf(receiverId)
-                ?? throw new NSGetterRuntimeError("Grid queries require a NeoTile in an owning grid.");
+            var (gridId, origin) = client.WorldPlacementOrigin(receiverId);
+            if (gridId == null)
+                throw new NSGetterRuntimeError("Grid queries require a NeoTile in an owning grid.");
             var content = ResolveContent(gridId);
             if (client.ResolveValueRow(receiverId) is not ObjectMemberValue tile
                 || !client.HasWorldKind(tile.classId, "tile"))
                 throw new NSGetterRuntimeError($"Value '{receiverId}' is not a tile.");
-            var origin = client.WorldPlacementOrigin(receiverId).origin;
             if (client.ResolveClassChildRow(tile, "Cell") is not Vector2MemberValue { value: not null } local)
                 throw new NSGetterRuntimeError($"Tile '{receiverId}' has no local Cell.");
             client.NoteRowRead(local.id);

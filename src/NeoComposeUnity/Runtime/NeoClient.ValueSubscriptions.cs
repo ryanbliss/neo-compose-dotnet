@@ -301,9 +301,7 @@ namespace NeoCompose.Runtime
 
                 InvalidateGetterMemoForRows(plan.Rows.Keys);
                 plan.RetiredOutsideGrid = true;
-                OnWritableValuesPublished?.Invoke(plan.Rows.Keys, plan);
-                plan.NotifyCommitted();
-                OnWritableValuesChanged?.Invoke(plan.Rows.Keys);
+                PublishPlan(plan.Rows.Keys, plan);
                 foreach (var pair in plan.Rows)
                 {
                     NotifyWritableValueChanged(pair.Key.ownership, pair.Key.id, membershipChanged: false, plan: plan);

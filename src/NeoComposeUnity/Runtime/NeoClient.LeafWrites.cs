@@ -23,7 +23,7 @@ namespace NeoCompose.Runtime
         // The grid indexes read two scalar members: an object's Position and
         // a tile's Cell. Writers of those members call the placement API in
         // NeoClient.Placement.cs instead. The only other leaves the grid reads
-        // are the Enabled and nested Position rows its carried tile links
+        // are the Enabled flags its carried tile links
         // flatten through, which InvalidateGridLeaf re-flattens.
 #if NEO_COMPOSE_PROFILING
         private static readonly Unity.Profiling.ProfilerMarker LeafWriteMarker = new("NeoCompose.Write.Leaf");
@@ -59,18 +59,18 @@ namespace NeoCompose.Runtime
             // Getter watchers hear the write once the grid it re-flattens is
             // current.
             HoldGetterChanges();
-            bool gridLeaf = false;
+            List<NeoTileGridLookupCache>? gridLeaf = null;
             try
             {
                 StoreLeaf(ownership, next, node!);
-                gridLeaf = InvalidateGridLeaf(next.id);
+                gridLeaf = InvalidateGridLeaf(next);
                 NotifyWritableValueChanged(ownership, next.id, changedField, membershipChanged: false, node: node);
-                if (gridLeaf)
-                    PublishGridLeaf(ownership, next.id);
+                if (gridLeaf != null)
+                    PublishGridLeaf(gridLeaf, ownership, next.id);
             }
             finally
             {
-                if (gridLeaf)
+                if (gridLeaf != null)
                     EndGridChange();
                 ReleaseGetterChanges();
             }
@@ -146,83 +146,46 @@ namespace NeoCompose.Runtime
         internal void WriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node) =>
             WriteLeafNow(ownership, next, null, node);
 
-        /// <summary>
-        /// Whether the plan's validation walk would validate a placement
-        /// above <paramref name="leaf"/>, or a built grid index read it. A
-        /// scalar assignment knows its member and asks
-        /// <see cref="IsPlacementMember"/>; a field write knows only the row,
-        /// so this climbs the edges <see cref="ValidateWritePlan"/> climbs.
-        /// Reaching an object, a tile or a grid keeps the plan: an object is
-        /// reached only through its Position, PlacementTiles or Children, and
-        /// a tile's rows other than Cell are rejected there. Rows are read
-        /// without noting the read, as the plan reads them inside its commit.
-        /// </summary>
-        private bool PlacementMayReadLeaf(MemberValue leaf)
+        // Structured writes can change a tile or transform before its grid
+        // is built. Their owner is a direct edge. Other inputs (such as
+        // Enabled on carried tiles) are recorded by the grid that read them.
+        internal bool PlacementMayReadLeaf(MemberValue leaf)
         {
-            if (GridDependsOn(leaf.id))
+            if (gridInputs.ContainsKey(leaf.id))
                 return true;
-            List<string> pending = RentIdList();
-            List<string> parents = RentIdList();
+            if (leaf is not (Vector2MemberValue or Vector3MemberValue or ColorMemberValue or SpriteMemberValue))
+                return false;
+            var parents = RentIdList();
             try
             {
-                pending.Add(leaf.id);
-                for (int index = 0; index < pending.Count; index++)
+                CollectPlacementParents(leaf.id, parents);
+                foreach (string id in parents)
                 {
-                    string id = pending[index];
-                    MemberValue? row = index == 0 ? leaf : PeekValueRow(id);
-                    // The plan infers a classless row's grid class.
-                    if (row is ObjectMemberValue && string.IsNullOrEmpty(row.classId))
+                    var parent = PeekValueRow(id);
+                    if (parent is ArrayMemberValue)
                         return true;
-                    string[] kinds = WorldKinds(row?.classId);
-                    if (HasWorldKind(kinds, "object") || HasWorldKind(kinds, "tile") || HasWorldKind(kinds, "tileGrid"))
+                    if (parent is not ObjectMemberValue row)
+                        continue;
+                    if (string.IsNullOrEmpty(row.classId) || HasWorldKind(row.classId, "tile")
+                        || HasWorldKind(row.classId, "placementTile"))
                         return true;
-                    if (!string.IsNullOrEmpty(row?.containerId) && !pending.Contains(row!.containerId!))
-                        pending.Add(row.containerId!);
-                    parents.Clear();
-                    CollectPlacementParents(id, parents);
-                    foreach (string parentId in parents)
-                    {
-                        if (!pending.Contains(parentId) && IsCommittedPlacementEdge(parentId, id))
-                            pending.Add(parentId);
-                    }
+                    if ((HasWorldKind(row.classId, "object") || HasWorldKind(row.classId, "objectLayerLink")
+                        || HasWorldKind(row.classId, "tileLayerLink")) && (row.inlineFields != null
+                        ? StoresGeometryChild(row, leaf.id) : ClassChildValueId(row, PositionKey) == leaf.id))
+                        return true;
                 }
+                return false;
             }
             finally
             {
                 ReturnIdList(parents);
-                ReturnIdList(pending);
             }
-            return false;
         }
 
         private static bool StoresGeometryChild(ObjectMemberValue row, string id) =>
             row.StoredFieldId(PositionKey, expand: false) == id
             || row.StoredFieldId("PlacementTiles", expand: false) == id
             || row.StoredFieldId("Children", expand: false) == id;
-
-        /// <summary>
-        /// <see cref="IsPlacementEdge"/> over committed rows, for a write
-        /// with no plan. An array the placement index names counts as
-        /// holding the child, whatever its member: a stale name only keeps
-        /// the plan, and trusting it skips both the scan and the member
-        /// inference, which would note a read.
-        /// </summary>
-        private bool IsCommittedPlacementEdge(string parentId, string childId)
-        {
-            MemberValue? parent = PeekValueRow(parentId);
-            if (HasWorldKind(parent?.classId, "object"))
-                return parent is ObjectMemberValue owner
-                    && (owner.inlineFields != null ? StoresGeometryChild(owner, childId)
-                        : ClassChildValueId(owner, PositionKey) == childId
-                        || ClassChildValueId(owner, "PlacementTiles") == childId
-                        || ClassChildValueId(owner, "Children") == childId);
-            if (TryResolveVirtualPlacement(childId, out var placement)
-                && placement.parentValueId == parentId)
-                return true;
-            if (parent is ObjectMemberValue obj)
-                return obj.StoresChild(childId) || obj.classId is null && obj.HasField(childId);
-            return parent is ArrayMemberValue;
-        }
 
         /// <summary>
         /// <see cref="ResolveValueRow(string)"/> outside a candidate overlay,
@@ -248,7 +211,7 @@ namespace NeoCompose.Runtime
             HoldGetterChanges();
             if (recordListeners)
                 BeginChangeBatch();
-            bool gridLeaf = false;
+            List<NeoTileGridLookupCache>? gridLeaf = null;
             try
             {
                 MemberValue? previous = null;
@@ -257,14 +220,14 @@ namespace NeoCompose.Runtime
                 StoreLeaf(ownership, next, node);
                 if (recordListeners)
                     RecordListenerRow(ownership, previous, next);
-                gridLeaf = InvalidateGridLeaf(next.id);
+                gridLeaf = InvalidateGridLeaf(next);
                 NotifyWritableValueChanged(ownership, next.id, changedField, membershipChanged: false, node: node);
-                if (gridLeaf)
-                    PublishGridLeaf(ownership, next.id);
+                if (gridLeaf != null)
+                    PublishGridLeaf(gridLeaf, ownership, next.id);
             }
             finally
             {
-                if (gridLeaf)
+                if (gridLeaf != null)
                     EndGridChange();
                 if (recordListeners)
                 {
@@ -581,19 +544,10 @@ namespace NeoCompose.Runtime
             if (previous.GetType() != next.GetType() || previous.classId != next.classId
                 || previous.containerId != next.containerId || previous.mapKey != mapKey
                 || previous.sourceValueId != next.sourceValueId
-                || PlacementMayReadLeaf(next) || PlacementGraphReads(next.id))
+                || PlacementMayReadLeaf(next))
                 return false;
             next.mapKey = mapKey;
             return true;
-        }
-
-        /// <summary>Whether a committed plan that writes row <paramref name="id"/> forgets a grid's placement graph.</summary>
-        private bool PlacementGraphReads(string id)
-        {
-            foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
-                if (cache.PlacementGraphReads(id))
-                    return true;
-            return false;
         }
 
         /// <summary>
@@ -601,20 +555,24 @@ namespace NeoCompose.Runtime
         /// notifications run, so nothing reads the grid stale. When it drops
         /// any, a grid change is pending until <see cref="PublishGridLeaf"/>.
         /// </summary>
-        private bool InvalidateGridLeaf(string valueId)
+        private List<NeoTileGridLookupCache>? InvalidateGridLeaf(MemberValue next)
         {
-            bool invalidated = false;
-            foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
-                invalidated |= cache.InvalidateLeaf(valueId);
-            if (invalidated)
+            // Positions publish through ObjectMove or a full plan.
+            if (next is not BoolMemberValue)
+                return null;
+            string valueId = next.id;
+            List<NeoTileGridLookupCache>? affected = null;
+            for (var reader = ReadersOf(valueId); reader != null; reader = reader.Next)
+                if (reader.Grid.InvalidateLeaf(valueId))
+                    (affected ??= new()).Add(reader.Grid);
+            if (affected != null)
                 BeginGridChange();
-            return invalidated;
+            return affected;
         }
 
-        /// <summary>Reports the cells the re-flattened carried tiles changed.</summary>
-        private void PublishGridLeaf(NeoValueOwnership ownership, string valueId)
+        private static void PublishGridLeaf(List<NeoTileGridLookupCache> affected, NeoValueOwnership ownership, string valueId)
         {
-            foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
+            foreach (var cache in affected)
                 cache.PublishLeaf(ownership, valueId);
         }
 

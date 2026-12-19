@@ -987,6 +987,7 @@ namespace NeoCompose.Runtime
             virtualClassChildrenEpoch++;
             virtualPlacementsVersion++;
             virtualLookupBindingsByMember.Clear();
+            membershipSnapshots.Clear();
             virtualEntriesByContainer.Clear();
             virtualContainerByRow.Clear();
             virtualValueIdsByRoot.Clear();
@@ -4036,6 +4037,7 @@ namespace NeoCompose.Runtime
                                 containerId,
                                 out HashSet<string>? entries))
                         {
+                            membershipSnapshots.Remove(containerId);
                             entries.Remove(valueId);
                             if (entries.Count == 0)
                                 virtualEntriesByContainer.Remove(containerId);

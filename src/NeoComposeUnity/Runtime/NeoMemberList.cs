@@ -780,7 +780,10 @@ namespace NeoCompose.Runtime
                     ReleaseChild(child);
                 }
             }
-            childrenEntryIds = entryValueIds;
+            // The incremental placement path edits a private list. Other
+            // views and active enumerators may still hold the published ids.
+            childrenEntryIds = IsUnordered && value?.value is { Length: 0 }
+                ? new List<string>(entryValueIds) : entryValueIds;
             childrenEntryMember = entryMember;
         }
 

@@ -496,7 +496,7 @@ namespace NeoCompose.Runtime
                 LinkDependencies(state.dependency, true, replay, deps);
                 return;
             }
-            if (capture.ownReads is not null)
+            if (capture.ownReads is not null && !ReferenceEquals(capture.ownReads, capture.reads))
                 ReturnReadList(capture.ownReads);
             state.dependency = IndexDependent(key, state.dependency, capture);
             if (state.dependency.deps is not null || state.dependency.node)
