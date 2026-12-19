@@ -13921,31 +13921,34 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 return null;
             }
-            if (lookup.Selection != NeoMemberSelectionKind.Multi
-                && LookupSlotTarget(lookup, ctx) is { } slotTarget)
+            if (lookup.Selection != NeoMemberSelectionKind.Multi)
             {
-                return ids.Length == 0 ? null : SlotReferenceOf(ids[0], lookup, slotTarget);
-            }
-            if (lookup.Selection != NeoMemberSelectionKind.Multi
-                && ids.Length == 1
-                && ids[0] is string singleId)
-            {
-                NeoValueNode? node = lookupNode?.selectedNode;
-                if (node?.id != singleId)
-                    node = null;
-                var singleOwnership = ResolveLookupSelectionOwnership(ctx, lookup, singleId, ref node);
-                MemberValue? next = ctx.client.ReadReplayReference(singleId, ref node, singleOwnership);
-                if (lookupNode is not null
-                    && node is { live: true }
-                    && !ReferenceEquals(lookupNode.selectedNode, node))
-                {
-                    lookupNode.selectedNode = node;
-                }
-                if (next is null)
-                    throw DanglingReferenceError(lookup.id, singleId, ctx);
-                return UnwrapCached(next, ctx, singleOwnership, node: node);
+                if (ids.Length == 1 && ids[0] is string id)
+                    return ReadSingleSelection(id, lookup, ctx, lookupNode);
+                if (LookupSlotTarget(lookup, ctx) is { } target)
+                    return ids.Length == 0 ? null : SlotReferenceOf(ids[0], lookup, target);
             }
             return ids;
+        }
+
+        private static object? ReadSingleSelection(string singleId, LookupMember lookup, Context ctx, NeoValueNode? lookupNode)
+        {
+            if (LookupSlotTarget(lookup, ctx) is { } target)
+                return SlotReferenceOf(singleId, lookup, target);
+            NeoValueNode? node = lookupNode?.selectedNode;
+            if (node?.id != singleId)
+                node = null;
+            var singleOwnership = ResolveLookupSelectionOwnership(ctx, lookup, singleId, ref node);
+            MemberValue? next = ctx.client.ReadReplayReference(singleId, ref node, singleOwnership);
+            if (lookupNode is not null
+                && node is { live: true }
+                && !ReferenceEquals(lookupNode.selectedNode, node))
+            {
+                lookupNode.selectedNode = node;
+            }
+            if (next is null)
+                throw DanglingReferenceError(lookup.id, singleId, ctx);
+            return UnwrapCached(next, ctx, singleOwnership, node: node);
         }
 
         private static NeoValueOwnership ResolveLookupSelectionOwnership(

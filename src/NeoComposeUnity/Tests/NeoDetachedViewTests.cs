@@ -1054,10 +1054,12 @@ namespace NeoCompose.Tests
                 ctx);
 
             Assert.IsInstanceOf<NeoScriptObject>(scope["pick"]);
+            var pick = (NeoScriptObject)scope["pick"]!;
+            Assert.AreEqual("line-a", pick.Slot(pick.plan.slotByKey["Choice"]));
             Assert.AreEqual("asset line", label);
             Assert.AreEqual(before, client.sessionValues.Count, "Nothing needed a row yet.");
             // Its row, once needed, holds the same selection.
-            string id = NSGetterEvaluator.AttachDetached((NeoScriptObject)scope["pick"]!, null);
+            string id = NSGetterEvaluator.AttachDetached(pick, null);
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Session, id, out ObjectMemberValue? row));
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Session, row!.value!["Choice"], out ArrayMemberValue? choice));
             CollectionAssert.AreEqual(new[] { "line-a" }, choice!.value);

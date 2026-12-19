@@ -4,6 +4,7 @@
 
 ## [0.100.2] - 2026-12-19
 
+- Reading one reference on a temporary object resolves the selected ID without building a collection.
 - Getters and effects keep sharing dependencies while unrelated rows await unload. Results that read removed rows remain scoped to their lifecycle callback.
 - Repeated class and interface tests reuse the result for the current class during tracked reads. Replacing a row at the same ID still changes the answer.
 - Repeated collection edits use the field’s storage even when its owner lives in another store. Sparse booleans and copied scalar fields can share a script publication.

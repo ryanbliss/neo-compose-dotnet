@@ -1266,9 +1266,9 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// A leaf slot's current value. A single enum option or lookup id is
-        /// stored bare and gets its one-entry array on the first read, which
-        /// the slot keeps so every reader shares one identity.
+        /// A leaf slot's current value in row form. A single enum option or
+        /// lookup id stays bare until an array is needed for a script enum
+        /// read or for attachment. The slot keeps that array's identity.
         /// </summary>
         internal static object? DetachedLeaf(NeoScriptObject target, int index)
         {
