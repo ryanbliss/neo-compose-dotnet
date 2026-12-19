@@ -53,7 +53,7 @@ namespace NeoCompose.Tests
                 configure: data => AddTotals(data, Add(KeyOf(This(), "Total"), RootSave("Target"))));
             fixture.client.StartScriptRuntime();
 
-            // Each Target write reruns the effect, which links to Total again.
+            // Each Target write reruns the effect with the same edge to Total.
             for (int i = 1; i <= 100; i++)
                 fixture.WriteNumber("value-target", "member-target", i);
 
@@ -61,7 +61,7 @@ namespace NeoCompose.Tests
             NeoClient.GetterMemoEntry? total = fixture.client.FindMemoizedGetter(
                 new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "plant-0", "member-total", NeoValueOwnership.Save));
             Assert.IsNotNull(total, "The effect's reads keep Total memoized.");
-            Assert.That(total!.dependents?.Count ?? 0, Is.InRange(1, 16), "Spent links compact away.");
+            Assert.AreEqual(1, total!.dependents?.Count, "An unchanged dependency keeps its reverse link.");
         }
 
         [Test]
@@ -86,6 +86,53 @@ namespace NeoCompose.Tests
             Assert.Greater(fixture.ReadNumber("value-signal"), signal + 5_000, "The plant ran again after its cap.");
         }
 
+        private static ConditionalPointer WhenCountIsZero(Pointer whenTrue, Pointer whenFalse) =>
+            new ConditionalPointer
+            {
+                type = PointerKind.Conditional,
+                condition = new OperationPointer
+                {
+                    type = PointerKind.Operation,
+                    operation = new BooleanOperation
+                    {
+                        type = OperationKind.Boolean,
+                        expression = new BooleanExpression
+                        {
+                            condition = new Condition
+                            {
+                                type = OperatorKind.EqualTo,
+                                operand1 = KeyOf(This(), "Count"),
+                                operand2 = Literal(0),
+                            },
+                        },
+                    },
+                },
+                whenTrue = whenTrue,
+                whenFalse = whenFalse,
+            };
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void EffectAddsAndDropsAnInputBetweenTwoStableReads(bool replace)
+        {
+            var conditional = WhenCountIsZero(KeyOf(This(), "Runs"), replace ? RootSave("NativeOnly") : Literal(0));
+            using Fixture fixture = Build(1, RecordCall(Add(conditional, RootSave("Target"))));
+            fixture.client.StartScriptRuntime();
+
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            fixture.WriteNumber("plant-0-runs", "member-runs", 8);
+            Assert.AreEqual(2, fixture.RecordedCount("plant-0"));
+
+            fixture.WriteNumber("value-target", "member-target", 4);
+            Assert.AreEqual(("plant-0", 4), fixture.recorded[^1]);
+            fixture.WriteNumber("plant-0-count", "member-count", 0);
+            Assert.AreEqual(("plant-0", 12), fixture.recorded[^1]);
+            fixture.WriteNumber("plant-0-runs", "member-runs", 10);
+            Assert.AreEqual(("plant-0", 14), fixture.recorded[^1]);
+            fixture.WriteNumber("value-native-only", "member-native-only", 3);
+            Assert.AreEqual(5, fixture.RecordedCount("plant-0"));
+        }
+
         [Test]
         public void AGetterKeptAtAnEqualValueReplaysItsInputsNewReads()
         {
@@ -93,29 +140,7 @@ namespace NeoCompose.Tests
             // Picked => this.Pick + 1;
             using Fixture fixture = Build(plants: 1, configure: data =>
             {
-                Pointer pick = new ConditionalPointer
-                {
-                    type = PointerKind.Conditional,
-                    condition = new OperationPointer
-                    {
-                        type = PointerKind.Operation,
-                        operation = new BooleanOperation
-                        {
-                            type = OperationKind.Boolean,
-                            expression = new BooleanExpression
-                            {
-                                condition = new Condition
-                                {
-                                    type = OperatorKind.EqualTo,
-                                    operand1 = KeyOf(This(), "Count"),
-                                    operand2 = Literal(0),
-                                },
-                            },
-                        },
-                    },
-                    whenTrue = RootSave("Target"),
-                    whenFalse = RootSave("Signal"),
-                };
+                Pointer pick = WhenCountIsZero(RootSave("Target"), RootSave("Signal"));
                 data.members["member-pick"] = Getter("member-pick", "Pick", pick);
                 data.members["member-picked"] = Getter("member-picked", "Picked", Add(KeyOf(This(), "Pick"), Literal(1)));
                 data.classes["class-plant"].schema["Pick"] = "member-pick";

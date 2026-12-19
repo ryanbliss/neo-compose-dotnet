@@ -302,7 +302,18 @@ namespace NeoCompose.Runtime
 
         private void LinkDependencies(GetterMemoEntry entry, bool node, List<DependencyEdge>? deps)
         {
-            entry.depGeneration++;
+            // A growing loop can keep every reverse link it already made.
+            // Forward edges still take the current values for cutoff checks.
+            var previous = entry.deps;
+            int kept = 0;
+            if (previous != null && deps != null)
+                while (kept < previous.Count && kept < deps.Count && ReferenceEquals(previous[kept].entry, deps[kept].entry))
+                    kept++;
+            if (previous != null && kept != previous.Count)
+            {
+                entry.depGeneration++;
+                kept = 0;
+            }
             entry.node = node;
             entry.suspect = false;
             ReleaseReplay(entry);
@@ -310,10 +321,12 @@ namespace NeoCompose.Runtime
             entry.replayStale = deps != null;
             if (deps == null)
                 return;
-            foreach (var edge in deps)
+            for (int i = 0; i < deps.Count; i++)
             {
-                entry.grids = entry.grids.Union(edge.entry.grids);
-                AddDependent(edge.entry, entry);
+                var input = deps[i].entry;
+                entry.grids = entry.grids.Union(input.grids);
+                if (i >= kept)
+                    AddDependent(input, entry);
             }
         }
 

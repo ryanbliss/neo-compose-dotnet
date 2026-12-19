@@ -1393,9 +1393,8 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Indexes a capture's reads for <paramref name="key"/>, reviving
-        /// <paramref name="previous"/> when it read the same rows, and
-        /// returns the live entry. Takes the capture's read lists.
+        /// Indexes a capture's reads, keeping existing subscriptions when possible.
+        /// The returned entry owns the capture's read lists.
         /// </summary>
         private GetterMemoEntry IndexDependent(GetterMemoKey key, GetterMemoEntry? previous, GetterCaptureFrame capture)
         {
@@ -1408,13 +1407,10 @@ namespace NeoCompose.Runtime
             GetterMemoEntry entry;
             if (previous is not null)
                 ForgetMemoEntry(previous);
-            if (previous is not null && SameReads(previous.reads, reads))
+            if (previous is not null && ReuseRowReaders(previous, reads))
             {
-                // The row lists still hold the entry.
                 entry = previous;
                 entry.forgotten = false;
-                if (reads is not null)
-                    ReturnReadList(reads);
             }
             else
             {
@@ -1459,23 +1455,70 @@ namespace NeoCompose.Runtime
             AbandonMemoEntry(entry);
         }
 
-        private static bool SameReads(IdBuffer? previous, IdBuffer? reads)
+        // An effect has no readers of its own. Keep its row subscriptions
+        // through branch and loop changes. A getter, on the other hand, can
+        // still supply its old inputs to an enclosing capture.
+        private bool ReuseRowReaders(GetterMemoEntry entry, IdBuffer? reads)
         {
-            if (previous is null || reads is null)
-                return previous is null && reads is null;
-            int count = reads.Count;
-            if (previous.Count != count)
+            IdBuffer? old = entry.reads;
+            if (old == null || reads == null)
+                return old == reads;
+            bool effect = entry.key.kind == DependentKind.Effect;
+            if (!effect && old.Count != reads.Count)
                 return false;
-            // One row's reads share one id instance, so an evaluation over
-            // the same rows mostly records the same references in the same
-            // order. A rewritten row is read through its new row's id, an
-            // equal string.
-            string[] before = previous.items;
-            string[] after = reads.items;
-            for (int i = 0; i < count; i++)
-                if (!string.Equals(before[i], after[i]))
-                    return false;
+            int common = Math.Min(old.Count, reads.Count);
+            int first = 0;
+            while (first < common && old.items[first] == reads.items[first])
+                first++;
+            if (first == common && old.Count == reads.Count)
+            {
+                ReturnReadList(reads);
+                return true;
+            }
+            if (!effect)
+                return false;
+
+            int before = old.Count;
+            int after = reads.Count;
+            while (before > first && after > first && old.items[before - 1] == reads.items[after - 1])
+            {
+                before--;
+                after--;
+            }
+            if (before == first || after == first)
+            {
+                for (int i = first; i < before; i++)
+                    UnindexRowReader(old.items[i], entry);
+                for (int i = first; i < after; i++)
+                    IndexRowReader(reads.items[i], entry);
+            }
+            else
+                ReplaceRowReaders(entry, old.items.AsSpan(first, before - first), reads.items.AsSpan(first, after - first));
+            entry.reads = reads;
+            ReturnReadList(old);
             return true;
+        }
+
+        // KeepDistinct compacts by reference. Equal ids held as separate
+        // strings can have several subscriptions, each of which must balance.
+        private Dictionary<string, int>? remainingReaders;
+
+        private void ReplaceRowReaders(GetterMemoEntry entry, ReadOnlySpan<string> before, ReadOnlySpan<string> after)
+        {
+            var remaining = remainingReaders ??= new(StringComparer.Ordinal);
+            foreach (string id in before)
+                remaining[id] = remaining.GetValueOrDefault(id) + 1;
+            foreach (string id in after)
+            {
+                if (!remaining.Remove(id, out int count))
+                    IndexRowReader(id, entry);
+                else if (count > 1)
+                    remaining[id] = count - 1;
+            }
+            foreach (var pair in remaining)
+                for (int i = 0; i < pair.Value; i++)
+                    UnindexRowReader(pair.Key, entry);
+            remaining.Clear();
         }
 
         private static bool SameGridReads(GridReadBuffer? previous, GridReadBuffer? reads)
