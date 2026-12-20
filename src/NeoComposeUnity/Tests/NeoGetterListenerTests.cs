@@ -84,19 +84,23 @@ namespace NeoCompose.Tests
             Assert.AreEqual(8, Hits());
         }
 
-        [Test]
-        public void AssetSelectionRejectsAReceiverReplacedAtTheSameId()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AssetSelectionNeedsACurrentRecordButNotANodeMemo(bool shared)
         {
             using var fixture = Build();
             var client = fixture.client;
             fixture.WriteLeft(4);
-            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            var ctx = shared
+                ? client.CreateGetterContext(NeoValueOwnership.Save)
+                : new NSGetterEvaluator.Context(client, null, null);
             var scope = new NeoScriptScope(new NeoScriptScopeLayout(new[] { Parameter("other") }, Array.Empty<Instruction>()));
             var field = KeyOf(new VariablePointer { type = PointerKind.Variable, variableId = "other" }, "Left");
             field.memberId = "member-left";
             scope["other"] = NSGetterEvaluator.EvaluatePointer(
                 new ReferencePointer { type = PointerKind.Reference, valueId = "value-watcher" }, scope, ctx);
             Assert.AreEqual(4, NSGetterEvaluator.EvaluatePointer(field, scope, ctx));
+            NSGetterEvaluator.UnwrapMemo.Forget(ctx, "value-watcher");
             Assert.IsTrue(NSGetterEvaluator.AssetSelection.TryReadInput(field, scope, ctx, out var before));
             Assert.AreEqual(4, before);
 
@@ -104,7 +108,19 @@ namespace NeoCompose.Tests
             plan.Set(NeoValueOwnership.Save, ObjectValue("value-watcher", "class-watcher",
                 ("Left", "watcher-right"), ("Right", "watcher-left")));
             plan.Commit();
+
+            // Publication patches the shared record in place. A private context
+            // still holds the original field map and must take the ordinary read.
+            Assert.AreEqual(shared, NSGetterEvaluator.AssetSelection.TryReadInput(field, scope, ctx, out var after));
+            if (shared)
+                Assert.AreEqual(0, after);
+            Assert.AreEqual(0, NSGetterEvaluator.EvaluatePointer(field, scope, ctx));
+
+            // Eviction leaves the local pointing at the same source row, but
+            // the next unwrap creates a different record for that row.
+            NSGetterEvaluator.ClearRowUnwrapCache(ctx);
             Assert.IsFalse(NSGetterEvaluator.AssetSelection.TryReadInput(field, scope, ctx, out _));
+            Assert.AreEqual(0, NSGetterEvaluator.EvaluatePointer(field, scope, ctx));
         }
 
         [Test]

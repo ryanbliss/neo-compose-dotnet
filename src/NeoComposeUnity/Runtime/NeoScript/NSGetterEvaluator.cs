@@ -6229,8 +6229,10 @@ namespace NeoCompose.Runtime.NeoScript
                 && keyOf.key is ValuePointer { primitiveResolved: true } literal
                 && keyOf.resolvedMembers != null && ReferenceEquals(obj.referenceIndex, ctx.rowReverseIndex)
                 && SameId(obj.valueId, row.valueId) && obj.valueOwnership == row.ownership
+                // Check the source first so the unwrap cannot cache a stale row.
                 && ReferenceEquals(obj.Source, ctx.client.ReadTrackedReference(row.valueId, ref row.node, row.ownership))
-                && ReferenceEquals(obj, UnwrapMemo.Find(row.node, obj.Source, ctx, row.ownership, row.member?.id)?.Value)
+                // A current record can lack a node memo on its first read or after a refresh.
+                && ReferenceEquals(obj, UnwrapTrackedRow(obj.Source, ctx, row.ownership, row.member, row.node))
                 && TryReadStoredField(obj, row, obj.Source, keyOf, literal.primitive, ctx, out stored);
         }
 

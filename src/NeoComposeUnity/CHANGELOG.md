@@ -6,7 +6,7 @@
 
 - Removing the last entry after a dictionary or set reuses a slot no longer hides the next insertion from enumeration.
 - Updating a static counter used by a hash function no longer forces a collection-wide rehash. Hash delegates now track ordinary row inputs for scalar keys just as they do for composite keys.
-- Cached asset selectors reject a receiver replaced at the same ID.
+- Cached asset selectors reuse a refreshed record and reject a stale one after a same-ID replacement.
 - Stored set membership reuses the primitive index maintained by writes. Tracked reads still observe the entries they depend on.
 - Reading one reference on a temporary object resolves the selected ID without building a collection.
 - Script field and collection reads reuse the visibility check made when resolving each row. Pending and committed values share dependency tracking.
