@@ -261,6 +261,237 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void AddingAnIndexedDuplicateDoesNotOpenASetMutation()
+        {
+            using NeoClient client = BuildClient(data =>
+            {
+                data.members["boxes-member"] = new SetMember
+                {
+                    id = "boxes-member",
+                    name = "Boxes",
+                    kind = MemberKind.Set,
+                    entryMemberId = "width-member",
+                    Requirement = NeoMemberRequirementKind.Required,
+                    Storage = NeoMemberStorage.Session,
+                };
+                ((ArrayMemberValue)data.values["boxes-leaf"]).value = Array.Empty<string>();
+            });
+            JObject type = BoxListType();
+            type["type"] = (int)MemberKind.Set;
+            type["entryTypeInfo"] = IntType();
+            JObject Add(int value) => new()
+            {
+                ["type"] = "collectionCall",
+                ["target"] = Target(BoxesOf(This()), type, "session"),
+                ["mutation"] = "Add",
+                ["args"] = new JArray(Int(value)),
+                ["reference"] = false,
+            };
+            Run(client, Add(1));
+            client.EnterScriptWrites();
+            try
+            {
+                Run(client, Add(1));
+                Assert.That(client.PendingScriptWrites, Is.Null);
+                Run(client, Add(2), Add(2));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.That(Session<ArrayMemberValue>(client, "boxes-leaf").value, Has.Length.EqualTo(2));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ReplacingANumericEntryLeavesMembershipAlone(bool dictionary, bool numericKey)
+        {
+            using NeoClient client = BuildClient(data =>
+            {
+                ((ListMember)data.members["boxes-member"]).entryMemberId = "width-member";
+                var map = (DictionaryMember)data.members["by-name-member"];
+                map.entryMemberId = "width-member";
+                if (numericKey)
+                {
+                    data.members["key"] = new IntMember
+                    {
+                        id = "key",
+                        name = "Key",
+                        kind = MemberKind.Int,
+                        Requirement = NeoMemberRequirementKind.Required,
+                    };
+                    map.keyMemberId = "key";
+                    map.KeyKind = NeoDictionaryKeyKind.Value;
+                }
+                ((ArrayMemberValue)data.values["boxes-leaf"]).value = new[] { "number" };
+                data.values["number"] = new NumberMemberValue { id = "number", value = 1 };
+            });
+            JObject Entry() => dictionary
+                ? Key(Key(Child(This()), "ByName", "by-name-member"), numericKey ? Int(3) : String("a"))
+                : Key(BoxesOf(This()), Int(0));
+            Run(client, Assign(Entry(), IntType(), Int(2)));
+            MemberValue parent = dictionary
+                ? Session<ObjectMemberValue>(client, "by-name-leaf")
+                : Session<ArrayMemberValue>(client, "boxes-leaf");
+            string id = parent is ObjectMemberValue map ? map.value!.Values.Single() : ((ArrayMemberValue)parent).value![0];
+            var original = Session<NumberMemberValue>(client, id);
+            NeoValueNode? entryNode = null;
+            client.EnterScriptWrites();
+            try
+            {
+                Run(client, Assign(Entry(), IntType(), Int(2)));
+                Assert.That(client.PendingScriptWrites?.OnlyLeaves, Is.True);
+                Assert.AreNotSame(original, client.ReadValue(id, ref entryNode));
+                Run(client, Assign(Entry(), IntType(), Int(3)), Assign(Entry(), IntType(), Int(2)));
+                Assert.That(client.PendingScriptWrites?.OnlyLeaves, Is.True);
+                Assert.That(client.ReadValue(id, ref entryNode) is NumberMemberValue { value: 2 }, Is.True);
+                Run(client, Assign(Entry(), IntType(), Int(9)));
+                Assert.That(client.PendingScriptWrites?.OnlyLeaves, Is.True);
+                Assert.That(client.ReadValue(id, ref entryNode) is NumberMemberValue { value: 9 }, Is.True);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.That(Session<MemberValue>(client, parent.id), Is.SameAs(parent));
+            Assert.That(Session<NumberMemberValue>(client, id).value, Is.EqualTo(9));
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        public void AssigningAStoredListEntryInvalidatesAnOpenCursorEvenForTheSameValue(int value)
+        {
+            using NeoClient client = BuildClient(data =>
+            {
+                ((ListMember)data.members["boxes-member"]).entryMemberId = "width-member";
+                ((ArrayMemberValue)data.values["boxes-leaf"]).value = new[] { "number" };
+                data.values["number"] = new NumberMemberValue { id = "number", value = 1 };
+            });
+            JObject Write(int number) => Assign(Key(BoxesOf(This()), Int(0)), IntType(), Int(number));
+            Run(client, Write(2));
+            var row = Session<ArrayMemberValue>(client, "boxes-leaf");
+            var previous = Session<NumberMemberValue>(client, row.value![0]);
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Session);
+            var list = NSGetterEvaluator.UnwrapRow(row, ctx, NeoValueOwnership.Session);
+            var cursor = NSGetterEvaluator.AcquireSequenceCursor(list, NeoSequenceContract.Int, ctx);
+            client.EnterScriptWrites();
+            try
+            {
+                Assert.IsTrue(NSGetterEvaluator.AdvanceSequenceCursor(cursor, ctx));
+                Run(client, Write(value));
+                Assert.That(client.PendingScriptWrites?.OnlyLeaves, Is.True);
+                var error = Assert.Throws<NSGetterRuntimeError>(() => NSGetterEvaluator.AdvanceSequenceCursor(cursor, ctx));
+                Assert.That(error!.Message, Does.Contain("Collection was modified"));
+            }
+            finally
+            {
+                NSGetterEvaluator.DisposeSequenceCursor(cursor, ctx);
+                client.ExitScriptWrites();
+            }
+            var assigned = Session<NumberMemberValue>(client, previous.id);
+            Assert.AreNotSame(previous, assigned);
+            Assert.AreEqual(value, assigned.value);
+        }
+
+        [TestCase(MemberKind.Bool)]
+        [TestCase(MemberKind.Float)]
+        public void ReplacingNonIntegerListEntriesOnlyWritesTheValue(MemberKind kind)
+        {
+            bool boolean = kind == MemberKind.Bool;
+            using NeoClient client = BuildClient(data =>
+            {
+                Member member = boolean ? new BoolMember() : new FloatMember();
+                member.id = "scalar";
+                member.kind = kind;
+                member.name = "Scalar";
+                member.Requirement = NeoMemberRequirementKind.Required;
+                data.members[member.id] = member;
+                ((ListMember)data.members["boxes-member"]).entryMemberId = member.id;
+                ((ArrayMemberValue)data.values["boxes-leaf"]).value = new[] { "scalar-row" };
+                data.values["scalar-row"] = boolean
+                    ? new BoolMemberValue { id = "scalar-row", value = false }
+                    : new NumberMemberValue { id = "scalar-row", value = 1 };
+            });
+            var type = new JObject { ["type"] = (int)kind, ["required"] = true };
+            JObject Write(JToken value) => Assign(Key(BoxesOf(This()), Int(0)), type, Value(type, value));
+            Run(client, Write(boolean ? new JValue(true) : new JValue(2.5)));
+            var parent = Session<ArrayMemberValue>(client, "boxes-leaf");
+            client.EnterScriptWrites();
+            try
+            {
+                Run(client, Write(boolean ? new JValue(false) : new JValue(3.75)));
+                Assert.That(client.PendingScriptWrites?.OnlyLeaves, Is.True);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.That(Session<ArrayMemberValue>(client, parent.id), Is.SameAs(parent));
+            if (boolean)
+                Assert.That(Session<BoolMemberValue>(client, parent.value![0]).value, Is.False);
+            else
+                Assert.That(Session<NumberMemberValue>(client, parent.value![0]).value, Is.EqualTo(3.75));
+        }
+
+        [Test]
+        public void AssigningAfterInsertUsesTheNewListSlot()
+        {
+            using NeoClient client = BuildClient(data =>
+            {
+                ((ListMember)data.members["boxes-member"]).entryMemberId = "width-member";
+                ((ArrayMemberValue)data.values["boxes-leaf"]).value = new[] { "number" };
+                data.values["number"] = new NumberMemberValue { id = "number", value = 1 };
+            });
+            JObject type = BoxListType();
+            type["entryTypeInfo"] = IntType();
+            JObject WriteFirst(int value) => Assign(Key(BoxesOf(This()), Int(0)), IntType(), Int(value));
+            Run(client, WriteFirst(2));
+            Run(client, new JObject
+            {
+                ["type"] = "collectionCall",
+                ["target"] = Target(BoxesOf(This()), type, "session"),
+                ["mutation"] = "Insert",
+                ["args"] = new JArray(Int(0), Int(7)),
+                ["reference"] = false,
+            }, WriteFirst(9));
+            var ids = Session<ArrayMemberValue>(client, "boxes-leaf").value!;
+            Assert.That(ids.Length, Is.EqualTo(2));
+            Assert.That(Session<NumberMemberValue>(client, ids[0]).value, Is.EqualTo(9));
+            Assert.That(Session<NumberMemberValue>(client, ids[1]).value, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void PendingDictionaryOnlyReordersInsertionsAfterRemoval()
+        {
+            var original = new Dictionary<string, string> { ["a"] = "1", ["b"] = "2" };
+            var row = new ObjectMemberValue { id = "dictionary", value = original };
+            var pending = new NeoWriteBatch.PendingDictionary(row, NeoValueOwnership.Session, null);
+            var now = NeoTimestamp.Now();
+            pending.Set("c", "3", now);
+            pending.Set("b", "4", now);
+            pending.Snapshot();
+            Assert.AreSame(original, row.value);
+            CollectionAssert.AreEqual(new[] { "a", "b", "c" }, row.value!.Keys);
+
+            pending.Remove("a", now);
+            pending.Set("d", "5", now);
+            pending.Set("a", "6", now);
+            pending.Remove("d", now);
+            pending.Set("d", "7", now);
+            pending.Set("b", "8", now);
+            pending.Snapshot();
+            CollectionAssert.AreEqual(new[] { "b", "c", "a", "d" }, row.value.Keys);
+            CollectionAssert.AreEqual(new[] { "8", "3", "6", "7" }, row.value.Values);
+            pending.Remove("b", now);
+            pending.Set("e", "9", now);
+            pending.Clear(now);
+            pending.Set("z", "0", now);
+            pending.Snapshot();
+            CollectionAssert.AreEqual(new[] { "z" }, row.value.Keys);
+        }
+
+        [Test]
         public void PendingDictionaryEntryNamesTheOwningKey()
         {
             using NeoClient client = BuildClient();

@@ -226,57 +226,7 @@ namespace NeoCompose.Runtime
             internal string? PlacementRoot => address?.rootId;
         }
 
-        private RowTable rowIndex = new();
-
-        private sealed class RowTable
-        {
-            private Dictionary<string, RowSlot>? initial;
-            private Dictionary<string, RowSlot> active = new();
-            internal void BeginSession()
-            {
-                if (initial == null && active.Count >= 2048)
-                {
-                    initial = active;
-                    active = new();
-                }
-            }
-            internal int Count => active.Count + (initial?.Count ?? 0);
-            internal RowSlot this[string id]
-            {
-                get => active.TryGetValue(id, out var value) ? value : initial![id];
-                set
-                {
-                    int previous = active.Count;
-                    active[id] = value;
-                    if (previous != active.Count)
-                        initial?.Remove(id);
-                }
-            }
-            internal void Add(string id, RowSlot slot) => active.Add(id, slot);
-            internal bool TryGetValue(string id, out RowSlot slot) => active.TryGetValue(id, out slot) || initial != null && initial.TryGetValue(id, out slot);
-            internal RowSlot GetValueOrDefault(string id) => TryGetValue(id, out var slot) ? slot : default;
-            internal bool Remove(string id, out RowSlot slot) => active.Remove(id, out slot) || initial != null && initial.Remove(id, out slot);
-            internal void Remove(string id) => Remove(id, out _);
-            internal IEnumerable<RowSlot> Values
-            {
-                get
-                {
-                    if (initial != null)
-                        foreach (var slot in initial.Values)
-                            yield return slot;
-                    foreach (var slot in active.Values)
-                        yield return slot;
-                }
-            }
-            public IEnumerator<KeyValuePair<string, RowSlot>> GetEnumerator()
-            {
-                if (initial != null)
-                    foreach (var pair in initial)
-                        yield return pair;
-                foreach (var pair in active)
-                    yield return pair;
-            }
-        }
+        private Dictionary<string, RowSlot> rowIndex = new(System.StringComparer.Ordinal);
 
         private bool TryVirtualValue(string id, out (MemberValue row, NeoValueOwnership owner) value)
         {
@@ -330,7 +280,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void SetVirtualValue(string id, MemberValue row, NeoValueOwnership owner, bool evictViews = false)
+        private void SetVirtualValue(string id, MemberValue row, NeoValueOwnership owner, bool noScriptViews = false)
         {
             rowIndex.TryGetValue(id, out var slot);
             if (slot.row == null)
@@ -338,7 +288,7 @@ namespace NeoCompose.Runtime
                 slot.indexed = nodesByValueId.ContainsKey(id) || generatedValuesByValueId.ContainsKey(id);
                 slot.observed = getterMemoEntriesByRow.ContainsKey(id);
             }
-            slot.noScriptViews = evictViews && owner == NeoValueOwnership.Save;
+            slot.noScriptViews = noScriptViews;
             slot.row = row;
             slot.owner = owner;
             rowIndex[id] = slot;
@@ -841,6 +791,7 @@ namespace NeoCompose.Runtime
         }
 
         protected ProjectData data;
+        internal NeoClassHierarchy ClassHierarchy { get; private set; } = null!;
         internal NeoInternalRecordRelationGraph InternalRecordRelations { get; private set; } = null!;
         private IReadOnlyDictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>?
             generatedReadOnlyClassFactories;
@@ -1034,7 +985,8 @@ namespace NeoCompose.Runtime
                 NormalizeClassSchemas();
                 data.clientSchemaPrepared = true;
             }
-            InternalRecordRelations = new NeoInternalRecordRelationGraph(data);
+            ClassHierarchy = authoredIndexes.hierarchy ??= new NeoClassHierarchy(data);
+            InternalRecordRelations = new NeoInternalRecordRelationGraph(data, ClassHierarchy);
             // User data holds no world partitions (§4.2).
             if (!IsUserClient)
                 AdoptStampedMainValueRows();
@@ -1635,8 +1587,10 @@ namespace NeoCompose.Runtime
         // Most common first: NeoScript numbers are doubles, which a C# entry
         // point hands back as the declared int, float or double.
         private static bool IsContextFreeResult(object? result) =>
-            result is null or double or int or float or bool or string or long or byte or short or decimal
-            or NeoScript.NeoScriptObject { attachedId: null };
+            IsScalarResult(result) || result is NeoScript.NeoScriptObject { attachedId: null };
+
+        private static bool IsScalarResult(object? result) =>
+            result is null or double or int or float or bool or string or long or byte or short or decimal;
 
         internal NeoScript.NSGetterEvaluator.Context CreateGetterContext(NeoValueOwnership ownership)
         {
@@ -1814,7 +1768,7 @@ namespace NeoCompose.Runtime
 
         internal bool TryGetValue<TValue>(string id, [NotNullWhen(true)] out TValue? value) where TValue : MemberValue
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
             {
                 value = staged as TValue;
                 return value is not null;
@@ -1858,7 +1812,7 @@ namespace NeoCompose.Runtime
             return node?.session ?? node?.save ?? node?.user ?? node?.Asset(data) ?? node?.virtualRow;
         }
 
-        // Every replay, pending removal and dependency capture owns a scope.
+        // Every replay, pending removal and value capture owns a scope.
         // A batch alone has nothing to observe on a live, untouched row.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         private bool RequiresObservation(string id, NeoValueNode? node)
@@ -1868,14 +1822,19 @@ namespace NeoCompose.Runtime
                 || node is not { live: true } || batch.Marked(node));
         }
 
+        private bool ReadsCandidate => candidateReplay != null || candidateReadPlan != null;
+
+        // Constructor reads may also supply temporary defaults during replay.
+        private bool ReadsConstruction => replayDefaultGraph != null || isReplayingVirtualInstance;
+
         private MemberValue? ReadObservedValue(string id, ref NeoValueNode? node)
         {
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 TryGetValue(id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ObserveValue(id, ref node, null) is { } pending)
                 return pending;
@@ -2004,12 +1963,12 @@ namespace NeoCompose.Runtime
 
         private MemberValue? ReadObservedValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 TryGetValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             return ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
         }
@@ -2024,7 +1983,7 @@ namespace NeoCompose.Runtime
         {
             if (node is { live: true } && ownership != NeoValueOwnership.Asset && !RequiresObservation(id, node))
                 return StoredRow(node, ownership);
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 return (ownership == NeoValueOwnership.Asset || HasWritableValue(ownership, id))
                     && TryGetValue(ownership, id, out MemberValue? overlaid)
@@ -2485,6 +2444,9 @@ namespace NeoCompose.Runtime
         // A static binding's ownership is a property of the member, so the
         // dependency key is built once per member rather than per read.
         private readonly Dictionary<string, string> staticReadKeys = new(System.StringComparer.Ordinal);
+        // Only getters and effects receive binding signals. Match the capture's
+        // ordinal comparison to avoid retaining an inert subscription per entry.
+        private readonly HashSet<string> staticSignals = new(System.StringComparer.Ordinal);
         private readonly Dictionary<string, NeoStaticBinding> staticBindings = new(System.StringComparer.Ordinal);
 
         /// <summary>Whether <paramref name="id"/> names an authored row, which outlives every store.</summary>
@@ -2501,7 +2463,10 @@ namespace NeoCompose.Runtime
         internal string StaticReadKey(string memberId, NeoValueOwnership ownership)
         {
             if (!staticReadKeys.TryGetValue(memberId, out string? key))
+            {
                 staticReadKeys[memberId] = key = $"static:{ownership}:{memberId}";
+                staticSignals.Add(key);
+            }
             return key;
         }
 
@@ -2530,16 +2495,9 @@ namespace NeoCompose.Runtime
         internal bool TryResolveStaticBinding(
             Member member,
             NeoValueOwnership ownership,
-            [NotNullWhen(true)] out string? valueId) =>
-            TryResolveStaticBinding(member, ownership, StaticReadKey(member.id, ownership), out valueId);
-
-        /// <param name="readKey">The member's <see cref="StaticReadKey"/>.</param>
-        internal bool TryResolveStaticBinding(
-            Member member,
-            NeoValueOwnership ownership,
-            string readKey,
             [NotNullWhen(true)] out string? valueId)
         {
+            string readKey = StaticReadKey(member.id, ownership);
             NoteValueRead(readKey);
             // A rebind forgets every getter, so only an effect hears this key.
             if (instancesTracked)
@@ -3170,8 +3128,9 @@ namespace NeoCompose.Runtime
             immutableCopies.Clear();
             Comparers = null;
             staticReadKeys.Clear();
+            staticSignals.Clear();
             staticBindings.Clear();
-            staticBindingIndex.revision = (-1, -1);
+            StaticBindingRevision++;
             foreach (NeoClassNode node in classNodes.Values)
                 node.live = false;
             classNodes.Clear();
@@ -3624,9 +3583,9 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadOverlaidValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 TryGetOverlaidValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
@@ -4571,14 +4530,14 @@ namespace NeoCompose.Runtime
             }
             var store = sourceOwnership ?? (TryGetValueOwnership(sourceValueId, out var inferredSourceOwnership)
                 ? inferredSourceOwnership : NeoValueOwnership.Asset);
-            if (store == NeoValueOwnership.Asset && EnclosingWritePlan is null
+            if (store is NeoValueOwnership.Asset or NeoValueOwnership.Session && EnclosingWritePlan is null
                 && sourceMember is ClassMember { Payload: not NeoMemberPayloadKind.Partial } declaration)
             {
                 EnsureVirtualReplayArgumentReady(sourceValueId);
-                if (CloneFlatAsset(sourceValueId, sourceRow, declaration) is { } snapshot)
+                if (FlatCloneOf(store, sourceRow, declaration) is { } snapshot)
                 {
                     // Native random streams need an identity before their first draw.
-                    if (tracker is not null && sourceClassId != NeoScript.NeoRandomContract.Class
+                    if (snapshot.CanDefer && tracker is not null && sourceClassId != NeoScript.NeoRandomContract.Class
                         && WorldKinds(sourceClassId).Length == 0)
                     {
                         local = NeoGeneratedTypesSupport.CreateLocalClone(this, tracker, snapshot);
@@ -5382,6 +5341,31 @@ namespace NeoCompose.Runtime
             return false;
         }
 
+        // Hash buckets depend on stored key and comparer state. Classify the
+        // row after capture so a getter replay and a direct read agree. A
+        // runtime static can have a derived id absent from the authored index.
+        internal void ExcludeStaticHashInputs(HashSet<string> reads) =>
+            reads.RemoveWhere(staticHashInput ??= IsStaticHashInput);
+
+        private System.Predicate<string>? staticHashInput;
+
+        private bool IsStaticHashInput(string id)
+        {
+            // A signal and a real row can coalesce in either order in the capture.
+            if (staticSignals.Contains(id))
+                return !HoldsRow(id);
+            if (TryInferDirectMemberForValueId(id, out var member))
+                return IsStaticValue(member);
+            var bindings = CurrentStaticBindings().staticByBoundValue;
+            foreach (var store in WritableStores)
+                if (bindings.TryGetValue((store, id), out string? bound) && TryGetMember(bound, out member))
+                    return IsStaticValue(member);
+            return false;
+
+            static bool IsStaticValue(Member declaration) => declaration.Modifier == NeoMemberModifierKind.Static
+                && (declaration.kind == MemberKind.String || NeoTypeRules.IsValueKind(declaration.kind));
+        }
+
         /// <summary>The writable stores' static bindings, indexed as of <see cref="revision"/>.</summary>
         private sealed class StaticBindingIndex
         {
@@ -5392,10 +5376,16 @@ namespace NeoCompose.Runtime
         }
 
         private readonly StaticBindingIndex staticBindingIndex = new();
+        // Binding identity only changes on rebind, not when a static's payload
+        // changes. Save clients also read their attached user's bindings.
+        internal long StaticBindingRevision
+        {
+            get; private set;
+        }
 
         private StaticBindingIndex CurrentStaticBindings()
         {
-            var revision = (WriteRevision, userSource.WriteRevision);
+            var revision = (StaticBindingRevision, userSource.StaticBindingRevision);
             if (staticBindingIndex.revision == revision)
                 return staticBindingIndex;
             staticBindingIndex.revision = revision;
@@ -5863,7 +5853,7 @@ namespace NeoCompose.Runtime
             bool unchanged = ReferenceEquals(source, row) || !TryGetCommittedValue(sourceOwnership, valueId, out MemberValue? committed)
                 || NeoSemanticJson.MemberRowsEqual(committed, row, ignoreChangeListeners: true);
             Random.PreserveInstanceOnMove(plan, sourceOwnership, valueId, targetOwnership, valueId);
-            MemberValue copy = localRows >= 0 ? row.ForTransfer() : CloneValueRow(row);
+            MemberValue copy = localRows >= 0 ? row.CopySharingPayload() : CloneValueRow(row);
             if (containerId is not null)
             {
                 if (placementRoot == valueId)
@@ -6853,9 +6843,8 @@ namespace NeoCompose.Runtime
             return string.IsNullOrWhiteSpace(childId) ? null : childId;
         }
 
-        // Scratch id sets for the parent walks, reused between walks. A walk
-        // nested in another rents its own; a set that grew large is dropped
-        // so that clearing a pooled set stays cheap.
+        // Shared by graph walks and lazy sequence reads. Bound both the size
+        // and count retained when many sequences retire together.
         private readonly Stack<HashSet<string>> idSetPool = new();
 
         internal HashSet<string> RentIdSet() => idSetPool.Count != 0 ? idSetPool.Pop() : new HashSet<string>();
@@ -6886,7 +6875,7 @@ namespace NeoCompose.Runtime
 
         internal void ReturnIdSet(HashSet<string> set)
         {
-            if (set.Count > 64)
+            if (set.Count > 64 || idSetPool.Count >= 16)
                 return;
             set.Clear();
             idSetPool.Push(set);
@@ -7840,7 +7829,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadWritableValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 TryGetWritableValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
@@ -7989,6 +7978,16 @@ namespace NeoCompose.Runtime
             public string this[int index] => items != null ? items[index]
                 : index < left!.Count ? left[index] : right![index - left.Count];
 
+            // Small indexes fit in one page. Grid dependency checks walk
+            // the immutable pages directly without allocating an enumerator.
+            internal System.ReadOnlySpan<string> Page => items;
+            internal bool Split(out Membership first, out Membership second)
+            {
+                first = left!;
+                second = right!;
+                return left != null;
+            }
+
             public IEnumerator<string> GetEnumerator()
             {
                 Stack<Membership>? stack = null;
@@ -8072,6 +8071,17 @@ namespace NeoCompose.Runtime
                     client.ReturnIdList(visible);
                     client.ReturnIdList(result);
                 }
+            }
+
+            internal static Membership Pair(string a, string b) =>
+                new(string.CompareOrdinal(a, b) < 0 ? new[] { a, b } : new[] { b, a });
+
+            internal bool Contains(string id)
+            {
+                var page = this;
+                while (page.items == null)
+                    page = string.CompareOrdinal(id, page.left!.maximum) <= 0 ? page.left : page.right!;
+                return System.Array.BinarySearch(page.items, id, System.StringComparer.Ordinal) >= 0;
             }
 
             internal static readonly Membership Empty = new(System.Array.Empty<string>());

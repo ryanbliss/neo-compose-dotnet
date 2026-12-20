@@ -63,7 +63,9 @@ namespace NeoCompose.Runtime
         {
             internal readonly string Row;
             internal readonly string Getter;
-            internal readonly HashSet<GetterMemoEntry> Entries = new();
+            // The usual case has just one read ownership.
+            internal readonly List<GetterMemoEntry> Entries = new(1);
+            internal string? LastRow;
             internal bool Live = true;
             internal Instruction[]? replayBody;
             internal bool volatileSource;
@@ -95,7 +97,7 @@ namespace NeoCompose.Runtime
             group.replayBody ??= replayBody;
             if (getterMemo.TryGetValue(key, out var existing) && !existing.forgotten && ReferenceEquals(existing.sequenceGeneration, group))
             {
-                AppendCapture(existing, capture);
+                AppendSequenceReads(existing, capture.reads, capture.gridReads);
                 RecycleGetterCapture(capture);
             }
             else
@@ -105,14 +107,12 @@ namespace NeoCompose.Runtime
                     return null;
                 entry.sequenceGeneration = group;
                 group.Entries.Add(entry);
+                group.LastRow = null;
             }
             return group;
         }
 
-        // Removed rows can wait for a lifecycle hook until the end of the
-        // transaction. Ordinary readers still see the current grid and rows.
-        private bool TracksCommittedSequences => CanMemoizeGetters && gridChangesPending == 0
-            && (departedReads == DepartedReads.None || departedNodes.Count == 0);
+        private bool TracksCommittedSequences => CanMemoizeGetters && gridChangesPending == 0;
 
         internal bool CanReplaySequence => TracksCommittedSequences && !CapturesValueReads;
 
@@ -122,9 +122,9 @@ namespace NeoCompose.Runtime
                 return false;
             // Row edits retire the generation at Touch. Index reads also
             // need to see deferred placements before reusing a yield.
-            if (entry.readsGrid && HasPendingGridWrites)
+            if (entry.readsGrid && PendingGridRead(entry))
                 CommitScriptWritesForGrid();
-            return !entry.forgotten && !entry.suspect && SharesDepartedView(entry);
+            return !entry.forgotten && !entry.suspect;
         }
 
         internal GetterMemoEntry? SequenceEntry(GetterMemoKey key) =>
@@ -140,12 +140,12 @@ namespace NeoCompose.Runtime
                     owners[i].volatileSource = true;
         }
 
-        private void AppendCapture(GetterMemoEntry entry, GetterCaptureFrame capture)
+        private void AppendSequenceReads(GetterMemoEntry entry, IdBuffer? reads, GridReadBuffer? grid)
         {
-            if (capture.reads is { } reads)
+            if (reads != null)
                 for (int i = 0; i < reads.Count; i++)
                     AppendSequenceRow(entry, reads.items[i]);
-            if (capture.gridReads is { } grid)
+            if (grid != null)
                 for (int i = 0; i < grid.Count; i++)
                     AppendSequenceGrid(entry, grid[i]);
         }
@@ -173,8 +173,11 @@ namespace NeoCompose.Runtime
             for (int i = 0; i < owners.Count; i++)
             {
                 SequenceGeneration group = owners[i];
-                if (!CanAppendSequence(group))
+                // Resolving, unwrapping and reading a field can all report
+                // the same row. A newly attached entry resets the hint.
+                if (!CanAppendSequence(group) || ReferenceEquals(group.LastRow, id))
                     continue;
+                group.LastRow = id;
                 foreach (GetterMemoEntry entry in group.Entries)
                     AppendSequenceRow(entry, id);
             }
@@ -198,7 +201,8 @@ namespace NeoCompose.Runtime
         {
             if (entry.sequenceRows is null)
             {
-                entry.sequenceRows = new(StringComparer.Ordinal) { entry.key.rowId };
+                entry.sequenceRows = RentIdSet();
+                entry.sequenceRows.Add(entry.key.rowId);
                 if (entry.reads is { } previous)
                     for (int i = 0; i < previous.Count; i++)
                         entry.sequenceRows.Add(previous.items[i]);
@@ -214,12 +218,10 @@ namespace NeoCompose.Runtime
             if (entry.sequenceGridReads is null)
             {
                 entry.sequenceGridReads = new(GridReadIdentity.Instance);
-                entry.sequenceGrids = new(StringComparer.Ordinal);
                 if (entry.gridReads is { } previous)
                     for (int i = 0; i < previous.Count; i++)
                     {
                         entry.sequenceGridReads.Add(previous[i]);
-                        entry.sequenceGrids.Add(previous[i].content.Primitive.GridValueId);
                     }
             }
             if (!entry.sequenceGridReads.Add(read))
@@ -227,8 +229,8 @@ namespace NeoCompose.Runtime
             (entry.gridReads ??= new GridReadBuffer()).Add(read);
             string grid = read.content.Primitive.GridValueId;
             var reader = new GridMemoReader(entry);
-            if (entry.sequenceGrids!.Add(grid))
-                IndexGridReader(getterMemoEntriesByGrid, grid, reader);
+            // Sequence entries flatten their inputs into direct reads.
+            IndexDirectGrid(entry, grid, reader);
             if (read.layerId is string layerId)
                 IndexGridReader(getterMemoEntriesByLayer, (grid, layerId), reader);
             else if (read.cell is UnityEngine.Vector2Int cell)
@@ -254,9 +256,12 @@ namespace NeoCompose.Runtime
             {
                 entry.sequenceGeneration = null;
                 entry.sequenceValues = null;
-                entry.sequenceRows = null;
+                if (entry.sequenceRows is { } rows)
+                {
+                    entry.sequenceRows = null;
+                    ReturnIdSet(rows);
+                }
                 entry.sequenceGridReads = null;
-                entry.sequenceGrids = null;
                 if (ForgetMemoEntry(entry))
                     notify ??= entry;
             }

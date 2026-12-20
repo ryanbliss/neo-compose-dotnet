@@ -302,19 +302,31 @@ namespace NeoCompose.Runtime
 
         private void LinkDependencies(GetterMemoEntry entry, bool node, List<DependencyEdge>? deps)
         {
-            entry.depGeneration++;
+            // A growing loop can keep every reverse link it already made.
+            // Forward edges still take the current values for cutoff checks.
+            var previous = entry.deps;
+            int kept = 0;
+            if (previous != null && deps != null)
+                while (kept < previous.Count && kept < deps.Count && ReferenceEquals(previous[kept].entry, deps[kept].entry))
+                    kept++;
+            if (previous != null && kept != previous.Count)
+            {
+                entry.depGeneration++;
+                kept = 0;
+            }
             entry.node = node;
             entry.suspect = false;
             ReleaseReplay(entry);
             entry.deps = deps;
             entry.replayStale = deps != null;
-            entry.dependsOnGrid = false;
             if (deps == null)
                 return;
-            foreach (var edge in deps)
+            for (int i = 0; i < deps.Count; i++)
             {
-                entry.dependsOnGrid |= edge.entry.readsGrid;
-                AddDependent(edge.entry, entry);
+                var input = deps[i].entry;
+                entry.grids = entry.grids.Union(input.grids);
+                if (i >= kept)
+                    AddDependent(input, entry);
             }
         }
 
@@ -442,7 +454,7 @@ namespace NeoCompose.Runtime
             // verification back here: answer a miss, and the reader evaluates.
             if (entry.verifying)
                 return false;
-            bool gainedGrid = false;
+            GridSet grids = entry.gridReads?.IndexedGrids ?? default;
             List<DependencyEdge>? deps = entry.deps;
             if (deps is not null)
             {
@@ -454,7 +466,7 @@ namespace NeoCompose.Runtime
                         DependencyEdge edge = deps[i];
                         if (edge.StillCurrent)
                         {
-                            gainedGrid |= edge.entry.readsGrid;
+                            grids = grids.Union(edge.entry.grids);
                             continue;
                         }
                         // A fresh list or constructed object has no cheap equality
@@ -469,7 +481,7 @@ namespace NeoCompose.Runtime
                                 ForgetSuspect(entry);
                                 return false;
                             }
-                            gainedGrid |= source.readsGrid;
+                            grids = grids.Union(source.grids);
                             continue;
                         }
                         GetterMemoEntry? current = CurrentDependency(edge.entry);
@@ -481,7 +493,7 @@ namespace NeoCompose.Runtime
                         if (!ReferenceEquals(edge.entry, current))
                             AddDependent(current, entry);
                         edge.entry = current;
-                        gainedGrid |= current.readsGrid;
+                        grids = grids.Union(current.grids);
                     }
                 }
                 finally
@@ -498,7 +510,7 @@ namespace NeoCompose.Runtime
             entry.replayStale = true;
             // A pending grid change must block even direct readers as soon
             // as an input first starts querying a grid.
-            entry.dependsOnGrid |= gainedGrid;
+            entry.grids = grids;
             return true;
         }
 
@@ -614,10 +626,10 @@ namespace NeoCompose.Runtime
             capturedValueReads = null;
             try
             {
-                var ctx = CreateGetterContext(key.readOwnership);
-                ctx.BindRoot(NeoScriptValueMarshaller.ResolveRoot(this, ctx));
+                var ctx = RentDirectFunctionContext(key.readOwnership);
                 object? receiver = NeoScript.NSGetterEvaluator.UnwrapRow(owner, ctx, key.ownership);
-                NeoScript.NSGetterEvaluator.DispatchNSGetterById(key.memberId, receiver, ctx);
+                object? result = NeoScript.NSGetterEvaluator.DispatchNSGetterById(key.memberId, receiver, ctx);
+                ReturnDirectFunctionContext(ctx, result);
             }
             catch (Exception)
             {

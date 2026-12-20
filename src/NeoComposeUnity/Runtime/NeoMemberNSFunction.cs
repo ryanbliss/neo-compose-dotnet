@@ -464,6 +464,7 @@ namespace NeoCompose.Runtime
                     (projected ??= (FunctionArgumentTypeInfo[])declared.Clone())[i] = read;
             }
             ArgumentTypes = projected ?? declared;
+            AnalyzeSelection = ArgumentTypes.Length == 1;
             Deferred = deferred;
             IsStatic = member.Modifier == NeoMemberModifierKind.Static;
             IsExtension = NeoExtensionRuntime.Descriptor(member) is not null;
@@ -531,6 +532,7 @@ namespace NeoCompose.Runtime
         internal readonly bool HasParameterSlots;
         internal readonly bool IsExtension;
         internal readonly bool CanRunInline;
+        internal bool AnalyzeSelection;
         internal NSGetterEvaluator.AssetSelection? Selection;
         internal NSGetterEvaluator.Predicate? predicate;
         internal int starts;
@@ -809,8 +811,12 @@ namespace NeoCompose.Runtime
                 if (selection != null && selection.TryEvaluate(action, scope, ctx, out var result))
                     return result;
                 var answer = NeoScriptExecutor.RunInnerBlock(client, action, scope, ctx, options, normalizer, out var returnedFromLoop);
-                if (selection == null && function.ArgumentTypes.Length == 1)
+                // Only the first execution resolves the fields that analysis needs.
+                if (function.AnalyzeSelection)
+                {
                     function.Selection = NSGetterEvaluator.AssetSelection.Analyze(action);
+                    function.AnalyzeSelection = false;
+                }
                 function.Selection?.Remember(action, scope, ctx, answer, returnedFromLoop);
                 return answer;
             }
@@ -1563,86 +1569,8 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>Whether <paramref name="typeInfo"/> names a receiver class's generic parameter.</summary>
-        internal static bool ContainsGeneric(TypeInfo typeInfo)
-        {
-            TupleElementTypeInfo[]? tupleElements = typeInfo switch
-            {
-                TupleTypeInfo tuple => tuple.elements,
-                FunctionArgumentTypeInfo { type: MemberKind.Tuple } argument => argument.elements,
-                _ => null,
-            };
-            if (tupleElements is not null)
-            {
-                foreach (TupleElementTypeInfo element in tupleElements)
-                {
-                    if (ContainsGeneric(element.typeInfo))
-                        return true;
-                }
-                return false;
-            }
-            // A function's own type parameter binds per call, not per receiver.
-            if (typeInfo.type == MemberKind.Generic)
-                return !NeoFunctionTypeArguments.IsFunctionGeneric(typeInfo);
-            TypeInfo? delegateReturn = typeInfo switch
-            {
-                DelegateTypeInfo delegateType => delegateType.returnTypeInfo,
-                FunctionArgumentTypeInfo argument
-                    when argument.type == MemberKind.NSDelegate => argument.returnTypeInfo,
-                _ => null,
-            };
-            if (delegateReturn is not null && ContainsGeneric(delegateReturn))
-                return true;
-            TypeInfo[]? delegateArguments = typeInfo switch
-            {
-                DelegateTypeInfo delegateType => delegateType.argumentTypes,
-                // An action carries arguments and no return slot, so it joins
-                // only this scan (P62 §2.1).
-                ActionTypeInfo actionType => actionType.argumentTypes,
-                FunctionArgumentTypeInfo argument
-                    when argument.type is MemberKind.NSDelegate
-                        or MemberKind.NSAction => argument.argumentTypes,
-                _ => null,
-            };
-            if (delegateArguments is not null)
-            {
-                // A loop: a method group here allocates its delegate per call.
-                foreach (TypeInfo argument in delegateArguments)
-                {
-                    if (ContainsGeneric(argument))
-                        return true;
-                }
-            }
-            TypeInfo? entryTypeInfo = typeInfo switch
-            {
-                FunctionArgumentTypeInfo argument => argument.entryTypeInfo ?? argument.targetTypeInfo,
-                CollectionTypeInfo collection => collection.entryTypeInfo,
-                LookupTypeInfo lookup => lookup.entryTypeInfo,
-                ReferenceTypeInfo reference => reference.targetTypeInfo,
-                _ => null,
-            };
-            if (typeInfo.type == MemberKind.Dictionary && NeoTypeRules.Plain(typeInfo) is CollectionTypeInfo { keyTypeInfo: { } keyType }
-                && ContainsGeneric(keyType))
-                return true;
-            if (entryTypeInfo is not null && ContainsGeneric(entryTypeInfo))
-            {
-                return true;
-            }
-            Dictionary<string, TypeInfo>? typeArguments = typeInfo switch
-            {
-                FunctionArgumentTypeInfo argument => argument.typeArguments,
-                ClassTypeInfo classType => classType.typeArguments,
-                InterfaceTypeInfo interfaceType => interfaceType.typeArguments,
-                _ => null,
-            };
-            if (typeArguments is null)
-                return false;
-            foreach (TypeInfo argument in typeArguments.Values)
-            {
-                if (ContainsGeneric(argument))
-                    return true;
-            }
-            return false;
-        }
+        internal static bool ContainsGeneric(TypeInfo typeInfo) =>
+            NeoTypeRules.ContainsParameter(typeInfo, NeoTypeRules.ParameterScope.Receiver);
 
         internal static IReadOnlyDictionary<string, NeoGenericEnvEntry>
             ResolveReceiverGenericEnv(

@@ -27,6 +27,9 @@ namespace NeoCompose.Runtime.NeoScript
                 get => valid && localization.Revision == localizationRevision;
                 set => valid = value;
             }
+            // A probe outside candidate evaluation must not execute authored code.
+            internal bool UsesPrimitiveEquality => equality.Comparer == null
+                && equality.Default.Type.Head?.Type is MemberKind.String or MemberKind.Int or MemberKind.Bool;
             internal int ProbeHash;
             internal object? ProbeValue;
             internal MemberValue? PendingRow;
@@ -35,16 +38,17 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly NeoClient client;
             private readonly bool ownedEntries;
             private readonly bool composite;
+            private readonly bool hashesWithScript;
             private readonly string? comparerId;
             private ComparerSchemaCache? cache;
             private readonly Dictionary<string, HashSet<string>>? entryReads;
             private HashSet<string>? probeReads;
             private Dictionary<string, int>? inputCounts;
 
-            internal StoredEqualityIndex(BoundEquality equality, NeoClient client, MemberValue row, NeoValueOwnership ownership, bool valueKeys)
+            internal StoredEqualityIndex(BoundEquality equality, Context ctx, MemberValue row, NeoValueOwnership ownership, bool valueKeys)
             {
                 this.equality = equality;
-                this.client = client;
+                client = ctx.client;
                 localization = client.Localization;
                 localizationRevision = localization.Revision;
                 Key = (ownership, row.id);
@@ -53,7 +57,17 @@ namespace NeoCompose.Runtime.NeoScript
                 var type = equality.Default.Type;
                 composite = !(type is { Kind: TypeBindingKind.Closed, Head: { Type: var kind } }
                     && (kind == MemberKind.String || (kind != MemberKind.Tuple && NeoTypeRules.IsValueKind(kind))));
-                if (composite || comparerId is not null)
+                // A Create delegate can read the same inputs for scalar and
+                // composite keys. Set equality hashes the elements of the set.
+                hashesWithScript = equality.Comparer switch
+                {
+                    null => composite && NeedsEqualityDispatch(type, ctx, hashOnly: true),
+                    NeoBuiltInComparer { Kind: NeoBuiltInComparerKind.ReferenceEquality } => false,
+                    NeoBuiltInComparer { Kind: NeoBuiltInComparerKind.Default or NeoBuiltInComparerKind.SetEquality } builtIn =>
+                        NeedsEqualityDispatch(builtIn.Type!, ctx, hashOnly: true),
+                    _ => true,
+                };
+                if (composite || hashesWithScript || comparerId is not null)
                     entryReads = new(StringComparer.Ordinal);
                 if (valueKeys)
                     VisibleKeys = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -109,11 +123,13 @@ namespace NeoCompose.Runtime.NeoScript
 
             private void RememberInputs(string id, HashSet<string> reads)
             {
-                if (composite)
-                    reads.UnionWith(client.EnumerateContainerMemberValueIds(Key.Ownership, id));
                 reads.Remove(Key.Id);
                 if (ownedEntries)
                     reads.Remove(id);
+                if (hashesWithScript && reads.Count != 0)
+                    client.ExcludeStaticHashInputs(reads);
+                if (composite)
+                    reads.UnionWith(client.EnumerateContainerMemberValueIds(Key.Ownership, id));
                 if (reads.Count == 0)
                 {
                     client.ReturnIdSet(reads);
@@ -421,7 +437,7 @@ namespace NeoCompose.Runtime.NeoScript
             var key = (ownership, row.id);
             if (cache.StoredIndexes.TryGetValue(key, out var index) && index.Valid)
                 return index;
-            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client, row, ownership, valueKeys);
+            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx, row, ownership, valueKeys);
             // Publish only after every entry hashes successfully.
             index.Build(ids, resolve);
             DropStoredIndex(cache, key);
@@ -531,21 +547,59 @@ namespace NeoCompose.Runtime.NeoScript
                 ? EnumOption(option) : key);
         }
 
-        private static bool TryStoredSetContains(object? collection, object? candidate, BoundEquality requested, Context ctx, out bool contains)
+        private static bool TryStoredSetContains(object? collection, object? candidate, BoundEquality? requested, Context ctx, out bool contains)
         {
             contains = false;
-            if (FindRowReference(collection, ctx) is not { } reference || reference.CollectionMember(ctx.client) is not SetMember
-                || ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is not ArrayMemberValue row)
+            if (requested?.Comparer != null || FindRowReference(collection, ctx) is not { } reference
+                || reference.CollectionMember(ctx.client) is not SetMember)
                 return false;
-            if (requested.Comparer is not null)
-                return false;
-            if (!SetDecidesByEquality(row, requested.Default.Type, ctx))
+            var live = ctx.client.ReadTrackedReference(reference.valueId, ref reference.node, reference.ownership);
+            var row = (reference.CollectionSource ?? live) as ArrayMemberValue;
+            var member = reference.EntryMember(ctx.client);
+            if (requested != null)
             {
-                contains = SetHoldsKey(collection, candidate, reference.EntryMember(ctx.client)!, ctx);
+                if (row == null)
+                    return false;
+                if (SetDecidesByEquality(row, requested.Default.Type, ctx))
+                {
+                    contains = HasMatch(row, requested.Default.Type);
+                    return true;
+                }
+            }
+            if (member == null)
+                return false;
+            // A typed call can have a different static type from the stored entry.
+            if (row != null && (row.comparer != null || MayHaveAuthoredEquality(member, ctx)))
+            {
+                var type = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
+                    ctx.client, member, NeoScriptExecutor.CollectionRowEnv(ctx.client, row), new HashSet<string>()));
+                if (SetDecidesByEquality(row, type, ctx))
+                {
+                    contains = HasMatch(row, type);
+                    return true;
+                }
+            }
+            if (candidate == null)
+                return true;
+            // A tracked probe must still observe each entry once per capture.
+            // Otherwise reuse the primitive index already maintained by writes.
+            if (row != null && ReferenceEquals(row, live) && ctx.client.ReadsWithoutCapture
+                && CachedStoredEquality(ctx.client, reference.ownership, row.id) is { UsesPrimitiveEquality: true } index)
+            {
+                contains = index.Find(candidate) != null;
                 return true;
             }
-            contains = StoredSetEqualityIndex(row, requested.Default.Type, reference, reference.EntryMember(ctx.client), ctx).Find(candidate) is not null;
+            string? key = member is ClassMember
+                ? ReferenceKeyOf(candidate, ctx) as string
+                : StoredSetProbeKey(member, candidate, ctx, row);
+            contains = key != null && StoredSetKeysOf(collection, row, member, ctx).Contains(key);
             return true;
+
+            // An old array has no live buckets. Use the snapshot's comparer
+            // without publishing an index under the replacement's row id.
+            bool HasMatch(ArrayMemberValue source, TypeBinding type) => ReferenceEquals(source, live)
+                ? StoredSetEqualityIndex(source, type, reference, member, ctx).Find(candidate) != null
+                : EqualityIndexOf(collection, candidate, StoredEquality(source, type, reference.ownership, ctx), false, ctx) >= 0;
         }
 
         // The resolver closes over its arguments, so it has its own method: a

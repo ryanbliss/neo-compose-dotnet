@@ -32,11 +32,9 @@ namespace NeoCompose.Runtime
         }
 
         private bool Resolve([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? valueId) => construction is null
-            ? client.TryResolveStaticBinding(member, Ownership, readKey ??= client.StaticReadKey(member.id, Ownership), out valueId)
+            ? client.TryResolveStaticBinding(member, Ownership, out valueId)
             : client.TryResolveConstructionBinding(member, Ownership, construction, out valueId);
 
-        // The key a read of the binding notes, and the node of the row last read through it.
-        private string? readKey;
         private string? rowId;
         private NeoValueNode? rowNode;
 

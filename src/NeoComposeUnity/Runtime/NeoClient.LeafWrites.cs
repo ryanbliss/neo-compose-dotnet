@@ -13,8 +13,8 @@ namespace NeoCompose.Runtime
     public partial class NeoClient
     {
         // A runtime leaf write replaces one scalar row at its stable id. The
-        // row keeps its type, class, container, map key and source, so
-        // nothing structural can change. Such a write skips the write plan,
+        // row keeps its type, class, container and map key. With no change
+        // to the graph, the write skips the write plan,
         // candidate replay and validation walk: it stores the row, bumps the
         // revision, forgets the getters that read it and fans out the
         // notifications a committed plan would. Every other write still goes
@@ -89,7 +89,7 @@ namespace NeoCompose.Runtime
             if (HeldLeafBatch(ownership, next, member, ref node) is { } pending)
             {
                 pendingPlan = pending.Plan;
-                pendingPlan.SetLeaf(ownership, next, changedField);
+                pendingPlan.SetLeaf(ownership, next, changedField, NeoWritePlan.LeafStage.Script);
                 return true;
             }
             return TryWriteLeafOutsideBatch(ownership, next, member, changedField, node);
@@ -113,9 +113,6 @@ namespace NeoCompose.Runtime
             }
             if (!CanWriteLeaf(ownership, next, member, ref node))
                 return null;
-            if (StoredRow(node, ownership) != null && !PlacementMayReadLeaf(next)
-                && !virtualFootprintByRoot.ContainsKey(next.id))
-                return HoldScriptWrites();
             return ScriptWriteBatch(next.id);
         }
 
@@ -142,8 +139,14 @@ namespace NeoCompose.Runtime
         /// <param name="node">The caller's node for <paramref name="next"/>'s id, if it holds one; on success, its live node.</param>
         internal bool CanWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, ref NeoValueNode? node, bool unchanged = false)
         {
-            if (scriptWriteBatch?.Touches(next.id, node) == true && PendingLeaf(next.id, ownership, observe: false) == null)
-                ObserveScriptWrites(next.id, node);
+            if (scriptWriteBatch?.Touches(next.id, node) == true)
+            {
+                var batch = ReadableLeaves(next.id);
+                if (!unchanged && batch?.AdmittedComponent(ownership, next.id) == true)
+                    return CanWriteLeaf(ownership, next, null, ref node) && !gridInputs.ContainsKey(next.id);
+                if (batch?.Leaf(ownership, next.id) == null)
+                    ObserveScriptWrites(next.id, node);
+            }
             if (!CanWriteLeaf(ownership, next, null, ref node))
                 return false;
             // An existing component kept bit-for-bit cannot move a placement.
@@ -189,11 +192,11 @@ namespace NeoCompose.Runtime
                         return true;
                     if (parent is not ObjectMemberValue row)
                         continue;
-                    if (string.IsNullOrEmpty(row.classId) || HasWorldKind(row.classId, "tile")
-                        || HasWorldKind(row.classId, "placementTile"))
+                    var kinds = WorldKinds(row.classId);
+                    if (string.IsNullOrEmpty(row.classId) || HasWorldKind(kinds, "tile") || HasWorldKind(kinds, "placementTile"))
                         return true;
-                    if ((HasWorldKind(row.classId, "object") || HasWorldKind(row.classId, "objectLayerLink")
-                        || HasWorldKind(row.classId, "tileLayerLink")) && (row.inlineFields != null
+                    if ((HasWorldKind(kinds, "object") || HasWorldKind(kinds, "objectLayerLink")
+                        || HasWorldKind(kinds, "tileLayerLink")) && (row.inlineFields != null
                         ? StoresGeometryChild(row, leaf.id) : ClassChildValueId(row, PositionKey) == leaf.id))
                         return true;
                 }
@@ -428,6 +431,12 @@ namespace NeoCompose.Runtime
                 commitsUnderScriptBatch--;
                 batch.ReturnLeaves(leaves);
             }
+            ParkLeaves(batch);
+            return true;
+        }
+
+        private void ParkLeaves(NeoWriteBatch batch)
+        {
             // A native read can settle the last leaf before script exit.
             // Only release a successfully drained batch, after callbacks had
             // the chance to stage more writes or start their own batch.
@@ -440,7 +449,6 @@ namespace NeoCompose.Runtime
                 }
                 spareLeaves ??= batch;
             }
-            return true;
         }
 
         /// <summary>
@@ -570,7 +578,7 @@ namespace NeoCompose.Runtime
             // A pending first override still needs the same sparse placement
             // and default at publication. Otherwise use plan validation.
             return held && ownership == NeoValueOwnership.Save && next is NumberMemberValue or BoolMemberValue
-                && ExistingValueNode(next.id) is { live: true } node && CanPinScalar(node, null, next);
+                && CanPinScalar(ExistingValueNode(next.id), null, next);
         }
 
         /// <param name="previous">The stored row <paramref name="next"/> replaces.</param>
@@ -579,16 +587,16 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership, MemberValue? next, [NotNullWhen(true)] out MemberValue? previous, Member? member = null)
         {
             previous = null;
-            if (next is null || !IsPlainLeaf(next, member))
+            if (ownership == NeoValueOwnership.Asset || next is null || !IsPlainLeaf(next, member))
                 return false;
-            previous = StoredRow(ValueNode(next.id), ownership);
+            previous = GetWritableStore(ownership).values.GetValueOrDefault(next.id);
             if (previous is not { IsRemoved: false })
                 return false;
             // The plan stamps an unset map key from the row it replaces.
             string? mapKey = string.IsNullOrEmpty(next.mapKey) ? previous.mapKey : next.mapKey;
             if (previous.GetType() != next.GetType() || previous.classId != next.classId
                 || previous.containerId != next.containerId || previous.mapKey != mapKey
-                || previous.sourceValueId != next.sourceValueId
+                || previous.sourceValueId != next.sourceValueId && !CanClearCopiedSource(previous, next)
                 || PlacementMayReadLeaf(next))
                 return false;
             next.mapKey = mapKey;
@@ -643,7 +651,8 @@ namespace NeoCompose.Runtime
             if (node is null)
                 return false;
             MemberValue? authored = node.Asset(data);
-            MemberValue? previous = StoredRow(node, ownership)
+            MemberValue? stored = StoredRow(node, ownership);
+            MemberValue? previous = stored
                 ?? (ownership == NeoValueOwnership.Session ? node.save : null)
                 ?? authored;
             if (previous is null)
@@ -652,8 +661,24 @@ namespace NeoCompose.Runtime
                 next.mapKey = previous.mapKey;
             return !previous.IsRemoved && previous.GetType() == next.GetType()
                 && previous.classId == next.classId && previous.containerId == next.containerId
-                && previous.mapKey == next.mapKey && previous.sourceValueId == next.sourceValueId;
+                && previous.mapKey == next.mapKey
+                && (previous.sourceValueId == next.sourceValueId
+                    || stored != null && CommitsLeavesDirectly && CanClearCopiedSource(previous, next)
+                        && !gridInputs.ContainsKey(next.id));
         }
+
+        internal static bool IsPlainScalar(MemberValue row) =>
+            row is NumberMemberValue or BoolMemberValue
+            && row is { typeSource: null, genericBindings: null, valueType: null, comparer: null };
+
+        // Assigning a scalar to a copied field drops its source id, just as
+        // StageInPlaceReplacement does. Only a plain, independently stored
+        // row can do so without publishing a replacement to plan listeners.
+        private bool CanClearCopiedSource(MemberValue previous, MemberValue next) =>
+            next.sourceValueId == null && IsPlainScalar(previous) && IsPlainScalar(next)
+            && !hasListenerSources && OnWritableValuesPublished == null && OnWritableValuesChanged == null
+            && !HasLeafMetadata(previous) && !IsSharedValue(next.id)
+            && !virtualFootprintByRoot.ContainsKey(next.id) && !nestedReplayRootsByOwner.ContainsKey(next.id);
 
         /// <summary>The store half of a leaf write: the row, the revision and the getter memo.</summary>
         private void StoreLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node)

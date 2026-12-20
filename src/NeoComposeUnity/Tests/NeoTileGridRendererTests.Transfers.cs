@@ -68,12 +68,14 @@ namespace NeoCompose.Tests
             var grid = NeoReadOnlyTileGridPrimitive.Resolve(client, otherGrid ? "transfer-grid" : "town-grid",
                 BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
             grid.BuildObjectLayerRecords(ObjectsLayerClassId, null);
+            var origin = client.GetGridLookupCache("town-grid");
+            Assert.IsNotNull(origin.ObjectRecord(ObjectsLayerClassId, id));
             var list = NeoGeneratedTypesSupport.AsWritable(source.BackingNode, source.StorageOwnership).Get<NeoMemberListWritable>("Objects");
             var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
             client.EnterScriptWrites();
             try
             {
-                var batch = client.ScriptWriteBatch(list.value!.id, unordered: true)!;
+                var batch = client.ScriptWriteBatch(list.value!.id)!;
                 batch.Stage(_ => batch.RemoveUnordered(list.ownership, original.ValueOwnership, list.value!.id,
                     client.ResolveValueRow(id)!, (ListMember)list.member!,
                     client.TryResolveCollectionEntryMember(list.member!)!, ctx));
@@ -84,8 +86,17 @@ namespace NeoCompose.Tests
                     Assert.IsNull(parent, "The rejected attempt must leave the preceding removal pending.");
                 }
                 Assert.IsTrue(Spawn(new Vector2Int(120, 130)));
+                if (otherGrid)
+                {
+                    client.CommitPlacementReads(id);
+                    Assert.IsNull(origin.ObjectRecord(ObjectsLayerClassId, id));
+                    Assert.AreEqual("transfer-grid", client.PlacementGridId(id));
+                }
             }
-            finally { client.ExitScriptWrites(); }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
             Assert.That(lifecycle.Calls, Is.EqualTo(otherGrid ? 2 : 3), "Rejected placement does not call the successful placement hook.");
             Assert.AreEqual(id, original.valueId);
             Assert.AreEqual("transfer-objects", client.ResolveValueRow(id)!.containerId);

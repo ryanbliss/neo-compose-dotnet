@@ -2256,6 +2256,74 @@ namespace NeoCompose.Tests
 
         [TestCase(false)]
         [TestCase(true)]
+        public void ANewPendingRowIsCapturedOnceBeforeItHasANode(bool entry)
+        {
+            using var client = BuildClient();
+            client.EnterScriptWrites();
+            var pending = new NumberMemberValue { id = "new-entry", value = 2 };
+            var batch = client.ScriptWriteBatch(pending.id)!;
+            try
+            {
+                batch.HoldLeaf(NeoValueOwnership.Save, pending, "value");
+                string id = new string(pending.id.ToCharArray());
+                NeoValueNode? node = null;
+                var outer = client.BeginGetterReadCapture();
+                var row = entry
+                    ? client.ReadTrackedEntry(NeoValueOwnership.Save, id, ref node)
+                    : client.ReadTrackedReference(id, ref node, NeoValueOwnership.Save);
+                var capture = client.EndGetterReadCapture(outer);
+                Assert.AreSame(pending, row);
+                Assert.IsNull(node);
+                Assert.AreEqual(1, capture.reads!.Count);
+                Assert.IsTrue(capture.reads.Contains(id));
+                client.RecycleGetterCapture(capture);
+            }
+            finally
+            {
+                batch.TakeLeaves();
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ResolvingAStoredScalarTracksOneDependencyWithoutPublishing(bool pending)
+        {
+            using var client = BuildClient();
+            var context = new NSGetterEvaluator.Context(client, null, null);
+            WriteCount(client, 1);
+            long revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                if (pending)
+                    WriteCount(client, 2);
+                var inputs = new HashSet<string>();
+                using (client.CaptureValueReads(inputs))
+                {
+                    var outer = client.BeginGetterReadCapture();
+                    object? Read() => NSGetterEvaluator.ResolveValueIfId("count", context, NeoValueOwnership.Save);
+                    var first = Read();
+                    client.NoteRowRead("save");
+                    var second = Read();
+                    var capture = client.EndGetterReadCapture(outer);
+                    Assert.AreEqual(pending ? 2 : 1, first);
+                    Assert.AreEqual(first, second);
+                    Assert.That(inputs, Does.Contain("count"));
+                    Assert.AreEqual(2, capture.reads!.Count);
+                    Assert.IsTrue(capture.reads.Contains("count"));
+                    client.RecycleGetterCapture(capture);
+                }
+                Assert.AreEqual(revision, client.WriteRevision);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public void StoredReceiverRecordsOneDependencyAcrossFieldReads(bool cached)
         {
             using var client = BuildClient();
@@ -2372,6 +2440,76 @@ namespace NeoCompose.Tests
             snapshot.Clear();
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NestedScalarReturnKeepsOnlyLeavesWhileObjectReturnsWaitForPublication(bool returnsObject)
+        {
+            using var client = BuildClient();
+            var context = client.CreateGetterContext(NeoValueOwnership.Save);
+            var tracker = context.allocationTracker;
+            var revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                client.EnterScriptWrites();
+                try
+                {
+                    tracker.EnterExecution();
+                    WriteCount(client, 123);
+                    object result = returnsObject ? new object() : 42d;
+                    tracker.ExitExecution(client, context, NeoScriptExecutionResult.Completed(true, result));
+                }
+                finally
+                {
+                    client.ExitScriptWrites();
+                }
+                Assert.That(client.WriteRevision, Is.EqualTo(revision));
+                Assert.That(tracker.HasDeferredCompletion, Is.EqualTo(returnsObject));
+                Assert.That(client.PendingScriptWrites!.OnlyLeaves, Is.EqualTo(!returnsObject));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.That(tracker.HasDeferredCompletion, Is.False);
+            Assert.That(client.WriteRevision, Is.EqualTo(revision + 1));
+        }
+
+        [Test]
+        public void NestedScalarReturnStillReclaimsTemporaryRootsAfterPublication()
+        {
+            using var client = BuildClient();
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "temporary", value = 42 });
+            plan.Commit();
+            var context = client.CreateGetterContext(NeoValueOwnership.Save);
+            var tracker = context.allocationTracker;
+            client.EnterScriptWrites();
+            try
+            {
+                client.EnterScriptWrites();
+                try
+                {
+                    tracker.EnterExecution();
+                    tracker.RegisterSessionRoot(client, "temporary");
+                    WriteCount(client, 123);
+                    tracker.ExitExecution(client, context, NeoScriptExecutionResult.Completed(true, 42d));
+                }
+                finally
+                {
+                    client.ExitScriptWrites();
+                }
+                Assert.IsTrue(tracker.HasDeferredCompletion);
+                Assert.IsTrue(client.HasWritableValue(NeoValueOwnership.Session, "temporary"));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.IsFalse(tracker.HasDeferredCompletion);
+            Assert.IsFalse(client.HasWritableValue(NeoValueOwnership.Session, "temporary"));
+        }
+
         [Test]
         public void CollectionEntryReadsThePendingValueWithoutPublishingIt()
         {
@@ -2420,9 +2558,76 @@ namespace NeoCompose.Tests
             }
         }
 
+        [TestCase("release")]
+        [TestCase("attachment")]
+        [TestCase("placement")]
+        [TestCase("shadow")]
+        [TestCase("replacement")]
+        public void MixedPlanDoesNotExposeALeafAcrossAnOwnershipBarrier(string barrier)
+        {
+            using var client = BuildClient();
+            const NeoValueOwnership save = NeoValueOwnership.Save;
+            var plan = new NeoWritePlan(client);
+            var batch = new NeoWriteBatch(plan, held: true);
+            var count = new NumberMemberValue { id = "count", value = 7 };
+            batch.HoldLeaf(save, count, "value");
+            batch.Plan.Set(save, new NumberMemberValue { id = "other", value = 2 });
+            Assert.AreSame(count, batch.OverlayLeaf(count.id, null));
+            var shadow = new NeoValueNode(count.id)
+            {
+                session = new NumberMemberValue { id = count.id, value = 9 },
+            };
+            Assert.IsNull(batch.OverlayLeaf(count.id, shadow));
+            Assert.AreSame(count, batch.Leaf(save, count.id));
+            switch (barrier)
+            {
+                case "release":
+                    batch.Release(save, "other", null, "save");
+                    break;
+                case "attachment":
+                    batch.TrackAttachment(new object());
+                    break;
+                case "placement":
+                    plan.PlacementGridId = "grid";
+                    batch.Placed();
+                    break;
+                case "shadow":
+                    plan.Set(NeoValueOwnership.Session, new NumberMemberValue { id = count.id, value = 8 });
+                    break;
+                case "replacement":
+                    plan.SetLeaf(save, count, null, NeoWritePlan.LeafStage.Replacement);
+                    break;
+            }
+            Assert.IsNull(batch.Leaf(save, count.id));
+            Assert.IsNull(batch.OverlayLeaf(count.id, null));
+            Assert.IsFalse(batch.SuppliesLeaf(count));
+        }
+
+        [Test]
+        public void RestagingAVisibleLeafAsAnOrdinaryRowRequiresPublication()
+        {
+            using var client = BuildClient();
+            client.EnterScriptWrites();
+            try
+            {
+                long before = client.WriteRevision;
+                WriteCount(client, 7);
+                var replacement = new NumberMemberValue { id = "count", value = 8 };
+                client.PendingScriptWrites!.Plan.Set(NeoValueOwnership.Save, replacement);
+                Assert.AreSame(replacement, client.ResolveValueRow("count"));
+                Assert.AreEqual(before + 1, client.WriteRevision);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
         [TestCase("held")]
         [TestCase("transferred")]
         [TestCase("planned")]
+        [TestCase("structure-first")]
+        [TestCase("structure-last")]
         public void PublishingTheLeafAGetterAlreadyReadKeepsItsAnswer(string path)
         {
             using var client = BuildClient();
@@ -2430,12 +2635,20 @@ namespace NeoCompose.Tests
             client.EnterScriptWrites();
             try
             {
+                long before = client.WriteRevision;
+                void AddUnrelatedRow() => client.ScriptWriteBatch("other")!.Plan.Set(
+                    NeoValueOwnership.Session, new NumberMemberValue { id = "other", value = 1 });
                 if (path == "planned")
                     _ = client.ScriptWriteBatch("count")!.Plan;
+                if (path == "structure-first")
+                    AddUnrelatedRow();
                 WriteCount(client, 7);
+                if (path == "structure-last")
+                    AddUnrelatedRow();
                 var outer = client.BeginGetterReadCapture();
                 var count = (NumberMemberValue)client.ResolveValueRow("count")!;
                 client.MemoizeGetter(key, count.value, null, client.EndGetterReadCapture(outer));
+                Assert.AreEqual(before, client.WriteRevision);
                 if (path == "transferred")
                     _ = client.PendingScriptWrites!.Plan;
                 client.CommitScriptWrites();

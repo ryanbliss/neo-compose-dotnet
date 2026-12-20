@@ -139,10 +139,15 @@ namespace NeoCompose.Runtime.NeoScript
             return true;
         }
 
-        internal static void ConsumeImmediately(object? cursor, ForEachInstruction? loop = null, NeoScriptScope? scope = null, Context? ctx = null)
+        internal static void ConsumeImmediately(object? cursor, ForEachInstruction? loop = null,
+            NeoScriptScope? scope = null, Context? ctx = null, bool scoped = false)
         {
-            if (cursor is GeneratorCursor generator && (loop == null || ReadOnlyScan(loop.instructions, scope, ctx)))
-                generator.Immediate = true;
+            if (cursor is not GeneratorCursor generator)
+                return;
+            generator.Immediate = loop == null || ReadOnlyScan(loop.instructions, scope, ctx);
+            // The cursor belongs to this foreach. A non-suspending loop
+            // closes it before the caller can reclaim any temporary rows.
+            generator.Scoped = scoped && ctx?.allocationTracker.ActiveExecutionCount > 0;
         }
 
         internal static void TrackSequenceGetter(NeoClient client, object? value, FunctionWithReturnType getter,
@@ -398,6 +403,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
 
             internal bool Immediate;
+            internal bool Scoped;
             // Keep large streams lazy with bounded speculation, even for nested loops.
             private const int ReplayLimit = 4096;
             private List<object?>? recording;
@@ -412,7 +418,8 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     if (entry!.sequenceValues == null)
                         recording = new List<object?>();
-                    else if (Immediate || capture.Body.scopeLayout!.directYields)
+                    // An empty scan completes before control can return to a mutating caller.
+                    else if (entry.sequenceValues.Count == 0 || Immediate || capture.Body.scopeLayout!.directYields)
                     {
                         replay = entry.sequenceValues;
                         Owner.ReplayGetterReads(entry);
@@ -482,7 +489,8 @@ namespace NeoCompose.Runtime.NeoScript
                     else
                         foreach (var binding in capture.Bindings)
                             scope.SetLocal(binding.Key, binding.Value);
-                    scope.RetainBindings(execution.Retention);
+                    if (!Scoped)
+                        scope.RetainBindings(execution.Retention);
                 }
                 bool yielded = Operate(ctx, false);
                 value = yielded ? execution!.Current : null;
@@ -503,8 +511,11 @@ namespace NeoCompose.Runtime.NeoScript
                 int frame = ctx.EnterThis(captured.Receiver);
                 bool tracking = false, writing = false, tracing = false;
                 var previousRetention = ctx.allocationTracker.ActiveGeneratorRetention;
-                execution!.Retention.ParentActive = previousRetention;
-                ctx.allocationTracker.ActiveGeneratorRetention = execution.Retention;
+                if (!Scoped)
+                {
+                    execution!.Retention.ParentActive = previousRetention;
+                    ctx.allocationTracker.ActiveGeneratorRetention = execution.Retention;
+                }
                 try
                 {
                     ctx.BindRoot(captured.DynamicRoot ? NeoScriptValueMarshaller.ResolveRoot(ctx.client, ctx) : captured.Root);
@@ -528,15 +539,19 @@ namespace NeoCompose.Runtime.NeoScript
                         execution!.Close(ctx);
                     else if (execution!.Run(ctx).IsYielded)
                     {
-                        execution.MarkRetained(ctx);
+                        if (!Scoped)
+                            execution.MarkRetained(ctx);
                         return true;
                     }
                     return false;
                 }
                 finally
                 {
-                    ctx.allocationTracker.ActiveGeneratorRetention = previousRetention;
-                    execution!.Retention.ParentActive = null;
+                    if (!Scoped)
+                    {
+                        ctx.allocationTracker.ActiveGeneratorRetention = previousRetention;
+                        execution!.Retention.ParentActive = null;
+                    }
                     scope!.ClearGeneratorFrame();
                     if (tracing)
                         ctx.trace.Pop();
@@ -663,10 +678,22 @@ namespace NeoCompose.Runtime.NeoScript
             receiver = CallReceiver.Instance(new VariablePointer { type = PointerKind.Variable, variableId = "$sequence" }),
         };
 
+        // An authored GetEnumerator that only returns this.Items.GetEnumerator()
+        // reads the same tracked collection as a direct foreach. Check the dispatched
+        // body and field so an override with its own work still makes the scan volatile.
+        private static bool ForwardsCollectionCursor(string? classId, NeoResolvedNSFunction? function, NeoClient client) =>
+            function?.ArgumentTypes.Length == 0
+            && function.Action is { generator: null, instructions: { Length: 1 } body }
+            && body[0] is ReturnInstruction { pointer: SequenceConversionPointer { operation: "getEnumerator", pointer: KeyOfPointer field } }
+            && IsThis(field.keyOf.pointer)
+            && StoredFieldOnThis(field, classId, client) is ListMember or DictionaryMember;
+
         private static object? InvokeSequenceMember(object? receiver, CallFunctionPointer call, Context ctx)
         {
             CallSiteTarget? target = ResolveCallTarget(call, receiver, ctx);
-            if (ctx.client.ActiveSequenceOwners != null && target?.memberId?.StartsWith("system_", StringComparison.Ordinal) != true)
+            if (ctx.client.ActiveSequenceOwners != null
+                && target?.memberId?.StartsWith("system_", StringComparison.Ordinal) != true
+                && target?.forwardsCollectionCursor != true)
                 ctx.client.ObserveVolatileSequence();
             if (target?.function is { } function)
                 return NeoNSFunctionRuntime.InvokeImmediate(ctx.client, function, receiver, Array.Empty<object?>(), ctx);

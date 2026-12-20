@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.100.2] - 2026-12-19
+
+- Removing the last entry after a dictionary or set reuses a slot no longer hides the next insertion from enumeration.
+- Updating a static counter used by a hash function no longer forces a collection-wide rehash. Hash delegates now track ordinary row inputs for scalar keys just as they do for composite keys.
+- Cached asset selectors reuse a refreshed record and reject a stale one after a same-ID replacement.
+- Stored set membership reuses the primitive index maintained by writes. Tracked reads still observe the entries they depend on.
+- Reading one reference on a temporary object resolves the selected ID without building a collection.
+- Script field and collection reads reuse the visibility check made when resolving each row. Pending and committed values share dependency tracking.
+- Removing, detaching or replacing a placed instance runs `OnUnload` while it can still read its live fields and neighbors. Pending scalar writes join the edit. Incoming assignments win on fields both set, and `OnLoad` sees the final values. A native call may publish intermediate writes. If it replaces the same container, the SDK rejects the stale edit.
+- Repeated class and interface tests reuse the result for the current class during tracked reads. Replacing a row at the same ID still changes the answer.
+- Repeated collection edits use the field’s storage even when its owner lives in another store. Sparse booleans and copied scalar fields can share a script publication.
+- Getter lookups can share a receiver cache even when their hashes collide. Rechecking a getter dependency reuses an idle execution context. Dictionary iteration builds the runtime type of a key-value pair only when requested.
+- Replacing a stored number or boolean in a list or dictionary can leave its membership untouched. Nested scalar calls with no temporary roots skip deferred cleanup.
+- Effects keep subscriptions to unchanged inputs. Lazy getters skip consecutive duplicate row subscriptions. Completed empty getter scans and scans through list-forwarding enumerators can be reused until their inputs change.
+- Looking up a string key in a cached dictionary resolves only the requested entry. Stored dictionaries preserve insertion order without rebuilding the keys on every append. Cloning a class with independent fields copies their current values directly, including empty collections.
+- Grid queries leave writes to unrelated grids pending. Scripts can batch edits to collections inherited from constructor defaults.
+- Moving an instance validates its placement without revisiting every unchanged default. Scripts can read and override sparse defaults without allocating a second row handle.
+- Repeated spawns can reuse variant definitions with private defaults. Grid imports and constructor checks share a class hierarchy index.
+- Stored sets reuse their equality index for primitive keys across transactions and skip duplicate additions before staging a write. Editing a virtual field leaves other parents’ field caches intact.
+- Synchronous loops reuse their caller’s temporary lifetime. Synchronous setters reuse the caller’s execution context. Nested collection getters share dependencies, and dictionary reads reuse the key index while keeping each result independently editable.
+
 ## [0.100.1] - 2026-12-19
 
 - Scripts can read pending scalar edits and stage layer transfers until an observer needs the result. Unrelated grid reads leave the transaction open.

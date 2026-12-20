@@ -121,6 +121,145 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void HandingOffRowsRetiresEveryDestinationInThatPlan()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("inventory")!;
+                batch.Stage(_ => batch.Plan.Set(NeoValueOwnership.Save,
+                    new ArrayMemberValue { id = "inventory", value = System.Array.Empty<string>() }));
+                batch.Plan.PlacementGridId = "first";
+                batch.Placed();
+                batch.Plan.PlacementGridId = "second";
+                batch.Placed();
+                var rows = batch.TakeRows()!;
+                Assert.IsFalse(batch.HasPlacement);
+                rows.Commit();
+                client.CommitScriptWritesForGrid("first");
+                Assert.AreSame(batch, client.PendingScriptWrites);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
+        public void CombiningGridDependenciesKeepsBothOriginalSetsUnchanged()
+        {
+            var left = new NeoClient.GridSet();
+            var right = new NeoClient.GridSet();
+            for (int i = 0; i < 70; i++)
+            {
+                left = left.With("grid" + i);
+                right = right.With("grid" + (i + 35));
+            }
+            var both = left.Union(right);
+            for (int i = 0; i < 105; i++)
+                Assert.IsTrue(both.Contains("grid" + i));
+            Assert.IsFalse(left.Contains("grid104"));
+            Assert.IsFalse(right.Contains("grid0"));
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("objects-link")!;
+                batch.Plan.PlacementGridId = "grid99";
+                batch.Placed();
+                Assert.IsFalse(left.Pending(batch));
+                Assert.IsTrue(both.Pending(batch));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase("first")]
+        [TestCase("second")]
+        public void StagedDestinationsRemainVisibleAfterAnotherPlacement(string queried)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            client.EnterScriptWrites();
+            try
+            {
+                // Neither grid has a registered input. Only the placement itself
+                // can make the query a barrier.
+                var batch = client.ScriptWriteBatch("objects-link")!;
+                batch.Plan.PlacementGridId = "first";
+                batch.Placed();
+                batch.Plan.PlacementGridId = "second";
+                batch.Placed();
+                client.CommitScriptWritesForGrid("unrelated");
+                Assert.AreSame(batch, client.PendingScriptWrites);
+                client.CommitScriptWritesForGrid(queried);
+                Assert.IsNull(client.PendingScriptWrites);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
+        public void FailedStageRestoresGridInputsAndARetryMarksTheSameRow()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildNestedCarriedLinkProjectData());
+            var tiles = client.GetGridLookupCache("town-grid").TileRecords(BackgroundLayerClassId);
+            const string input = "shop-part-enabled";
+            Assert.IsTrue(client.HasGridInput(input));
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch(input)!;
+                Assert.Throws<System.InvalidOperationException>(() => batch.Stage(edit =>
+                {
+                    edit.Touch(input);
+                    Assert.IsTrue(edit.Affects("town-grid"));
+                    throw new System.InvalidOperationException("reject");
+                }));
+                Assert.IsFalse(batch.Touches(input));
+                Assert.IsFalse(batch.AffectsGrid);
+                batch.Stage(edit => edit.Touch(input));
+                Assert.IsTrue(batch.Affects("town-grid"));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
+        public void QueryPublishesOnlyWhenItsGridUsesThePendingRow()
+        {
+            var data = BuildNestedCarriedLinkProjectData();
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var cache = client.GetGridLookupCache("town-grid");
+            var tiles = cache.TileRecords(BackgroundLayerClassId);
+            Assert.IsTrue(client.HasGridInput("shop-part-enabled"));
+            client.EnterScriptWrites();
+            try
+            {
+                Assert.IsTrue(client.TryWriteLeaf(NeoValueOwnership.Session,
+                    new BoolMemberValue { id = "shop-part-enabled", value = false },
+                    data.members["object-enabled-member"], "value"));
+                var batch = client.PendingScriptWrites;
+                Assert.IsNotNull(batch);
+                client.CommitScriptWritesForGrid("other-grid");
+                Assert.AreSame(batch, client.PendingScriptWrites);
+                Assert.AreSame(tiles, cache.TileRecords(BackgroundLayerClassId));
+                client.CommitScriptWritesForGrid("town-grid");
+                Assert.Less(cache.TileRecords(BackgroundLayerClassId).Count, tiles.Count);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
         public void CarriedLinkObservesEnabledBeforeItsFirstTileQuery()
         {
             var data = BuildNestedCarriedLinkProjectData();
@@ -234,25 +373,89 @@ namespace NeoCompose.Tests
             Assert.IsFalse(CanWriteStructuredLeaf(data, "blocked-path-mark"));
         }
 
-        [Test]
-        public void ComponentEditsToTwoRowsPublishTogetherWithoutAPlan()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ClearingACopiedGridInputsSourceRequiresAPlan(bool held)
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
-            var ids = new[] { "point-a", "point-b" };
-            foreach (var id in ids)
+            var cache = client.GetGridLookupCache("town-grid");
+            const string id = "copied-flag";
+            var original = new BoolMemberValue { id = id, sourceValueId = "template-flag", value = true };
+            var next = new BoolMemberValue { id = id, value = false };
+            var member = new BoolMember { id = "flag-member", kind = MemberKind.Bool };
+            client.SetWritableValue(NeoValueOwnership.Save, original);
+            client.AddGridInput(cache, id);
+            if (held)
+                client.EnterScriptWrites();
+            try
+            {
+                Assert.IsFalse(client.TryWriteLeaf(NeoValueOwnership.Save, next, member, "value"));
+            }
+            finally
+            {
+                if (held)
+                    client.ExitScriptWrites();
+                client.RemoveGridInput(cache, id);
+            }
+            Assert.AreSame(original, client.saveValues[id]);
+        }
+
+        [Test]
+        public void AGridThatStartsReadingAHeldComponentPreventsAnotherDirectEdit()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var cache = client.GetGridLookupCache("town-grid");
+            const string id = "new-input";
+            client.AddSaveValue(id, new Vector2MemberValue { id = id, value = new NeoVector2Value() });
+            var row = new Vector2MemberValue { id = id, value = new NeoVector2Value { x = 1 } };
+            var node = client.ValueNode(id);
+            client.EnterScriptWrites();
+            try
+            {
+                Assert.IsTrue(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
+                client.WriteStructuredLeaf(NeoValueOwnership.Save, row, node!);
+                client.AddGridInput(cache, id);
+                Assert.IsTrue(client.PendingScriptWrites!.Affects("town-grid"));
+                Assert.IsFalse(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
+            }
+            finally
+            {
+                client.RemoveGridInput(cache, id);
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase(2)]
+        [TestCase(8)]
+        public void RepeatedComponentEditsKeepOneSlotPerRowAndPublishTogether(int count)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var ids = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                string id = $"point-{i}";
+                ids[i] = id;
                 client.AddSaveValue(id, new Vector2MemberValue { id = id, value = new NeoVector2Value() });
+            }
             int plans = 0;
             client.OnWritableValuesPublished += (_, _) => plans++;
             long revision = client.WriteRevision;
             client.EnterScriptWrites();
             try
             {
-                foreach (var id in ids)
+                for (int edit = 1; edit <= 3; edit++)
                 {
-                    var row = new Vector2MemberValue { id = id, value = new NeoVector2Value { x = 3 } };
-                    NeoValueNode? node = null;
-                    Assert.IsTrue(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
-                    client.WriteStructuredLeaf(NeoValueOwnership.Save, row, node!);
+                    foreach (var id in ids)
+                    {
+                        NeoValueNode? node = null;
+                        var before = (Vector2MemberValue)client.ReadValue(NeoValueOwnership.Save, id, ref node)!;
+                        var row = new Vector2MemberValue { id = id, value = new NeoVector2Value { x = edit } };
+                        Assert.IsTrue(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
+                        client.WriteStructuredLeaf(NeoValueOwnership.Save, row, node!);
+                        Assert.AreEqual(edit - 1, before.value!.x);
+                        Assert.AreSame(row, client.ReadValue(NeoValueOwnership.Save, id, ref node));
+                    }
+                    Assert.AreEqual(count, client.PendingScriptWrites!.HeldLeaves!.Count);
                 }
                 Assert.AreEqual(revision, client.WriteRevision);
             }

@@ -28,6 +28,7 @@ namespace NeoCompose.Runtime
         /// a save holds without walking the authored graph.
         /// </summary>
         internal readonly Dictionary<string, Member> storedSlots = new(StringComparer.Ordinal);
+        internal NeoClassHierarchy? hierarchy;
         internal bool membershipBuilt;
         internal bool ownershipBuilt;
         internal int ownershipEpoch;

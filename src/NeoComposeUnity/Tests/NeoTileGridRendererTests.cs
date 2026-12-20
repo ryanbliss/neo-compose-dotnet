@@ -1738,6 +1738,34 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void LazyGridReadSharesTheIndexOfItsNestedGetter()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildGridGetterProjectData());
+            var grid = RegisterGridGetterContent(client);
+            NeoClient.GetterMemoKey Key(string member) =>
+                new(NeoValueOwnership.Save, "shop-1", member, NeoValueOwnership.Save);
+            var outer = client.BeginGetterReadCapture();
+            var inner = client.BeginGetterReadCapture();
+            client.NoteGridLayerRead(grid, ObjectsLayerClassId, tile: false);
+            client.MemoizeGetter(Key("object-here-getter"), 1, null, client.EndGetterReadCapture(inner));
+            var group = client.MemoizeSequenceReads(Key("object-floor-getter"),
+                client.EndGetterReadCapture(outer), Array.Empty<Instruction>())!;
+            Assert.IsNull(group.Entries.Single().deps);
+            client.ActiveSequenceOwners = new[] { group };
+            try
+            {
+                client.NoteGridLayerRead(grid, BackgroundLayerClassId, tile: true);
+            }
+            finally
+            {
+                client.ActiveSequenceOwners = null;
+            }
+            Assert.That(group.Entries.Single().gridReads!.Count, Is.EqualTo(2));
+            client.InvalidateGetterMemoForGrid("town-grid");
+            Assert.IsFalse(group.Live);
+        }
+
+        [Test]
         public void VerifiedGetterStartsRespectingPendingGridChangesWhenAnInputFirstReadsTheGrid()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildGridGetterProjectData());

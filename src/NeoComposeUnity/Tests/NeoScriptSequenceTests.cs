@@ -124,6 +124,58 @@ namespace NeoCompose.Tests
             Assert.That(view.MoveNext(), Is.False);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OnlyDirectCollectionForwardersKeepAnEnclosingScanReplayable(bool extraWork)
+        {
+            var data = NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/generic-sequence-return-export.json"));
+            var enumerable = data.classes.Values.Single(type => type.name == "StatusEffects");
+            var body = ((NSFunctionMember)data.members[enumerable.schema["GetEnumerator"]]).action!;
+            if (extraWork)
+                body.instructions = new[] { new IfInstruction { type = InstructionKind.If, branches = Array.Empty<ConditionalBranch>() }, body.instructions[0] };
+            using var fixture = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            var probe = data.classes.Values.Single(type => type.name == "Probe");
+            var loop = ((NSFunctionMember)data.members[probe.schema["ConcreteLoop"]]).action;
+            var call = (CallFunctionPointer)((ReturnInstruction)loop.instructions[0]).pointer!;
+            var ctx = new NSGetterEvaluator.Context(fixture, null, null);
+            var effects = NSGetterEvaluator.EvaluatePointer(call.receiver.pointer!, new NeoScriptScope(0), ctx);
+            var generation = new NeoClient.SequenceGeneration("row", "getter") { replayBody = Array.Empty<Instruction>() };
+            fixture.ActiveSequenceOwners = new[] { generation };
+            try
+            {
+                var cursor = NSGetterEvaluator.AcquireSequenceCursor(effects, NeoSequenceContract.Int, ctx);
+                NSGetterEvaluator.DisposeSequenceCursor(cursor, ctx);
+                Assert.That(generation.volatileSource, Is.EqualTo(extraWork));
+            }
+            finally
+            {
+                fixture.ActiveSequenceOwners = null;
+            }
+        }
+
+        [Test]
+        public void OverflowDispatchDistinguishesClassesSharingOneMember()
+        {
+            var data = NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/generic-sequence-return-export.json"));
+            var enumerable = data.classes.Values.Single(type => type.name == "StatusEffects");
+            using var fixture = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            var probe = data.classes.Values.Single(type => type.name == "Probe");
+            var loop = ((NSFunctionMember)data.members[probe.schema["ConcreteLoop"]]).action;
+            var call = (CallFunctionPointer)((ReturnInstruction)loop.instructions[0]).pointer!;
+            var ctx = new NSGetterEvaluator.Context(fixture, null, null);
+            var effects = NSGetterEvaluator.EvaluatePointer(call.receiver.pointer!, new NeoScriptScope(0), ctx);
+            // Fill one site with distinct dispatch classes that all share one implementation.
+            var site = new CallFunctionPointer { memberKey = "GetEnumerator", receiver = call.receiver };
+            string memberId = enumerable.schema["GetEnumerator"];
+            for (int i = 0; i < NSGetterEvaluator.CallSiteTarget.MaxTargets; i++)
+                site.resolvedTargets = new NSGetterEvaluator.CallSiteTarget(fixture, $"prior-{i}", memberId, site.resolvedTargets);
+            site.uncachedTarget = new NSGetterEvaluator.CallSiteTarget(fixture, "overflow", memberId, null);
+            var target = NSGetterEvaluator.ResolveCallTarget(site, effects, ctx);
+            Assert.That(target!.memberId, Is.EqualTo(memberId));
+            Assert.That(target.receiverClassId, Is.EqualTo(enumerable.id));
+            Assert.That(NSGetterEvaluator.ResolveCallTarget(site, effects, ctx), Is.SameAs(target));
+        }
+
         [Test]
         public void ClassGenericGetEnumeratorReturnsAClosedCursorToItsHost()
         {
@@ -435,6 +487,45 @@ namespace NeoCompose.Tests
             retention.Track(value);
             retention.Flush(context);
             return new WeakReference(value);
+        }
+
+        [Test]
+        public void ScopedBreakUnwindsTheCursorAndLeavesTheGeneratorReusable()
+        {
+            context.allocationTracker.EnterExecution();
+            try
+            {
+                var growing = Run("Growing", 3d);
+                Assert.That(Run("Break", growing), Is.EqualTo(0d));
+                Assert.IsNull(context.allocationTracker.ActiveGeneratorRetention);
+                Assert.That(Run("Collect", growing), Is.EqualTo(new object[] { 0d, 1d, 2d, 2d }));
+            }
+            finally
+            {
+                context.allocationTracker.ExitExecution(client, context, default);
+            }
+        }
+
+        [Test]
+        public void ThrowingScopedLoopKeepsTheOuterGeneratorsRetention()
+        {
+            var tracker = context.allocationTracker;
+            tracker.EnterExecution();
+            var outer = new NeoScriptExecutor.GeneratorRetention();
+            tracker.ActiveGeneratorRetention = outer;
+            try
+            {
+                Assert.That(() => Run("Sum", Run("Powers", 9007199254740992d)),
+                    Throws.Exception.With.Message.Contains("safe int"));
+                Assert.AreSame(outer, tracker.ActiveGeneratorRetention);
+                Assert.That(Run("Sum", Run("Graph", 8d)), Is.EqualTo(8d));
+                Assert.AreSame(outer, tracker.ActiveGeneratorRetention);
+            }
+            finally
+            {
+                tracker.ActiveGeneratorRetention = null;
+                tracker.ExitExecution(client, context, default);
+            }
         }
 
         [Test]

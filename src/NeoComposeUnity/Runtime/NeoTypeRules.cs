@@ -1115,6 +1115,86 @@ namespace NeoCompose.Runtime
             }
         }
 
+        internal enum ParameterScope
+        {
+            Any,
+            Function,
+            Receiver
+        }
+
+        // A parameter may be nested under any type slot, including a
+        // dictionary key. Inspect argument shapes directly, without Plain().
+        internal static bool ContainsParameter(TypeInfo typeInfo, ParameterScope scope = ParameterScope.Any)
+        {
+            if (typeInfo.type == MemberKind.Generic || typeInfo is FunctionGenericTypeInfo)
+                return scope == ParameterScope.Any || scope == (NeoScript.NeoFunctionTypeArguments.IsFunctionGeneric(typeInfo)
+                    ? ParameterScope.Function : ParameterScope.Receiver);
+            if (typeInfo is PrimitiveTypeInfo or ClassTypeInfo { typeArguments: null } or InterfaceTypeInfo { typeArguments: null })
+                return false;
+            // Runs per evaluation of a typed expression, so it walks the
+            // type in place and allocates nothing.
+            switch (typeInfo)
+            {
+                case TupleTypeInfo tuple:
+                    return ContainsParameter(tuple.elements, scope);
+                case CollectionTypeInfo collection:
+                    return collection.keyTypeInfo is not null && ContainsParameter(collection.keyTypeInfo, scope)
+                        || ContainsParameter(collection.entryTypeInfo, scope);
+                case LookupTypeInfo lookup:
+                    return ContainsParameter(lookup.entryTypeInfo, scope);
+                case ReferenceTypeInfo reference:
+                    return ContainsParameter(reference.targetTypeInfo, scope);
+                case DelegateTypeInfo delegateType:
+                    return ContainsParameter(delegateType.returnTypeInfo, scope) || ContainsParameter(delegateType.argumentTypes, scope);
+                case ActionTypeInfo actionType:
+                    return ContainsParameter(actionType.argumentTypes, scope);
+                case ClassTypeInfo { typeArguments: { } typeArguments }:
+                    return ContainsParameter(typeArguments, scope);
+                case InterfaceTypeInfo { typeArguments: { } interfaceArguments }:
+                    return ContainsParameter(interfaceArguments, scope);
+                case FunctionArgumentTypeInfo argument:
+                    return argument.elements is not null && ContainsParameter(argument.elements, scope)
+                        || argument.keyTypeInfo is not null && ContainsParameter(argument.keyTypeInfo, scope)
+                        || argument.entryTypeInfo is not null && ContainsParameter(argument.entryTypeInfo, scope)
+                        || argument.returnTypeInfo is not null && ContainsParameter(argument.returnTypeInfo, scope)
+                        || argument.argumentTypes is not null && ContainsParameter(argument.argumentTypes, scope)
+                        || argument.typeArguments is not null && ContainsParameter(argument.typeArguments, scope)
+                        || argument.targetTypeInfo is not null && ContainsParameter(argument.targetTypeInfo, scope);
+                default:
+                    return false;
+            }
+        }
+
+        private static bool ContainsParameter(TupleElementTypeInfo[] elements, ParameterScope scope)
+        {
+            foreach (TupleElementTypeInfo element in elements)
+            {
+                if (ContainsParameter(element.typeInfo, scope))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool ContainsParameter(TypeInfo[] types, ParameterScope scope)
+        {
+            foreach (TypeInfo type in types)
+            {
+                if (ContainsParameter(type, scope))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool ContainsParameter(Dictionary<string, TypeInfo> typeArguments, ParameterScope scope)
+        {
+            foreach (KeyValuePair<string, TypeInfo> argument in typeArguments)
+            {
+                if (ContainsParameter(argument.Value, scope))
+                    return true;
+            }
+            return false;
+        }
+
         internal static TypeInfo[] PlainArguments(FunctionArgumentTypeInfo[] argumentTypes)
         {
             var plain = new TypeInfo[argumentTypes.Length];

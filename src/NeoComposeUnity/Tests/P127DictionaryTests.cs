@@ -60,6 +60,45 @@ namespace NeoCompose.Tests
         [TearDown] public void TearDown() => client.Dispose();
         private object? Eval(Pointer pointer) => NSGetterEvaluator.EvaluatePointer(pointer, scope, ctx);
         [Test]
+        public void MutatingAnEvaluatedDictionaryDoesNotEditItsMemoOrAnotherReader()
+        {
+            var type = Collection(false);
+            type.keyTypeInfo = Type(MemberKind.String);
+            var literal = new DictLiteralPointer
+            {
+                type = PointerKind.DictLiteral,
+                typeInfo = type,
+                entries = new[]
+                {
+                    new DictLiteralPair { key = Value("one"), value = Value(1d) },
+                    new DictLiteralPair { key = Value("two"), value = Value(2d) },
+                },
+            };
+            var original = (RuntimeDictionary)Eval(literal)!;
+            var capture = client.EndGetterReadCapture(client.BeginGetterReadCapture());
+            try
+            {
+                var memo = NSGetterEvaluator.MemoizableCollection(original, ctx, capture)!;
+                Assert.IsNotNull(memo.index);
+                RuntimeDictionary Read() => (RuntimeDictionary)NSGetterEvaluator.ResolveMemoizedCollection(memo, ctx)!;
+                var first = Read();
+                original.Clear();
+                first["one"] = 10d;
+                first.Remove("two");
+                first.Add("three", 3d);
+                var next = Read();
+                Assert.AreEqual(1d, next["one"]);
+                Assert.AreEqual(2d, next["two"]);
+                Assert.IsFalse(next.ContainsKey("three"));
+                Assert.AreEqual(10d, first["one"]);
+            }
+            finally
+            {
+                client.RecycleGetterCapture(capture);
+            }
+        }
+
+        [Test]
         public void ValueKeysRetainTheirTypeWhenCopiedAndExported()
         {
             var type = Collection(false);
@@ -135,6 +174,25 @@ namespace NeoCompose.Tests
             Assert.That(NSGetterEvaluator.CollectionMember(keys, "Contains", new[] { Option("happy") }, scope, ctx), Is.True);
             Assert.That(NSGetterEvaluator.CollectionMember(view, "Remove", new[] { Option("happy") }, scope, ctx), Is.True);
             Assert.That(dictionary.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ProjectedEntriesKeepOneClosedTypeAfterDisposal()
+        {
+            var type = Collection(false);
+            var entries = new Dictionary<string, object?> { ["first"] = 1d, ["second"] = 2d };
+            var view = new NSGetterEvaluator.CollectionView(client, entries, type, true);
+            var cursor = view.GetEnumerator(ctx);
+            NSGetterEvaluator.RuntimePair Next()
+            {
+                Assert.IsTrue(cursor.MoveNext(ctx));
+                return (NSGetterEvaluator.RuntimePair)cursor.Current(ctx)!;
+            }
+            var first = Next();
+            var second = Next();
+            cursor.Dispose(ctx);
+            Assert.AreEqual(NSGetterEvaluator.RuntimeTypeOf(view.ElementType), first.Type);
+            Assert.AreSame(first.Type, second.Type);
         }
 
         [Test]

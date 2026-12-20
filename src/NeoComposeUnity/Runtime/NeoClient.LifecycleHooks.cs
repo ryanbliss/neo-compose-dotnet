@@ -12,10 +12,9 @@ namespace NeoCompose.Runtime
 {
     public partial class NeoClient
     {
-        // P98 lifecycle hooks. OnLoad and OnUnload ride P97's instance
-        // tracker: an instance's start queues its OnLoad and its stop queues
-        // its OnUnload. Renderers queue Unity hooks as entry transitions and
-        // physics messages. Everything runs in the effect drain.
+        // A write unloads outgoing instances on the live graph. The effect
+        // drain loads the new occupants and handles non-plan transitions
+        // (partition teardown, changes in reachability and renderer events).
 
         // A null message moves the entry to its GameObject's state.
         private readonly struct UnityHookEvent
@@ -119,6 +118,151 @@ namespace NeoCompose.Runtime
             return hooks;
         }
 
+        private bool HasUnloadHook(string id) =>
+            effectInstances.TryGetValue(id, out var instance) && (instance.node.Hooks & NeoLifecycleHooks.OnUnload) != 0;
+
+        // The incoming rows are visible only to validation. Resolve the final
+        // class there so a store transfer or a restored default of the same
+        // class never looks like a despawn.
+        private List<EffectInstance>? OutgoingInstances(NeoWritePlan plan, CandidateReplay? replay)
+        {
+            if (!instancesTracked || (schemaHooks & NeoLifecycleHooks.OnUnload) == 0 || effectInstances.Count == 0)
+                return null;
+            List<EffectInstance>? outgoing = null;
+            foreach (var pair in plan.Rows)
+                if (pair.Value is null or { IsRemoved: true } or ObjectMemberValue)
+                    Check(pair.Key.id);
+            if (replay != null)
+                foreach (string id in replay.HiddenVirtualIds)
+                    Check(id);
+            return outgoing;
+
+            void Check(string id)
+            {
+                if (!effectInstances.TryGetValue(id, out var instance) || instance.loadPending || !instance.node.live
+                    || (instance.node.Hooks & NeoLifecycleHooks.OnUnload) == 0)
+                    return;
+                if (plan.Resolve(id) is ObjectMemberValue { IsRemoved: false } next && next.classId == instance.node.Id
+                    && (next.containerId != null || instance.containerId == null || plan.DetachedObjects?.ContainsKey(id) != true))
+                    return;
+                (outgoing ??= new()).Add(instance);
+            }
+        }
+
+        // Return true when the hook changed an input and validation must restart.
+        private bool UnloadBeforeWrite(NeoWritePlan plan, CandidateReplay? replay, ref bool unloading)
+        {
+            if (OutgoingInstances(plan, replay) is not { } outgoing)
+                return false;
+            if (plan.BaseRevision < foreignWriteRevision)
+                throw new InvalidOperationException("The data graph changed during candidate validation.");
+            using var live = ReadCommitted();
+            if (!unloading)
+            {
+                HoldGetterChanges();
+                unloading = true;
+            }
+            long revision = WriteRevision;
+            int version = plan.Version;
+            RunUnloadHooks(plan, outgoing);
+            return revision != WriteRevision || version != plan.Version;
+        }
+
+        private void RunUnloadHooks(NeoWritePlan plan, List<EffectInstance> outgoing)
+        {
+            // Remember only containers the edit replaces or removes. A hook
+            // may replace a container through a native call. Only a private
+            // object can gain fields in place, so track its stored count too.
+            List<(NeoValueOwnership store, MemberValue row, int fields)>? containers = null;
+            foreach (var pair in plan.Rows)
+            {
+                if (pair.Value is not (null or ArrayMemberValue or ObjectMemberValue or { IsRemoved: true }))
+                    continue;
+                if (GetWritableStore(pair.Key.ownership).values.TryGetValue(pair.Key.id, out var row)
+                    && row is ArrayMemberValue or ObjectMemberValue)
+                {
+                    (containers ??= new()).Add((pair.Key.ownership, row, (row as ObjectMemberValue)?.StoredCount ?? 0));
+                }
+            }
+            // The validated edit is suspended while the live graph runs its
+            // hooks. Earlier script writes and hook writes belong to the same
+            // batch, including when a native caller started this edit.
+            int held = commitsUnderScriptBatch;
+            if (scriptWriteBatch is { IsStaging: true })
+                throw new InvalidOperationException("Cannot unload an instance during a collection mutation.");
+            // Only suspend this edit's hold. An enclosing commit still owns
+            // its batch and cannot let the hook publish it underneath it.
+            if (held > 1)
+                throw new InvalidOperationException("Cannot unload an instance during a nested batch commit.");
+            commitsUnderScriptBatch = 0;
+            EnterScriptWrites();
+            try
+            {
+                foreach (var instance in outgoing)
+                {
+                    if (!effectInstances.TryGetValue(instance.id, out var current) || !ReferenceEquals(current, instance))
+                        continue;
+                    // Stop first so a hook removing itself cannot run twice.
+                    StopEffectInstance(instance.id, instance, unload: false);
+                    MarkEffectRow(instance.id);
+                    RunDataHook(instance, NeoLifecycleHooks.OnUnload, departure: false);
+                }
+                // Structural writes can change a container. Check the live
+                // graph before taking any leaves from the caller's batch.
+                if (CommittableScriptWrites is { OnlyLeaves: false })
+                    CommitScriptWrites();
+                CheckContainers();
+                if (CommittableScriptWrites is { OnlyLeaves: true, HeldLeaves: { } leaves } batch)
+                {
+                    batch.TakeLeaves();
+                    foreach (var leaf in leaves)
+                        if (!plan.Rows.ContainsKey((leaf.Ownership, leaf.Row.id)))
+                            plan.SetLeaf(leaf.Ownership, leaf.Row, leaf.ChangedField, NeoWritePlan.LeafStage.Held);
+                    batch.ReturnLeaves(leaves);
+                    ParkLeaves(batch);
+                }
+            }
+            finally
+            {
+                try
+                {
+                    ExitScriptWrites();
+                }
+                finally { commitsUnderScriptBatch = held; }
+            }
+
+            void CheckContainers()
+            {
+                if (containers == null)
+                    return;
+                foreach (var (store, before, fields) in containers)
+                {
+                    var current = GetWritableStore(store).values.GetValueOrDefault(before.id);
+                    if (ReferenceEquals(current, before) && ((current as ObjectMemberValue)?.StoredCount ?? 0) == fields)
+                        continue;
+                    var next = plan.Rows[(store, before.id)];
+                    if (next is { IsRemoved: false } && !ReferenceEquals(current, before))
+                        throw new InvalidOperationException($"OnUnload changed container '{before.id}' while it was being replaced.");
+                    if (current == null || next is { IsRemoved: false } && next.classId == current.classId)
+                        continue;
+
+                    // A child opened or inserted by the hook was absent when
+                    // removal was prepared. Keep any links the new class uses.
+                    Member? member = null;
+                    if (current.classId == null)
+                        TryInferMemberForValueId(current.id, out member);
+                    foreach (var child in new OwnedChildLinks(this, current, member, storedOnly: true))
+                    {
+                        if (plan.WritesRow(child.valueId) || next is ObjectMemberValue obj && obj.StoresChild(child.valueId))
+                            continue;
+                        var owner = ChildOwnership(child.member, store);
+                        if (owner != NeoValueOwnership.Asset && GetWritableStore(owner).values.ContainsKey(child.valueId))
+                            StageUnlinkedRemovals(plan, owner, child.valueId, child.member);
+                    }
+                }
+            }
+        }
+
         /// <summary>Runs the first pending OnUnload, OnLoad or Unity event, if any.</summary>
         private bool RunPendingLifecycleHook()
         {
@@ -200,7 +344,8 @@ namespace NeoCompose.Runtime
         {
             BeginChangeBatch();
             DepartedReads enclosing = departedReads;
-            departedReads = departure ? DepartedReads.Prefer : DepartedReads.Fallback;
+            departedReads = departure ? DepartedReads.Prefer
+                : (hook & NeoLifecycleHooks.Data) != 0 ? DepartedReads.None : DepartedReads.Fallback;
             try
             {
                 function.Invoke(instanceId, args);

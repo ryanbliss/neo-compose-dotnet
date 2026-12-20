@@ -483,7 +483,7 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, out bool isolatedPlacement,
+        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, ref bool unloading, out bool isolatedPlacement, out bool retry,
             out Dictionary<(NeoValueOwnership ownership, NeoValueOwnership scope, string rootId), NeoChangeListenerMap>? preparedListeners)
         {
 #if NEO_COMPOSE_PROFILING
@@ -506,51 +506,60 @@ namespace NeoCompose.Runtime
             {
                 candidate = isolatedPlacement ? null : PrepareCandidateExpansions(plan);
             }
-            if (candidate is null)
+            if (candidate != null)
             {
-                using (ReadCandidate(plan))
-                {
-                    if (!isolatedPlacement)
-                        ValidateWritePlan(plan);
-                    PrepareListenerMoves(plan);
-                    PrepareCopiedListeners(plan);
-                    preparedListeners = PrepareListenerEntries(plan);
-                }
-                isolatedPlacement &= plan.Version == version;
-                return null;
+                // Read parent links before hiding the previous virtual graph.
+                // Preparing ancestors first avoids false cycles from row order.
+                if (candidate.AffectedRoots.Count <= 1)
+                    candidate.ReplayOrder.AddRange(candidate.AffectedRoots);
+                else
+                    using (ReadCandidate(plan))
+                        OrderCandidateRoots(candidate.AffectedRoots, candidate.ReplayOrder);
+                candidateReplay = candidate;
             }
-            // Read parent links before hiding the previous virtual graph. A
-            // containing replay exposes its completed defaults to nested roots.
-            // Preparing ancestors first avoids false cycles caused by row-id order.
-            if (candidate.AffectedRoots.Count <= 1)
-                candidate.ReplayOrder.AddRange(candidate.AffectedRoots);
-            else
-                using (ReadCandidate(plan))
-                    OrderCandidateRoots(candidate.AffectedRoots, candidate.ReplayOrder);
-            candidateReplay = candidate;
             try
             {
                 using (ReadCandidate(plan))
                 {
-#if NEO_COMPOSE_PROFILING
-                    using (ExpandReplayMarker.Auto())
-#endif
+                    if (candidate != null)
                     {
-                        foreach (string id in candidate.ReplayOrder)
-                            PrepareCandidateRoot(id);
+#if NEO_COMPOSE_PROFILING
+                        using (ExpandReplayMarker.Auto())
+#endif
+                        {
+                            foreach (string id in candidate.ReplayOrder)
+                                PrepareCandidateRoot(id);
+                        }
+                        // Private installation has no readers of the new defaults.
+                        if (!candidate.FreshVariant)
+                            candidate.ChangedDefaults = CompareDefaults(candidate);
                     }
-                    candidate.ChangedDefaults = CompareDefaults(candidate);
-                    ValidateWritePlan(plan);
+                    if (!isolatedPlacement)
+                        ValidateWritePlan(plan);
+
+                    // Listener moves and copy adoption rewrite the plan. Prepare
+                    // them once, after the last hook that changed its inputs.
+                    retry = !isolatedPlacement && candidate?.FreshVariant != true
+                        && UnloadBeforeWrite(plan, candidate, ref unloading);
+                    if (retry)
+                    {
+                        preparedListeners = null;
+                        return candidate;
+                    }
                     PrepareListenerMoves(plan);
                     PrepareCopiedListeners(plan);
                     preparedListeners = PrepareListenerEntries(plan);
+                    isolatedPlacement &= plan.Version == version;
                 }
                 return candidate;
             }
             finally
             {
-                candidate.CloseViews();
-                candidateReplay = null;
+                if (candidate != null)
+                {
+                    candidate.CloseViews();
+                    candidateReplay = null;
+                }
             }
         }
 
@@ -663,11 +672,19 @@ namespace NeoCompose.Runtime
 #endif
             if (retired is not null)
                 DisposeWrappersTouchingRows(retired);
-            foreach (string id in candidate.ChangedDefaults!)
+            if (candidate.FreshVariant)
             {
-                changed.Add((candidate.Ownership[id], id));
-                if (candidate.HiddenVirtualIds.Contains(id) && VirtualOwner(id, out var old))
-                    changed.Add((old, id));
+                foreach (var pair in candidate.Values)
+                    changed.Add((candidate.Ownership[pair.Key], pair.Key));
+            }
+            else
+            {
+                foreach (string id in candidate.ChangedDefaults ?? CompareDefaults(candidate))
+                {
+                    changed.Add((candidate.Ownership[id], id));
+                    if (candidate.HiddenVirtualIds.Contains(id) && VirtualOwner(id, out var old))
+                        changed.Add((old, id));
+                }
             }
             foreach (string id in candidate.HiddenVirtualIds)
             {
@@ -695,7 +712,7 @@ namespace NeoCompose.Runtime
                 retainLinks = replacement is not null && candidate.AffectedRoots.Count == 1
                     && candidate.Expansions.Count == 1 && replacement.Nested.Count == 0
                     && replacement.Boundary is null;
-                ClearVirtualInstanceRoot(root, replacement, retainLinks);
+                ClearVirtualInstanceRoot(root, replacement, retainLinks, planned: true);
             }
             // Candidate expansions already include their nested boundaries.
             foreach (PreparedVirtualExpansion expansion in candidate.Expansions.Values)
@@ -703,7 +720,7 @@ namespace NeoCompose.Runtime
                 if (candidate.RehomedRoots.Contains(expansion.Root.id))
                     InstallRehomedExpansion(expansion);
                 else
-                    InstallVirtualExpansion(expansion, includeNested: false, changed: changed, retainLinks: retainLinks);
+                    InstallVirtualExpansion(expansion, includeNested: false, changed: changed, retainLinks: retainLinks, planned: true);
                 // Installation owns the entries. Both a fresh replay and a
                 // move can release the temporary indexes now.
                 if (preparedVariant == null)
@@ -856,6 +873,8 @@ namespace NeoCompose.Runtime
             internal readonly HashSet<string> HiddenVirtualIds = new();
             internal readonly List<string> ReplayOrder = new();
             internal readonly List<string> DefaultChanges = new();
+            internal bool FreshVariant => Plan.NewVariant is { } root && Plan.Rows.Count == 1
+                && HiddenVirtualIds.Count == 0 && AffectedRoots.Count == 1 && Expansions.ContainsKey(root.id);
             internal List<string>? ChangedDefaults;
             private ReplaySessionRows? sessionRows;
             internal IReadOnlyDictionary<string, MemberValue> SessionRows =>
@@ -931,8 +950,15 @@ namespace NeoCompose.Runtime
                     rows.Include(expansion);
                 }
                 Expansions[expansion.Root.id] = expansion;
+                // Collect placement seeds while indexing the actual expansion.
+                // Constructors may produce different children for the same variant.
+                bool newVariant = FreshVariant;
+                expansion.WorldDefaults?.Clear();
                 foreach (var pair in expansion.Values)
                 {
+                    if (newVariant && pair.Value is ObjectMemberValue obj
+                        && (string.IsNullOrEmpty(obj.classId) || Plan.Client.WorldKinds(obj.classId).Length != 0))
+                        (expansion.WorldDefaults ??= new()).Add(pair.Key);
                     if (pair.Value.containerId is string container)
                     {
                         if (!VirtualContainerMembers.TryGetValue(container, out var members))

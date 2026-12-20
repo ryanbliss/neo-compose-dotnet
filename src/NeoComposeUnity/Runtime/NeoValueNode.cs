@@ -37,6 +37,8 @@ namespace NeoCompose.Runtime
         internal bool live = true;
         /// <summary>A materialized getter temporary is copied when assigned to a stored owner.</summary>
         internal bool sharedGetterResult;
+        // Allocated on the first resolved default. Zero means no cached link.
+        internal long childrenStamp;
         // Only a successfully retained, parentless Session aggregate needs this
         // contract. Ordinary placement inference always takes precedence.
         internal RetainedRootContract? retainedRoot

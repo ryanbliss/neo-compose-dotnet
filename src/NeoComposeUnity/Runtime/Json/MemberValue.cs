@@ -1802,9 +1802,9 @@ namespace NeoCompose.Runtime.Json
         [JsonIgnore]
         internal bool copiedListenersAdopted;
 
-        // A placement transfers the original graph and changes only its
-        // partition and membership. Mutable listener state stays isolated.
-        internal MemberValue ForTransfer() =>
+        // The caller either moves the payload or replaces it in full. Only
+        // the row changes. Mutable listener state must still be isolated.
+        internal MemberValue CopySharingPayload() =>
             changeListeners is null && changeListenerEndpoints is null && copiedChangeListeners is null
                 && comparer is null && this is not ObjectMemberValue { inlineFields: not null } && this is not (ActionMemberValue or PartialLeafMemberValue or PayloadMemberValue)
                 ? (MemberValue)CopyRow()

@@ -26,11 +26,11 @@ namespace NeoCompose.Runtime
             children.Add(boundary.Root.id);
         }
 
-        private void ClearNestedReplayBoundary(string rootId)
+        private void ClearNestedReplayBoundary(string rootId, bool planned)
         {
             if (nestedReplayRootsByOwner.Remove(rootId, out var children))
                 foreach (string child in NeoCollections.Snapshot(children))
-                    ClearVirtualInstanceRoot(child);
+                    ClearVirtualInstanceRoot(child, planned: planned);
             if (nestedReplayBoundaries.Remove(rootId, out var boundary)
                 && nestedReplayRootsByOwner.TryGetValue(boundary.OwnerRootId, out var siblings))
             {
@@ -62,19 +62,12 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadReplayReference(string id, ref NeoValueNode? node, NeoValueOwnership ownership)
         {
-            if (node is { live: true } && !RequiresObservation(id, node) && !isReplayingVirtualInstance)
-                return CommittedRow(ownership, id, node);
-            return ReadObservedReference(id, ref node, ownership);
-        }
-
-        private MemberValue? ReadObservedReference(string id, ref NeoValueNode? node, NeoValueOwnership ownership)
-        {
-            if (isReplayingVirtualInstance || candidateReplay is not null || candidateReadPlan is not null)
+            if (isReplayingVirtualInstance)
             {
                 TryGetReplayReference(id, out MemberValue? row, ownership);
                 return row;
             }
-            return ReadValue(ownership, id, ref node);
+            return ReadScriptRow(ownership, id, ref node);
         }
 
         // Every stored-member read calls this; only a replay records.

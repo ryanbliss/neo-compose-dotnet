@@ -73,7 +73,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (info.closed == 0)
             {
                 TypeInfo type = info.typeInfo;
-                info.closed = NeoFunctionTypeArguments.Contains(type) || NeoNSFunctionRuntime.ContainsGeneric(type) ? (sbyte)-1 : (sbyte)1;
+                info.closed = NeoTypeRules.ContainsParameter(type) ? (sbyte)-1 : (sbyte)1;
             }
             return info.closed > 0 ? info.typeInfo : RuntimeTupleType(info.typeInfo, ctx);
         }
@@ -92,7 +92,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (declared is not TupleTypeInfo tuple || !TupleTypeInfo.Same(tuple, info.typeInfo))
                 return false;
-            if (NeoFunctionTypeArguments.Contains(tuple) || NeoNSFunctionRuntime.ContainsGeneric(tuple))
+            if (NeoTypeRules.ContainsParameter(tuple))
                 return false;
             if (info.elementPointers.Length != tuple.elements.Length || tuple.elements.Length > 4)
                 return false;

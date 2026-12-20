@@ -13,6 +13,32 @@ namespace NeoCompose.Tests
     /// <summary>P127 hashing behavior the shared fixture doesn't pin.</summary>
     public class P127HashingTests
     {
+        [TestCase(1)]
+        [TestCase(3)]
+        public void MemoizedKeysSurviveInsertRemoveAndClearInEachConsumer(int size)
+        {
+            var equality = EqualityComparer<int>.Default;
+            var first = new NeoHashTable<int, int>(equality, NeoHashTableKind.Dictionary, size);
+            for (int i = 0; i < size; i++)
+                first.Add(i, i, NeoInsertBehavior.Throw);
+            var keys = new NeoHashTable<int, int>.KeyIndex(first);
+            NeoHashTable<int, int> Bind() => keys.Bind(equality, key => key.ToString(), new int[keys.Capacity]);
+
+            var edited = Bind();
+            var cleared = Bind();
+            first.Remove(0);
+            edited.Add(0, 12, NeoInsertBehavior.Overwrite);
+            edited.Add(15, 17, NeoInsertBehavior.Throw);
+            cleared.Clear();
+            var untouched = Bind();
+            Assert.AreEqual(size, untouched.Count);
+            Assert.AreEqual(-1, first.IndexOf(0));
+            Assert.AreEqual(12, edited.ValueAt(edited.IndexOf(0)));
+            Assert.AreEqual(-1, untouched.IndexOf(15));
+            Assert.AreEqual(0, untouched.ValueAt(untouched.IndexOf(0)));
+            Assert.Zero(cleared.Count);
+        }
+
         [Test]
         public void ReusedSlotsKeepInsertionOrderAndSkipRemovedSuccessors()
         {
@@ -38,6 +64,23 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { 12, 13, 14 }, keys);
             copy.Clear();
             Assert.AreEqual(-1, copy.FirstSlot);
+        }
+
+        [Test]
+        public void RemovingTheReusedTailPreservesTheNextInsertion()
+        {
+            var table = new NeoHashTable<int, int>(EqualityComparer<int>.Default, NeoHashTableKind.Dictionary);
+            for (int i = 0; i < 3; i++)
+                table.Add(i, i, NeoInsertBehavior.Throw);
+            Assert.IsTrue(table.Remove(0));
+            table.Add(3, 3, NeoInsertBehavior.Throw);
+            Assert.IsTrue(table.Remove(3));
+            table.Add(4, 4, NeoInsertBehavior.Throw);
+            var keys = new List<int>();
+            foreach (int slot in table.Slots())
+                keys.Add(table.KeyAt(slot));
+            Assert.AreEqual(table.Count, keys.Count);
+            CollectionAssert.AreEqual(new[] { 1, 2, 4 }, keys);
         }
 
         [Test]

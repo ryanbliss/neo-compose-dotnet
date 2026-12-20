@@ -311,11 +311,8 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (target.StaticConstruction is not null)
                     ctx.client.EnsureStaticConstruction(target.StaticConstruction);
-                var nested = ctx.WithSetterPushed(target.MemberId, receiver);
-                nested.staticConstruction = target.StaticConstruction;
-                nested.interfaceConstruction = target.InterfaceConstruction;
-                NeoScriptExecutor.ExecuteSetter(ctx.client, implementation.setter!, value, nested,
-                    NeoScriptExecutionOptions.ForUnityProperty(ctx.client, target.MemberId));
+                NeoScriptExecutor.ExecuteNestedSetter(ctx, NeoScriptExecutionOptions.ForUnityProperty(ctx.client, target.MemberId),
+                    target.MemberId, implementation.setter!, receiver, value, target.StaticConstruction, target.InterfaceConstruction);
                 return;
             }
             if (receiver is not null)

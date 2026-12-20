@@ -1054,10 +1054,12 @@ namespace NeoCompose.Tests
                 ctx);
 
             Assert.IsInstanceOf<NeoScriptObject>(scope["pick"]);
+            var pick = (NeoScriptObject)scope["pick"]!;
+            Assert.AreEqual("line-a", pick.Slot(pick.plan.slotByKey["Choice"]));
             Assert.AreEqual("asset line", label);
             Assert.AreEqual(before, client.sessionValues.Count, "Nothing needed a row yet.");
             // Its row, once needed, holds the same selection.
-            string id = NSGetterEvaluator.AttachDetached((NeoScriptObject)scope["pick"]!, null);
+            string id = NSGetterEvaluator.AttachDetached(pick, null);
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Session, id, out ObjectMemberValue? row));
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Session, row!.value!["Choice"], out ArrayMemberValue? choice));
             CollectionAssert.AreEqual(new[] { "line-a" }, choice!.value);
@@ -1231,8 +1233,9 @@ namespace NeoCompose.Tests
             Assert.AreEqual(before, client.sessionValues.Count, "Nothing needed a row.");
         }
 
-        [Test]
-        public void ProbingPendingCollectionsKeepsAnUnrelatedReceiverDetached()
+        [TestCase(null)]
+        [TestCase("member-report-lines")]
+        public void ProbingPendingCollectionsKeepsAnUnrelatedReceiverDetached(string? memberId)
         {
             using NeoClient client = BuildClient();
             var ctx = new NSGetterEvaluator.Context(client, null, null);
@@ -1245,7 +1248,9 @@ namespace NeoCompose.Tests
             {
                 var batch = client.ScriptWriteBatch("other")!;
                 batch.Stage(write => write.List(NeoValueOwnership.Session, "other", ctx, null));
-                var pending = NSGetterEvaluator.EvalPendingCollection(Key(Variable("report"), "Lines"),
+                var field = Key(Variable("report"), "Lines");
+                field.memberId = memberId;
+                var pending = NSGetterEvaluator.EvalPendingCollection(field,
                     NSGetterEvaluator.PendingRead.Count, scope, ctx, out var lines);
                 Assert.IsNull(pending);
                 Assert.AreEqual(1, ((object?[])lines!).Length);

@@ -105,11 +105,32 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void FunctionAndReceiverParametersInDictionaryArgumentsAreIndependent()
+        {
+            var argument = new FunctionArgumentTypeInfo
+            {
+                type = MemberKind.Dictionary,
+                keyTypeInfo = new GenericTypeInfo { type = MemberKind.Generic, genericParamId = "key" },
+                entryTypeInfo = new FunctionGenericTypeInfo { type = MemberKind.Generic, ownerMemberId = "f", index = 0 }
+            };
+            Assert.IsTrue(NeoFunctionTypeArguments.Contains(argument));
+            Assert.IsTrue(NeoNSFunctionRuntime.ContainsGeneric(argument));
+            argument.entryTypeInfo = new PrimitiveTypeInfo { type = MemberKind.Bool };
+            Assert.IsFalse(NeoFunctionTypeArguments.Contains(argument));
+            Assert.IsTrue(NeoNSFunctionRuntime.ContainsGeneric(argument));
+            argument.keyTypeInfo = new PrimitiveTypeInfo { type = MemberKind.String };
+            Assert.IsFalse(NeoTypeRules.ContainsParameter(argument));
+        }
+
+        [Test]
         public void FunctionGenericsBindInsideTupleArguments()
         {
             var argument = JsonConvert.DeserializeObject<FunctionArgumentTypeInfo>(@"{""name"":""pair"",""type"":30,""required"":true,""elements"":[{""typeInfo"":{""type"":21,""required"":true,""ownerMemberId"":""f"",""index"":0}},{""typeInfo"":{""type"":2,""required"":true}}]}")!;
             Assert.IsTrue(NeoFunctionTypeArguments.Contains(argument));
+            Assert.IsFalse(NeoNSFunctionRuntime.ContainsGeneric(argument));
+            Assert.IsTrue(NeoTypeRules.ContainsParameter(argument));
             var bound = NeoFunctionTypeArguments.BindArgument(argument, new TypeInfo[] { new PrimitiveTypeInfo { type = MemberKind.String, required = true } });
+            Assert.IsFalse(NeoTypeRules.ContainsParameter(bound));
             Assert.AreEqual(MemberKind.String, bound.elements![0].typeInfo.type);
             Assert.AreEqual(MemberKind.Generic, argument.elements![0].typeInfo.type);
         }

@@ -703,17 +703,33 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private int virtualClassChildrenEpoch;
+        private static long nextChildrenStamp;
 
-        /// <summary>
-        /// Moves whenever any parent's virtual children change, so a reader
-        /// can keep a resolved child id until then; -1 while a replay reads
-        /// proposed state or a hook can read departed fields, when nothing may be kept.
-        /// </summary>
-        internal int VirtualClassChildrenEpoch =>
-            candidateReplay is null && !isReplayingVirtualInstance
-                && (departedReads == DepartedReads.None || departedNodes.Count == 0)
-                ? virtualClassChildrenEpoch : -1;
+        // A new generation belongs only to this parent. A dropped node
+        // cannot validate a slot remembered against an earlier node at its id.
+        internal long VirtualChildrenStamp(NeoValueNode? parent)
+        {
+            if (parent is not { live: true } || candidateReplay != null || isReplayingVirtualInstance
+                || replayDefaultGraph != null || departedReads != DepartedReads.None && departedNodes.Count != 0)
+                return -1;
+            if (parent.childrenStamp == 0)
+                parent.childrenStamp = System.Threading.Interlocked.Increment(ref nextChildrenStamp);
+            return parent.childrenStamp;
+        }
+
+        private void ForgetChildLinks(string id)
+        {
+            if (ExistingValueNode(id) is { } parent)
+                parent.childrenStamp = 0;
+            ForgetAttachedChildLinks(id);
+        }
+
+        private void ForgetAttachedChildLinks(string id)
+        {
+            foreach (var save in attachedSaveClients)
+                if (save.ExistingValueNode(id) is { } reader)
+                    reader.childrenStamp = 0;
+        }
 
         internal bool TryGetVirtualClassChildValueId(
             string parentValueId,
@@ -983,8 +999,10 @@ namespace NeoCompose.Runtime
             foreach (var parents in virtualClassParentIdsByRoot.Values)
                 foreach (var parent in parents)
                     InvalidateListenerOwner(parent.Value, parent.Key);
+            if (attachedSaveClients.Count != 0)
+                foreach (string id in virtualClassChildren.Keys)
+                    ForgetAttachedChildLinks(id);
             virtualClassChildren.Clear();
-            virtualClassChildrenEpoch++;
             virtualPlacementsVersion++;
             virtualLookupBindingsByMember.Clear();
             membershipSnapshots.Clear();
@@ -1011,6 +1029,10 @@ namespace NeoCompose.Runtime
             foreach (var step in BuildParentByValueIdSteps(allRows, parentByValueId))
                 yield return step;
             var roots = OrderedReplayRoots(allRows, parentByValueId, filterByOwner: true);
+            // Estimate the initial population from mounted rows. Replaying
+            // their defaults grows this same index, including during play.
+            if (roots.Count != 0 && !IsUserClient)
+                rowIndex.EnsureCapacity(allRows.Length);
             var pendingRoots = new Dictionary<string, ObjectMemberValue>(StringComparer.Ordinal);
             var readyRoots = new Queue<ObjectMemberValue>(roots.Count);
             foreach (var item in roots)
@@ -2005,10 +2027,11 @@ namespace NeoCompose.Runtime
             using var savedValues = BeginSavedValueScope(instanceRoot.id, ownership);
             // A root's reads go to the capture around it. With none there,
             // or one nothing reads back, they are not collected at all.
-            bool sampleVariant = !wasReplaying && candidateReplay?.Plan.NewVariant == instanceRoot
+            bool virtualRoot = IsVirtualInstanceRoot(instanceRoot);
+            bool sampleVariant = virtualRoot && !wasReplaying && candidateReplay?.Plan.NewVariant == instanceRoot
                 && replayBoundary == null && inline == null && ConsumedValueReads == null;
-            HashSet<string> dependencyIds = ConsumedValueReads is null && !sampleVariant ? unreadValueReads : RentIdSet();
-            var captureReads = CaptureValueReads(dependencyIds);
+            HashSet<string> dependencyIds = unreadValueReads;
+            ValueReadCapture? captureReads = null;
             var replayDefaults = ReplayDefaultGraph.Begin(this, instanceRoot,
                 replayBoundary?.NamespaceRoot ?? instanceRoot, replayBoundary?.Path ?? "$", ownership);
             try
@@ -2016,7 +2039,13 @@ namespace NeoCompose.Runtime
 #if NEO_COMPOSE_PROFILING
                 using var constructMarker = ReplayConstructMarker.Auto();
 #endif
-                if (!IsVirtualInstanceRoot(instanceRoot))
+                // Restoring a recipe already checked its inputs. Only the first
+                // construction or a surrounding capture consumes the read set.
+                var recipe = sampleVariant ? candidateReplay!.Plan.VariantRecipe ?? RepeatedVariant(instanceRoot) : null;
+                if (ConsumedValueReads != null || sampleVariant && recipe == null)
+                    dependencyIds = RentIdSet();
+                captureReads = CaptureValueReads(dependencyIds);
+                if (!virtualRoot)
                 {
                     var declaration = (ClassMember)placementMember!.ShallowClone();
                     declaration.DeclaredClassId = instanceRoot.classId!;
@@ -2027,7 +2056,6 @@ namespace NeoCompose.Runtime
                 }
                 else
                 {
-                    var recipe = sampleVariant ? candidateReplay!.Plan.VariantRecipe ?? RepeatedVariant(instanceRoot) : null;
                     var nativeCalls = hostInvocations;
                     constructed = ReplayVirtualInstance(instanceRoot, placementMember, replayClassArguments, inline, nested: replayBoundary is not null, out snapshot, out identitySensitive, recipe);
                     if (sampleVariant && recipe == null && snapshot is { IdentitySensitive: false }
@@ -2058,7 +2086,9 @@ namespace NeoCompose.Runtime
             finally
             {
                 replayDefaults.Dispose();
-                captureReads.Dispose();
+                captureReads?.Dispose();
+                if (!ReferenceEquals(dependencyIds, unreadValueReads))
+                    ReturnIdSet(dependencyIds);
                 isReplayingVirtualInstance = wasReplaying;
                 replayingVirtualInstanceRootId = previousReplayingRootId;
                 replayingVirtualInstanceClassId = previousReplayingClassId;
@@ -2113,8 +2143,6 @@ namespace NeoCompose.Runtime
             expansion.Reserve(index.Ids.Count);
             expansion.RootOwnership = ownership;
             expansion.Construction = snapshot;
-            if (!ReferenceEquals(dependencyIds, unreadValueReads))
-                ReturnIdSet(dependencyIds);
             if (unreadValueReads.Count != 0)
                 throw new InvalidOperationException("A replay recorded reads into the set that stands for an unread capture.");
 #if NEO_COMPOSE_PROFILING
@@ -2993,6 +3021,7 @@ namespace NeoCompose.Runtime
             internal HashSet<string>? SavedValues;
             internal ConstructionSnapshot? Construction;
             internal readonly List<PreparedVirtualExpansion> Nested = new();
+            internal List<string>? WorldDefaults;
             internal NestedReplayBoundary? Boundary;
             internal bool HasIndependentRoot;
             internal bool IdentitySensitive;
@@ -3017,6 +3046,7 @@ namespace NeoCompose.Runtime
                 ListenerDefaults.Clear();
                 Placements.Clear();
                 Nested.Clear();
+                WorldDefaults?.Clear();
                 SavedValues = null;
                 Construction = null;
                 Boundary = null;
@@ -3088,13 +3118,12 @@ namespace NeoCompose.Runtime
         }
 
         private void InstallVirtualExpansion(PreparedVirtualExpansion expansion, bool includeNested = true,
-            HashSet<(NeoValueOwnership ownership, string valueId)>? changed = null, bool retainLinks = false)
+            HashSet<(NeoValueOwnership ownership, string valueId)>? changed = null, bool retainLinks = false, bool fresh = false, bool planned = false)
         {
             string rootId = expansion.Root.id;
             if (expansion.IdentitySensitive)
                 identitySensitiveExpansionRoots.Add(rootId);
-            // Departures are kept only while departure hooks can run.
-            if (KeepsDepartedRows)
+            if (!fresh && (planned ? NeedsRendererRows : KeepsDepartedRows))
             {
                 foreach (var pair in expansion.Values)
                     NoteDeparture(pair.Key, RowLayer.Virtual, pair.Value);
@@ -3120,8 +3149,13 @@ namespace NeoCompose.Runtime
                     }
                     continue;
                 }
-                SetVirtualValue(pair.Key, pair.Value, ownership, evictViews: true);
-                EvictSharedEvaluationRow(pair.Key);
+                System.Diagnostics.Debug.Assert(!fresh || sharedEvaluationContext == null
+                    || !NSGetterEvaluator.HasScriptView(sharedEvaluationContext, pair.Key));
+                SetVirtualValue(pair.Key, pair.Value, ownership, noScriptViews: true);
+                // New script allocations have no prior ids. Their constructors
+                // use a private replay context, outside the shared view cache.
+                if (!fresh)
+                    EvictSharedEvaluationRow(pair.Key);
                 InvalidateListenerOwner(ownership, pair.Key);
                 NoteEffectRowChange(ownership, pair.Key, pair.Value);
 
@@ -3144,7 +3178,6 @@ namespace NeoCompose.Runtime
         {
             string rootId = expansion.Root.id;
             HashSet<string>? childIds = null;
-            bool linksChanged = false;
             foreach (var pair in expansion.ClassChildren)
             {
                 NeoValueOwnership parentOwnership = expansion.ClassParentOwnership[pair.Key];
@@ -3152,12 +3185,10 @@ namespace NeoCompose.Runtime
                 if (retainLinks && virtualClassChildren.TryGetValue(pair.Key, out var held)
                     && SameChildren(held, pair.Value))
                     continue;
-                linksChanged = true;
+                ForgetChildLinks(pair.Key);
                 virtualClassChildren[pair.Key] = pair.Value;
                 InvalidateListenerOwner(parentOwnership, pair.Key);
             }
-            if (linksChanged || !retainLinks)
-                virtualClassChildrenEpoch++;
             foreach (var pair in expansion.Placements)
             {
                 // Partitioning has finished. The prepared placement is final.
@@ -3946,23 +3977,23 @@ namespace NeoCompose.Runtime
             return fields.TryGetValue(schemaKey, out string? linked) && linked != childId;
         }
 
-        private void ClearVirtualInstanceRoot(string rootId, PreparedVirtualExpansion? replacement = null, bool retainLinks = false)
+        private void ClearVirtualInstanceRoot(string rootId, PreparedVirtualExpansion? replacement = null, bool retainLinks = false, bool planned = false)
         {
             immutableCopies.Remove(rootId);
             replayedEmptyRoots.Remove(rootId);
             identitySensitiveExpansionRoots.Remove(rootId);
             constructionSnapshots.Remove(rootId);
             ClearListenerDefaults(rootId);
-            ClearNestedReplayBoundary(rootId);
+            ClearNestedReplayBoundary(rootId, planned);
             int retiredFields = 0;
             int retiredPlacements = 0;
             if (virtualValueIdsByRoot.TryGetValue(rootId, out HashSet<string>? valueIds))
             {
                 bool invalidateEquality = replacement == null && NeoScript.NSGetterEvaluator.HasStoredEqualityIndexes(this);
-                bool retire = KeepsDepartedRows && replacement == null;
-                bool privateDefaults = retire && !invalidateEquality && !indexVirtualBindings
+                bool retain = planned ? NeedsRendererRows : KeepsDepartedRows;
+                bool privateDefaults = replacement == null && !invalidateEquality && !indexVirtualBindings
                     && !Random.HasStoredInstances && listenerSlotsByOwner.Count == 0;
-                if (KeepsDepartedRows && !retire)
+                if (retain && replacement != null)
                     foreach (string valueId in valueIds)
                         NoteDeparture(valueId, RowLayer.Virtual, replacement?.Values.GetValueOrDefault(valueId));
                 foreach (string valueId in valueIds)
@@ -3972,11 +4003,12 @@ namespace NeoCompose.Runtime
                     if (replacement == null)
                     {
                         rowIndex.Remove(valueId, out removed);
-                        if (retire && removed.row != null)
-                            dropped = RetireVirtualNode(valueId, in removed);
+                        if (removed.row != null)
+                            dropped = RetireVirtualNode(valueId, in removed, retain);
                         // An untouched field retires along with its node and
                         // placement. Only observed fields have listeners to evict.
-                        if (privateDefaults && dropped && removed.placedAtRoot && removed.root == rootId
+                        if (privateDefaults && dropped && removed.owner == NeoValueOwnership.Save
+                            && removed.placedAtRoot && removed.root == rootId
                             && !removed.observed && removed.noScriptViews && removed.row is { containerId: null } and not ObjectMemberValue)
                         {
                             retiredFields++;
@@ -4038,7 +4070,7 @@ namespace NeoCompose.Runtime
                     // can have a different cached view in every store.
                     if (replacement == null && ownership == NeoValueOwnership.Save && sharedEvaluationContext is { } shared)
                     {
-                        // UnwrapCached returns unboxed scalar payloads directly.
+                        // TrackAndUnwrap returns unboxed scalar payloads directly.
                         if (!removed.noScriptViews && (removed.row is not (NumberMemberValue or BoolMemberValue or StringMemberValue or NullMemberValue)
                             || removed.row.valueType != null))
                             NeoScript.NSGetterEvaluator.EvictCachedRow(shared, ownership, valueId);
@@ -4077,7 +4109,7 @@ namespace NeoCompose.Runtime
                         continue;
                     InvalidateListenerOwner(parent.Value, parent.Key);
                     virtualClassChildren.Remove(parent.Key);
-                    virtualClassChildrenEpoch++;
+                    ForgetChildLinks(parent.Key);
                 }
                 if (retainLinks && replacement!.ClassChildren.Count != 0)
                     parentIds.Clear();

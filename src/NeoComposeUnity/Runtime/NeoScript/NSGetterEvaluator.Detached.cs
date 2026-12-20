@@ -150,7 +150,7 @@ namespace NeoCompose.Runtime.NeoScript
                     ctx,
                     evaluateFieldValues);
             ctx.allocationTracker.RegisterSessionRoot(ctx.client, constructed.value.id);
-            return UnwrapCached(constructed.value, ctx, NeoValueOwnership.Session, constructed.member);
+            return TrackAndUnwrap(constructed.value, ctx, NeoValueOwnership.Session, constructed.member);
         }
 
         /// <summary>
@@ -168,7 +168,7 @@ namespace NeoCompose.Runtime.NeoScript
                 : NeoValueOwnership.Session;
             if (!ctx.client.TryGetValue(ownership, id, out MemberValue? row))
                 throw new NSGetterRuntimeError($"Class value '{id}' is no longer stored.");
-            object? record = UnwrapCached(row!, ctx, ownership, value.plan.runtimePlan.factoryMember);
+            object? record = TrackAndUnwrap(row!, ctx, ownership, value.plan.runtimePlan.factoryMember);
             // A shadow that moves the row onto a static leaf renames the object through its record.
             if (record is NeoObjectRecord { attachedObject: null } forwarded)
                 forwarded.attachedObject = value;
@@ -296,12 +296,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return true;
                 }
             }
-            if (!TryReadDetachedSlot(value, index, ctx, out result))
-                return false;
-            // A lookup slot holds its selected ids, as its row does.
-            if (value.plan.slots[index].member is LookupMember lookup && result is object?[] ids)
-                result = ReadLookupSelection(ids, lookup, ctx);
-            return true;
+            return TryReadDetachedSlot(value, index, ctx, out result);
         }
 
         /// <summary>
@@ -324,12 +319,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             if (value.sharedGetterResult && ctx.client.TracksRowReads)
                 value.NoteSharedRead();
-            if (!TryReadDetachedSlot(value, index, ctx, out result))
-                return false;
-            // A lookup slot holds its selected ids, as its row does.
-            if (stored is LookupMember lookup && result is object?[] ids)
-                result = ReadLookupSelection(ids, lookup, ctx);
-            return true;
+            return TryReadDetachedSlot(value, index, ctx, out result);
         }
 
         /// <summary>
@@ -353,14 +343,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return true;
             }
             if (TryFindDetachedSlot(value.plan, key, site, ctx, out int index))
-            {
-                if (!TryReadDetachedSlot(value, index, ctx, out result))
-                    return false;
-                // A lookup slot holds its selected ids, as its row does.
-                if (value.plan.slots[index].member is LookupMember lookup && result is object?[] ids)
-                    result = ReadLookupSelection(ids, lookup, ctx);
-                return true;
-            }
+                return TryReadDetachedSlot(value, index, ctx, out result);
             result = null;
             MergedSchemaEntry? entry;
             try
@@ -399,8 +382,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             if (slot.kind == DetachedSlotKind.Leaf && value.State(index) == NeoScriptObject.WrittenSlot)
             {
-                // C# parses a bare option or lookup id itself and keeps no
-                // array, so only a NeoScript reader needs the shared one.
+                // Generated views read bare option and lookup ids directly.
                 result = value.Slot(index);
                 return true;
             }
@@ -465,16 +447,46 @@ namespace NeoCompose.Runtime.NeoScript
             out object? result)
         {
             DetachedSlot slot = value.plan.slots[index];
-            if (value.State(index) != NeoScriptObject.DefaultSlot)
+            if (value.State(index) == NeoScriptObject.DefaultSlot)
             {
-                result = NeoGeneratedTypesSupport.ExposeDetachedValue(
-                    value,
-                    index,
-                    slot.kind == DetachedSlotKind.List
-                        ? NeoGeneratedTypesSupport.DetachedArray(value, index)
-                        : NeoGeneratedTypesSupport.DetachedLeaf(value, index));
-                return true;
+                if (!TryReadSlotDefault(value, index, slot, ctx, out result))
+                    return false;
             }
+            else if (slot.kind == DetachedSlotKind.List)
+                result = NeoGeneratedTypesSupport.DetachedArray(value, index);
+            else if (slot.member is LookupMember)
+                result = value.Slot(index);
+            else
+                result = NeoGeneratedTypesSupport.DetachedLeaf(value, index);
+
+            // Generated views consume a bare id directly. Only an array
+            // returned as-is can expose the slot's selection as an alias.
+            if (slot.member is LookupMember lookup)
+            {
+                if (result is string id)
+                {
+                    if (ctx != null)
+                        result = ReadSingleSelection(id, lookup, ctx, null);
+                    return true;
+                }
+                if (ctx != null && result is object?[] ids)
+                {
+                    result = ReadLookupSelection(ids, lookup, ctx);
+                    if (!ReferenceEquals(result, ids))
+                        return true;
+                }
+            }
+            result = NeoGeneratedTypesSupport.ExposeDetachedValue(value, index, result);
+            return true;
+        }
+
+        private static bool TryReadSlotDefault(
+            NeoScriptObject value,
+            int index,
+            DetachedSlot slot,
+            Context? ctx,
+            out object? result)
+        {
             result = null;
             if (!slot.hasLiteralDefault)
                 return false;
@@ -513,7 +525,6 @@ namespace NeoCompose.Runtime.NeoScript
                     break;
             }
             value.MarkDefaultRead(index);
-            result = NeoGeneratedTypesSupport.ExposeDetachedValue(value, index, result);
             return true;
         }
 
@@ -562,6 +573,7 @@ namespace NeoCompose.Runtime.NeoScript
                     && text.neoLocalizationMode != NeoStringLocalizationMode.Literal
                         ? ResolveStringValue(text, stringMember, ctx)
                         : text.value,
+                ArrayMemberValue { value: { Length: 1 } ids } when member is LookupMember && ids[0] != null => ids[0],
                 ArrayMemberValue options => options.value is null ? null : ToObjectArray(options.value),
                 Vector2MemberValue vector => OwnedLeaf(owner, vector.value),
                 Vector3MemberValue vector => OwnedLeaf(owner, vector.value),

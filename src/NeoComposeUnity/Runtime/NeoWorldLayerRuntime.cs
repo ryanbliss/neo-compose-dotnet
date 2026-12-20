@@ -62,10 +62,13 @@ namespace NeoCompose.Runtime
 
         internal static object ResolveLayer(object? receiver, string layerId, string source, NSGetterEvaluator.Context ctx)
         {
-            ctx.client.CommitScriptWritesForGrid();
             string gridId;
             if (source == "link")
             {
+                if (receiver is INeoValueReference { valueId: { } linkId })
+                    ctx.client.CommitPlacementReads(linkId);
+                else
+                    ctx.client.CommitScriptWritesForGrid();
                 var value = NeoLayerLinkRuntime.View(receiver, ctx);
                 bool tile = ctx.client.HasWorldKind(value.classId, "tileLayerLink");
                 string target = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(ctx.client, value.valueId!, value.classId!, tile);
@@ -125,7 +128,6 @@ namespace NeoCompose.Runtime
         internal static object Spawn(object? receiver, object? position, object? item,
             NSGetterEvaluator.Context ctx, NeoScriptScope caller, CallFunctionPointer site)
         {
-            ctx.client.CommitScriptWritesForGrid();
             return Place(new NeoLayerQuery(ctx.client, receiver, false, false, ctx), false, position, item, ctx, caller, site);
         }
 
@@ -145,7 +147,6 @@ namespace NeoCompose.Runtime
             NeoScriptScope? caller, CallFunctionPointer? site)
         {
             object? result = null;
-            ctx.client.CommitScriptWritesForGrid();
             var scope = new NeoLayerQuery(ctx.client, method.link ? NeoLayerLinkRuntime.View(receiver, ctx) : receiver, method.tile, method.link, ctx);
             string op = method.operation;
             if (op is "TrySpawn" or "TrySet")
@@ -211,6 +212,7 @@ namespace NeoCompose.Runtime
             if (directLink)
             {
                 link = (NeoGeneratedClassValue)receiver!;
+                client.CommitPlacementReads(link.valueId!);
                 LayerId = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(client, link.valueId!, link.classId!, tile);
                 var placement = client.WorldPlacementOrigin(link.valueId!);
                 Grid = placement.gridId is null ? null : NeoReadOnlyTileGridPrimitive.Resolve(client, placement.gridId);
@@ -232,6 +234,8 @@ namespace NeoCompose.Runtime
             }
             else
                 throw new NSGetterRuntimeError("Layer APIs require a layer bound to a grid.");
+            if (!directLink)
+                client.CommitScriptWritesForGrid(Grid!.GridValueId);
         }
 
         public int GetCount()
@@ -320,7 +324,7 @@ namespace NeoCompose.Runtime
         private static readonly ClassTypeInfo TileType = new() { type = MemberKind.Class, required = true, classId = "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0" };
         private static readonly ClassTypeInfo ObjectType = new() { type = MemberKind.Class, required = true, classId = "system_61b30a92-90dc-4bf8-8503-ee4f6414effc" };
 
-        internal object Enumerator(TypeInfo element) => new NeoWorldQuerySequence(client, element, All()).GetEnumerator(Context);
+        internal object Enumerator(TypeInfo element) => new NeoWorldQuerySequence(client, element, Grid?.GridValueId, All()).GetEnumerator(Context);
         public object? FirstAt(Vector2Int cell, TypeInfo[] types) => FirstAt(cell, types[0]);
         public object? FirstById(string id, TypeInfo[] types) => FirstById(id, types[0]);
         public object AllAt(Vector2Int cell, TypeInfo[] types) => AllAt(cell, types[0]);
@@ -328,9 +332,9 @@ namespace NeoCompose.Runtime
 
         internal object? FirstAt(Vector2Int cell, TypeInfo element) => First(At(cell), element);
         internal object? FirstById(string? id, TypeInfo element) => First(ById(id), element);
-        internal object AllAt(Vector2Int cell, TypeInfo element) => new NeoWorldQuerySequence(client, element, At(cell));
+        internal object AllAt(Vector2Int cell, TypeInfo element) => new NeoWorldQuerySequence(client, element, Grid?.GridValueId, At(cell));
         internal object InPattern(object? pattern, Vector2Int cell, TypeInfo element) =>
-            new NeoWorldQuerySequence(client, element, Pattern(cell, pattern is NeoGeneratedCellPatternValue view
+            new NeoWorldQuerySequence(client, element, Grid?.GridValueId, Pattern(cell, pattern is NeoGeneratedCellPatternValue view
                 ? view.Offsets : NeoCellPatternOffsets.Read(pattern, Context)));
 
         private object? First(IEnumerable<string> rows, TypeInfo element)

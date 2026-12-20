@@ -372,6 +372,15 @@ namespace NeoCompose.Runtime
 
         // Spatial reads subscribe to the resolved placement and cell. The
         // search for its grid is not itself a read of the owning fields.
+        internal void CommitPlacementReads(string id)
+        {
+            // The current grid is a safe hint for an indexed receiver. A
+            // transfer touches its old grid too. Unknown origins must settle
+            // ownership before following their links.
+            if (HasPendingGridWrites)
+                CommitScriptWritesForGrid(PlacementGrid(id)?.Primitive.GridValueId);
+        }
+
         internal string? PlacementGridId(string id)
         {
             if (CanUsePlacementGraph && PlacementGrid(id) is { } cache)
