@@ -24,6 +24,211 @@ namespace NeoCompose.Tests
     /// </summary>
     public partial class NeoEffectTests
     {
+        private static Fixture Memo(NeoEffectKind kind, string name = "Total")
+        {
+            var fixture = Build(plants: 1, configure: data =>
+            {
+                AddTotals(data, KeyOf(This(), name));
+                var total = (NSPropertyMember)data.members["member-total"];
+                total.memo = kind;
+                if (kind != NeoEffectKind.None)
+                    total.effectFrames = 3;
+            });
+            fixture.client.StartScriptRuntime();
+            return fixture;
+        }
+
+        [TestCase("Total")]
+        [TestCase("Doubled")]
+        public void ReadingDuringDebounceRefreshesOnlyTheRead(string name)
+        {
+            using var fixture = Memo(NeoEffectKind.Debounce, name);
+            var client = fixture.client;
+            using var plant = new NeoMemberClassWritable(client, "member-plant-entry", "plant-0", NeoValueOwnership.Save);
+            var getter = plant.Get<NeoMemberNSProperty>(name);
+            using var watch = client.WatchGetters("plant-0", plant);
+            int heard = 0;
+            plant.OnChanged += changed =>
+            {
+                if (ReferenceEquals(changed, getter))
+                    heard++;
+            };
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            client.AdvanceEffects(2, 0);
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            client.AdvanceEffects(3, 0);
+            Assert.AreEqual(name == "Total" ? 2 : 4, Convert.ToInt32(getter.Compute("plant-0").value));
+            client.AdvanceEffects(4, 0);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(0, heard);
+            client.AdvanceEffects(5, 0);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(1, heard);
+            client.AdvanceEffects(20, 0);
+            Assert.AreEqual(1, heard);
+        }
+
+        [Test]
+        public void DebounceFollowsOnlyChangesInTheValueOfAnIntermediateGetter()
+        {
+            using var fixture = Build(1, configure: data =>
+            {
+                AddTotals(data, KeyOf(This(), "Total"));
+                var check = (NSFunctionMember)data.members["member-check"];
+                check.Effect = NeoEffectKind.Debounce;
+                check.effectFrames = 3;
+            });
+            fixture.client.StartScriptRuntime();
+            fixture.client.RunTransaction(() =>
+            {
+                fixture.WriteNumber("plant-0-count", "member-count", 1);
+                fixture.WriteNumber("value-native-only", "member-native-only", -1);
+            });
+            fixture.client.AdvanceEffects(3, 0);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            fixture.client.AdvanceEffects(5, 0);
+            fixture.WriteNumber("plant-0-count", "member-count", 3);
+            fixture.client.AdvanceEffects(6, 0);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            fixture.client.AdvanceEffects(8, 0);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+        }
+
+        [Test]
+        public void DebouncedEffectWaitsForTheGettersOwnDeadline()
+        {
+            using var fixture = Build(plants: 1, configure: data =>
+            {
+                AddTotals(data, KeyOf(This(), "Total"));
+                var total = (NSPropertyMember)data.members["member-total"];
+                total.memo = NeoEffectKind.Debounce;
+                total.effectFrames = 3;
+                var check = (NSFunctionMember)data.members["member-check"];
+                check.Effect = NeoEffectKind.Debounce;
+                check.effectFrames = 2;
+            });
+            fixture.client.StartScriptRuntime();
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            fixture.client.AdvanceEffects(3, 0);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            fixture.client.AdvanceEffects(5, 0);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+        }
+
+        [Test]
+        public void EarlyReadDoesNotReplaceTheSubscribersBaseline()
+        {
+            using var fixture = Memo(NeoEffectKind.Debounce);
+            using var plant = new NeoMemberClassWritable(fixture.client, "member-plant-entry", "plant-0", NeoValueOwnership.Save);
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            Assert.AreEqual(1, Convert.ToInt32(plant.Get<NeoMemberNSProperty>("Total").Compute("plant-0").value));
+            fixture.WriteNumber("plant-0-count", "member-count", 0);
+            fixture.client.AdvanceEffects(3, 0);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+        }
+
+        [TestCase("membership", 0)]
+        [TestCase("receiver", 1)]
+        [TestCase("all", 1)]
+        public void OnlyRetiringTheReceiverEndsTheWait(string change, int immediate)
+        {
+            using var fixture = Memo(NeoEffectKind.Debounce);
+            var client = fixture.client;
+            using var plant = new NeoMemberClassWritable(client, "member-plant-entry", "plant-0", NeoValueOwnership.Save);
+            var getter = plant.Get<NeoMemberNSProperty>("Total");
+            using var watch = client.WatchGetters("plant-0", plant);
+            int heard = 0;
+            plant.OnChanged += changed =>
+            {
+                if (ReferenceEquals(changed, getter))
+                    heard++;
+            };
+            client.RunTransaction(() =>
+            {
+                fixture.WriteNumber("plant-0-count", "member-count", 1);
+                if (change == "all")
+                    client.InvalidateGetterMemo();
+                else
+                {
+                    // Attaching the field invalidates both ids. Only an
+                    // explicit write to the receiver should retire it.
+                    var child = Number("plant-0-count", 2);
+                    child.containerId = "plant-0";
+                    var attach = new NeoWritePlan(client);
+                    attach.Set(NeoValueOwnership.Save, child);
+                    if (change == "receiver")
+                        attach.Set(NeoValueOwnership.Save, Plant("plant-0", "class-plant"));
+                    attach.Commit();
+                }
+            });
+            Assert.AreEqual(immediate, heard);
+            client.AdvanceEffects(3, 0);
+            Assert.AreEqual(1, heard);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void AnEqualInputDoesNotStartAGetterThrottle(bool timedSource, bool readEarly)
+        {
+            using var fixture = Build(1, configure: data =>
+            {
+                AddTotals(data, KeyOf(This(), "Doubled"));
+                if (timedSource)
+                {
+                    var total = (NSPropertyMember)data.members["member-total"];
+                    total.memo = NeoEffectKind.Debounce;
+                    total.effectFrames = 1;
+                }
+                var doubled = (NSPropertyMember)data.members["member-doubled"];
+                doubled.memo = NeoEffectKind.Throttle;
+                doubled.effectFrames = 3;
+            });
+            fixture.client.StartScriptRuntime();
+            fixture.client.RunTransaction(() =>
+            {
+                fixture.WriteNumber("plant-0-count", "member-count", 1);
+                fixture.WriteNumber("value-native-only", "member-native-only", -1);
+            });
+            if (readEarly)
+            {
+                using var plant = new NeoMemberClassWritable(fixture.client, "member-plant-entry", "plant-0", NeoValueOwnership.Save);
+                Assert.AreEqual(0, Convert.ToInt32(plant.Get<NeoMemberNSProperty>("Doubled").Compute("plant-0").value));
+            }
+            fixture.client.AdvanceEffects(1, 0);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            fixture.client.AdvanceEffects(2, 0);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+        }
+
+        [Test]
+        public void GetterThrottleNotifiesOnTheLeadingAndTrailingChanges()
+        {
+            using var fixture = Memo(NeoEffectKind.Throttle);
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            fixture.client.AdvanceEffects(2, 0);
+            fixture.WriteNumber("plant-0-count", "member-count", 3);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            fixture.client.AdvanceEffects(3, 0);
+            Assert.AreEqual(3, fixture.RunsOf("plant-0"));
+        }
+
+        [Test]
+        public void UncachedGetterLeavesDependenciesWithItsCaller()
+        {
+            using var fixture = Memo(NeoEffectKind.None);
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "plant-0", "member-total", NeoValueOwnership.Save);
+            Assert.IsNull(fixture.client.FindMemoizedGetter(key));
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            Assert.IsNull(fixture.client.FindMemoizedGetter(key));
+        }
+
         // Check: this.Runs = this.Runs + 1; Record(this.<getter>);
         [TestCase("Total", -1, 1)]
         [TestCase("Total", 0, 2)]

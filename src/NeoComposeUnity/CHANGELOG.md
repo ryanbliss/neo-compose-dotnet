@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.101.0] - 2026-12-19
+
+- NeoScript effects support throttling and debouncing in seconds, milliseconds or frames. Pause, stop, resume or flush a single instance's effect without delaying other effects.
+- `@memo` controls getter caching and notification timing. Reading a stale getter refreshes its value without sending a pending notification early.
+
 ## [0.100.2] - 2026-12-19
 
 - Removing the last entry after a dictionary or set reuses a slot no longer hides the next insertion from enumeration.

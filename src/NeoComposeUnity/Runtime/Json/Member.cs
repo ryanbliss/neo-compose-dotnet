@@ -1335,6 +1335,15 @@ namespace NeoCompose.Runtime.Json
     public sealed class NSPropertyMember : Member<object?>
     {
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public NeoEffectKind? memo;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public float? effectSeconds;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public float? effectMilliseconds;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? effectFrames;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public ExtensionMemberDescriptor? extension;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public FunctionGenericParam[]? genericParams;
@@ -1957,6 +1966,13 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         [JsonProperty("effect", NullValueHandling = NullValueHandling.Ignore)]
         private NeoEffectKind? effect;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public float? effectSeconds;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public float? effectMilliseconds;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? effectFrames;
 
         [JsonIgnore]
         public NeoEffectKind Effect

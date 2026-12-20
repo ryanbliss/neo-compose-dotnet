@@ -3662,7 +3662,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!cgp.receiver.IsStatic && receiver is null && extension.extension.receiverType.required)
                     throw new NSGetterRuntimeError("Cannot invoke an extension getter on a null receiver.", NeoErrorContract.NeoNullReferenceError);
                 TypeInfo[]? table = NeoExtensionRuntime.BindProperty(extension, cgp.typeArguments, receiver, ctx);
-                return DispatchNSGetterById(cgp.memberId, receiver, ctx, extension.getter, typeArguments: table,
+                return DispatchNSGetterById(cgp.memberId, receiver, ctx, extension, typeArguments: table,
                     receiverGeneric: extension.extension.genericParameterCount > 0);
             }
             // Most sites dispatch virtually: a null check skips the compare.
@@ -3682,7 +3682,7 @@ namespace NeoCompose.Runtime.NeoScript
                     cgp.memberId,
                     receiver: null,
                     ctx,
-                    (member as NSPropertyMember)?.getter,
+                    member as NSPropertyMember,
                     staticConstruction: (cgp.receiver.staticConstruction ?? cgp.staticConstruction) is not { } construction
                         ? null
                         : RuntimeTypeAtSite(construction, ref cgp.closedStaticConstruction, ctx));
@@ -3717,7 +3717,7 @@ namespace NeoCompose.Runtime.NeoScript
                     && !ctx.client.HoldsScriptAliases &&
                     TryBoundLayer(getter, row, ctx, out var layer))
                     return layer;
-                return DispatchNSGetterById(accessor.id, innerThis, ctx, property.getter, bareResult: bareResult, consumer: consumer);
+                return DispatchNSGetterById(accessor.id, innerThis, ctx, property, bareResult: bareResult, consumer: consumer);
             }
             return ReadPlacedGetter(cgp, accessor, innerThis, ctx);
         }
@@ -3943,16 +3943,16 @@ namespace NeoCompose.Runtime.NeoScript
             if (accessor is not NSPropertyMember property)
                 return ReadPlacedGetter(cgp, accessor, local, ctx);
             FunctionWithReturnType? getter = property.getter;
-            if (getter is null || !IsPureGetter(getter, ctx.client))
+            if (getter is null || property.memo == NeoEffectKind.None || !IsPureGetter(getter, ctx.client))
             {
                 // Settled under this schema: the site stops looking.
                 if (getter is not null && ReferenceEquals(getter.pureGetterSchema, ctx.client.SchemaResolution))
                     cgp.pureResultSlot = -1;
-                return DispatchNSGetterById(accessor.id, local, ctx, getter, bareResult: bareResult);
+                return DispatchNSGetterById(accessor.id, local, ctx, property, bareResult: bareResult);
             }
             int stamp = local.stamp;
             int impure = tracker.impureGetterReads;
-            object? value = DispatchNSGetterById(accessor.id, local, ctx, getter, bareResult: bareResult, pureRead: true);
+            object? value = DispatchNSGetterById(accessor.id, local, ctx, property, bareResult: bareResult, pureRead: true);
             if (cacheable
                 && tracker.impureGetterReads == impure
                 && local.stamp == stamp
@@ -4500,6 +4500,16 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx, out object? result, out NeoInterfaceDispatch.Implementation? implementation)
         {
             implementation = null;
+            if (pointer.effectControl is { } control)
+            {
+                if (receiver == null)
+                    throw new NSGetterRuntimeError(NullReferenceMessage, NeoErrorContract.NeoNullReferenceError);
+                if (FindRowReference(receiver, ctx) is { } row
+                    && ResolveCallTarget(pointer, receiver, ctx) is { } effect)
+                    ctx.client.ControlEffect(row.valueId, effect.memberId, control);
+                result = null;
+                return true;
+            }
             if (receiver is NeoBuiltInComparer or NeoBox && TryComparerPointer(pointer, receiver, scope, ctx, out result))
                 return true;
             if (pointer.interfaceMember != null && TryCollectionCall(pointer.interfaceMember, receiver, pointer.args, scope, ctx, out result))
@@ -6402,7 +6412,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (receiver is NeoGeneratedClassValue { valueId: null } defaultView
                     && defaultView.BackingNode.TryGet<NeoMember>(k, out var defaultMember))
                 {
-                    if (defaultMember.member is NSPropertyMember { getter: { } defaultGetter })
+                    if (defaultMember.member is NSPropertyMember { getter: not null } defaultGetter)
                         return DispatchNSGetterById(defaultMember.member.id, defaultView, ctx, defaultGetter, null);
                     if (defaultMember.value is { } defaultRow)
                         return UnwrapRow(defaultRow, ctx);
@@ -7155,11 +7165,11 @@ namespace NeoCompose.Runtime.NeoScript
 
             if (member.kind == MemberKind.NSProperty)
             {
-                if (member is not NSPropertyMember { getter: { } getter })
+                if (member is not NSPropertyMember { getter: not null } property)
                 {
                     return DispatchMatchedNoValue;
                 }
-                return DispatchNSGetterById(member.id, receiver, ctx, getter, receiverRef);
+                return DispatchNSGetterById(member.id, receiver, ctx, property, receiverRef);
             }
 
             if (receiverRef?.valueId is { } receiverId)
@@ -7518,7 +7528,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// The compiled getter is already projected through its sparse
         /// override chain, including authored-code null clears.
         /// </summary>
-        /// <param name="getter">The member's compiled getter when the caller already resolved it.</param>
+        /// <param name="property">The dispatched property when the caller already resolved it.</param>
         /// <param name="receiverRef">The receiver's row reference when the caller already found it.</param>
         /// <param name="bareResult">
         /// Whether the caller takes a number as <see cref="Context.bareNumber"/>
@@ -7534,7 +7544,7 @@ namespace NeoCompose.Runtime.NeoScript
             string memberId,
             object? receiver,
             Context ctx,
-            FunctionWithReturnType? getter = null,
+            NSPropertyMember? property = null,
             RowReference? receiverRef = null,
             TypeInfo[]? typeArguments = null,
             bool receiverGeneric = false,
@@ -7553,7 +7563,9 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError(
                     $"Circular getter call: member '{memberId}' is already being evaluated");
             }
-            getter ??= ResolveCompiledGetter(memberId, ctx.client);
+            if (property == null)
+                ctx.client.TryGetMember(memberId, out property);
+            var getter = property?.getter;
             if (getter is null)
             {
                 string name = ctx.client.TryGetMember(memberId, out JsonMember? member)
@@ -7571,7 +7583,8 @@ namespace NeoCompose.Runtime.NeoScript
             bool memoize = staticConstruction is null && interfaceConstruction is null && !receiverGeneric
                 && receiver is not NeoScriptObject { attachedId: null }
                 && client.CanMemoizeGetters
-                && (receiverRef ??= FindRowReference(receiver, ctx)) is not null;
+                && (receiverRef ??= FindRowReference(receiver, ctx)) is not null
+                && property!.memo != NeoEffectKind.None;
             if (memoize && sequence)
             {
                 if (client.WatchesGetters(receiverRef!.valueId) || client.CanReplaySequence && CanReplayGenerator(getter))
@@ -7748,14 +7761,6 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             }
             return NeoCollections.ContainsId(stack, memberId);
-        }
-
-        private static FunctionWithReturnType? ResolveCompiledGetter(
-            string memberId, NeoClient client)
-        {
-            return client.TryGetMember(memberId, out NSPropertyMember? property)
-                ? property.getter
-                : null;
         }
 
         // ---------------------------------------------------------------

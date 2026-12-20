@@ -94,7 +94,7 @@ namespace NeoCompose.Runtime
             NodeRevision++;
             foreignWriteRevision = ++WriteRevision;
             PersistedData.updatedAt = root.updatedAt;
-            InvalidateGetterMemoForRow(root.containerId!);
+            InvalidateGetterMemoForRow(root.containerId!, containerChange: true);
             RefreshSharedEvaluationRow(NeoValueOwnership.Save, root.containerId!);
             list.DeferMembershipChange();
             cache.AppendEmpty(parent, root, cell, layer);

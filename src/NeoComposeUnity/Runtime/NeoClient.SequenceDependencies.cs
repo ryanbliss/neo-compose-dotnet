@@ -262,7 +262,9 @@ namespace NeoCompose.Runtime
                     ReturnIdSet(rows);
                 }
                 entry.sequenceGridReads = null;
-                if (ForgetMemoEntry(entry))
+                if (!entry.abandoned && entry.schedule is { } schedule)
+                    InvalidateScheduledGetter(schedule);
+                else if (ForgetMemoEntry(entry))
                     notify ??= entry;
             }
             group.Entries.Clear();

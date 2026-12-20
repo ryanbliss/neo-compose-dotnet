@@ -80,7 +80,7 @@ namespace NeoCompose.Runtime
             if (candidateReplay is not null)
                 throw new NSGetterRuntimeError($"A getter subscription lives only for the play session, so a candidate construction replay can't {edit} one.");
             string canonical = CanonicalListenerMemberId(declaration);
-            if (EffectiveInstanceMember(owner.classId!, canonical) is not NSPropertyMember)
+            if (EffectiveInstanceMember(owner.classId!, canonical) is not NSPropertyMember property)
                 throw new NSGetterRuntimeError($"Observed getter '{declaration.id}' does not belong to owner '{owner.id}'.");
             if (!TryGetMember(canonical, out Member? root))
                 throw new NSGetterRuntimeError($"Observed getter '{canonical}' does not exist.");
@@ -102,6 +102,9 @@ namespace NeoCompose.Runtime
                 return;
             }
             ValidateChangeListenerHandler(listener, observedType, owner);
+            // A getter with no memo has no invalidation to subscribe to.
+            if (property.memo == NeoEffectKind.None)
+                return;
             listener = listener.PersistedCopy();
             if (TryGetMember(listener.memberId!, out Member? handler) && handler.Modifier != NeoMemberModifierKind.Static)
                 listener.memberId = CanonicalListenerMemberId(handler);

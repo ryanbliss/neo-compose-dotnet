@@ -248,7 +248,7 @@ namespace NeoCompose.Runtime
             RefreshSharedEvaluationRow(NeoValueOwnership.User, id);
             InvalidateGetterMemoForRow(id);
             if (!string.IsNullOrEmpty(row?.containerId))
-                InvalidateGetterMemoForRow(row!.containerId!);
+                InvalidateGetterMemoForRow(row!.containerId!, containerChange: true);
             WriteRevision++;
             foreignWriteRevision = WriteRevision;
         }

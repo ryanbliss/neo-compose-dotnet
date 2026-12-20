@@ -131,7 +131,7 @@ namespace NeoCompose.Runtime.Json
     /// </summary>
     public enum NeoEffectKind
     {
-        None = 0, Auto = 1
+        None = 0, Auto = 1, Debounce = 2, Throttle = 3
     }
     public enum NeoPropertyAccessorsKind
     {
@@ -250,6 +250,7 @@ namespace NeoCompose.Runtime.Json
         internal NeoFunctionBodyKind BodyMode;
         /// <summary>P97 §1.4 — the nearest explicit <c>effect</c> on the member chain.</summary>
         internal NeoEffectKind Effect;
+        internal NSFunctionMember? EffectSource;
         /// <summary>
         /// P76 §1 rule 1 — the nearest explicit <c>distribution</c> on the
         /// effective member chain. Nullable on purpose, and the only enum axis
@@ -336,6 +337,7 @@ namespace NeoCompose.Runtime.Json
                 Dispatch = Dispatch,
                 BodyMode = BodyMode,
                 Effect = Effect,
+                EffectSource = EffectSource,
                 Distribution = Distribution,
             };
             clone.CopyChainResolvedValuesFrom(this);
@@ -741,6 +743,7 @@ namespace NeoCompose.Runtime.Json
                     _ => inherited.Dispatch,
                 },
                 BodyMode = (member as NSFunctionMember)?.DeclaredBodyMode ?? inherited.BodyMode,
+                EffectSource = member is NSFunctionMember { DeclaredEffect: not null } schedule ? schedule : inherited.EffectSource,
                 Effect = member switch
                 {
                     FunctionMember function => function.DeclaredEffect ?? inherited.Effect,

@@ -175,7 +175,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return InvokePrimitiveImplementation(target, receiver, Array.Empty<object?>(), ctx);
             var member = target.Member(ctx.client);
             if (member is NSPropertyMember property)
-                return DispatchNSGetterById(target.MemberId, receiver, ctx, property.getter,
+                return DispatchNSGetterById(target.MemberId, receiver, ctx, property,
                     staticConstruction: target.StaticConstruction, interfaceConstruction: target.InterfaceConstruction);
             if (target.StaticConstruction is not null || member!.Modifier == NeoMemberModifierKind.Static)
                 return ReadStaticMember(target.MemberId, ctx, target.StaticConstruction is null ? null : NeoTypeBindings.ToTypeInfo(target.StaticConstruction));

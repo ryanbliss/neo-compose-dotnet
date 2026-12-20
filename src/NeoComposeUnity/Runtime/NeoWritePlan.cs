@@ -1488,7 +1488,7 @@ namespace NeoCompose.Runtime
             if (detach)
             {
                 plan.DetachedRow = row;
-                InvalidateGetterMemoForRow(previous.containerId!);
+                InvalidateGetterMemoForRow(previous.containerId!, containerChange: true);
             }
             plan.NotifyCommitted();
             removal.Publish(plan);
@@ -1796,7 +1796,7 @@ namespace NeoCompose.Runtime
                         InvalidateGetterMemoForRow(StaticReadKey(binding.Key.memberId, binding.Key.ownership));
                     NoteEffectBindingChange();
                 }
-                InvalidateGetterMemoForRows(changed, plan.HeldBy != null, plan);
+                InvalidateGetterMemoForRows(changed, plan.HeldBy != null, plan, preparedExpansions);
                 // Refresh implicit replay changes before any callbacks. Explicit
                 // writes refresh through their ordinary publication below.
                 if (sharedEvaluationContext is not null || NeoScript.NSGetterEvaluator.HasStoredEqualityIndexes(this))

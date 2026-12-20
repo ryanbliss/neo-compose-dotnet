@@ -282,7 +282,7 @@ namespace NeoCompose.Runtime.NeoScript
                 value.NoteSharedRead();
             if (site.getterOverride is { } getterOverride)
             {
-                result = DispatchNSGetterById(getterOverride.id, value, ctx, getterOverride.getter);
+                result = DispatchNSGetterById(getterOverride.id, value, ctx, getterOverride);
                 return true;
             }
             int index = site.index;
@@ -339,7 +339,7 @@ namespace NeoCompose.Runtime.NeoScript
                 value.NoteSharedRead();
             if (DetachedGetterOverride(value.plan, key, ctx) is { } getterOverride)
             {
-                result = DispatchNSGetterById(getterOverride.id, value, ctx, getterOverride.getter);
+                result = DispatchNSGetterById(getterOverride.id, value, ctx, getterOverride);
                 return true;
             }
             if (TryFindDetachedSlot(value.plan, key, site, ctx, out int index))
@@ -417,12 +417,12 @@ namespace NeoCompose.Runtime.NeoScript
             try
             {
                 MergedSchemaEntry? entry = value.plan.ClassNode(ctx.client).SurfaceMember(key);
-                if (entry?.member is not NSPropertyMember { getter: { } getter })
+                if (entry?.member is not NSPropertyMember { getter: not null } property)
                 {
                     return NSGetterResult.Error(
                         "Compiled `getter` not yet available — save the code to compile it.");
                 }
-                result = ResolveHostCollection(DispatchNSGetterById(entry.memberId, value, ctx, getter), ctx);
+                result = ResolveHostCollection(DispatchNSGetterById(entry.memberId, value, ctx, property), ctx);
                 return NSGetterResult.Ok(result);
             }
             catch (NSGetterRuntimeError ex)

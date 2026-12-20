@@ -152,6 +152,165 @@ namespace NeoCompose.Tests
             Assert.AreEqual(0, fixture.RunsOf("plant-loose"), "A row no root holds is not live.");
         }
 
+        [TestCase("plant-0")]
+        [TestCase("plant-derived")]
+        public void ScriptControlTargetsTheReceiverWithoutInvokingTheEffectBody(string receiver)
+        {
+            using var fixture = Build(plants: 2, configure: data =>
+            {
+                data.members["member-check-off"] = ScriptFunction("member-check-off", "Check", null, "member-check",
+                    Assign(KeyOf(This(), "Runs"), Add(KeyOf(This(), "Runs"), Literal(1))),
+                    RecordCall(KeyOf(This(), "Count")));
+
+                var pause = new FunctionCallInstruction
+                {
+                    type = InstructionKind.FunctionCall,
+                    call = new CallFunctionPointer
+                    {
+                        type = PointerKind.CallFunction,
+                        memberId = "member-check",
+                        receiver = CallReceiver.Instance(This()),
+                        args = Array.Empty<Pointer>(),
+                        effectControl = "Pause",
+                        callSiteId = "pause-check",
+                    },
+                };
+                data.members["member-plain-on"] = ScriptFunction("member-plain-on", "Plain", NeoEffectKind.None, "member-plain", pause);
+                data.members["member-plain"] = ScriptFunction("member-plain", "Plain", null, null, pause);
+            });
+            fixture.client.StartScriptRuntime();
+            using var control = new NeoMemberNSFunction(fixture.client, "member-plain", null, NeoValueOwnership.Save);
+            control.Invoke(receiver, Array.Empty<object?>());
+            fixture.WriteNumber(receiver + "-count", "member-count", 1);
+            fixture.WriteNumber("plant-1-count", "member-count", 1);
+            Assert.AreEqual(1, fixture.RunsOf(receiver));
+            Assert.AreEqual(2, fixture.RunsOf("plant-1"));
+        }
+
+        [Test]
+        public void PauseBeforeActivationAppliesOnlyToTheAttachedInstance()
+        {
+            using var fixture = Build(plants: 1);
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            client.RunTransaction(() =>
+            {
+                client.SetWritableValues(NeoValueOwnership.Save, new MemberValue[]
+                {
+                    Number("plant-new-count", 2),
+                    Number("plant-new-runs", 0),
+                    Plant("plant-new", "class-plant"),
+                    PlantList("plant-derived", "plant-0", "plant-new"),
+                });
+                client.ControlEffect("plant-new", "member-check", "Pause");
+            });
+            Assert.AreEqual(0, fixture.RunsOf("plant-new"));
+            client.RunTransaction(() => client.ControlEffect("plant-new", "member-check", "Resume"));
+            Assert.AreEqual(1, fixture.RunsOf("plant-new"));
+        }
+
+        private static Fixture Scheduled(NeoEffectKind kind, int? frames = null, float? seconds = null, float? milliseconds = null)
+        {
+            var fixture = Build(2, configure: data =>
+            {
+                var check = (NSFunctionMember)data.members["member-check"];
+                check.Effect = kind;
+                check.effectFrames = frames;
+                check.effectSeconds = seconds;
+                check.effectMilliseconds = milliseconds;
+            });
+            fixture.client.StartScriptRuntime();
+            return fixture;
+        }
+
+        [Test]
+        public void ThrottleRunsAtBothEdgesAndOnlyForTheChangedPlant()
+        {
+            using var fixture = Scheduled(NeoEffectKind.Throttle, frames: 3);
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            fixture.client.AdvanceEffects(2, 0);
+            fixture.WriteNumber("plant-0-count", "member-count", 3);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            fixture.client.RunTransaction(() =>
+            {
+                fixture.client.AdvanceEffects(3, 0);
+                Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            });
+            Assert.AreEqual(("plant-0", 3), fixture.recorded[^1]);
+            fixture.client.AdvanceEffects(20, 0);
+            Assert.AreEqual(3, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(1, fixture.RunsOf("plant-1"));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void DebounceWaitsForQuietTime(bool milliseconds)
+        {
+            using var fixture = milliseconds
+                ? Scheduled(NeoEffectKind.Debounce, milliseconds: 500)
+                : Scheduled(NeoEffectKind.Debounce, seconds: 0.5f);
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            fixture.client.AdvanceEffects(10, 0.25);
+            fixture.WriteNumber("plant-0-count", "member-count", 3);
+            fixture.client.AdvanceEffects(20, 0.5);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            fixture.client.AdvanceEffects(30, 0.75);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(("plant-0", 3), fixture.recorded[^1]);
+        }
+
+        [Test]
+        public void OmittedDurationWaitsOneTickAndUnloadingCancelsTheRun()
+        {
+            using var fixture = Scheduled(NeoEffectKind.Debounce);
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            fixture.WriteNumber("plant-1-count", "member-count", 3);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            var removal = new NeoWritePlan(fixture.client);
+            removal.Set(NeoValueOwnership.Save, PlantList("plant-derived", "plant-0"));
+            removal.Remove(NeoValueOwnership.Save, "plant-1");
+            removal.Remove(NeoValueOwnership.Save, "plant-1-count");
+            removal.Remove(NeoValueOwnership.Save, "plant-1-runs");
+            removal.Commit();
+            fixture.client.AdvanceEffects(1, 0);
+            Assert.AreEqual(2, fixture.RecordedCount("plant-0"));
+            Assert.AreEqual(1, fixture.RecordedCount("plant-1"));
+        }
+
+        [Test]
+        public void ScriptControlsPreserveAPauseAcrossFlushAndRearmAfterStop()
+        {
+            using var fixture = Scheduled(NeoEffectKind.Debounce, frames: 3);
+            var client = fixture.client;
+            void Control(string operation)
+            {
+                client.RunTransaction(() => client.ControlEffect("plant-0", "member-check", operation));
+            }
+            Control("Pause");
+            Control("Resume");
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            Control("Pause");
+            client.AdvanceEffects(10, 0);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            Control("Flush");
+            Control("Flush");
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            fixture.WriteNumber("plant-0-count", "member-count", 3);
+            client.AdvanceEffects(20, 0);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            Control("Resume");
+            Assert.AreEqual(3, fixture.RunsOf("plant-0"));
+            Control("Stop");
+            fixture.WriteNumber("plant-0-count", "member-count", 4);
+            Control("Flush");
+            Assert.AreEqual(3, fixture.RunsOf("plant-0"));
+            Control("Resume");
+            Assert.AreEqual(4, fixture.RunsOf("plant-0"));
+        }
+
         [Test]
         public void ChangedReadRunsOnlyTheInstanceThatReadIt()
         {
@@ -413,6 +572,24 @@ namespace NeoCompose.Tests
             Assert.AreEqual(NeoEffectKind.None, NativeEffect(fixture.client, "member-check-quiet"));
             Assert.AreEqual(NeoEffectKind.None, NativeEffect(fixture.client, "member-check-leaf"), "Its None holds below it.");
             Assert.AreEqual(NeoEffectKind.Auto, NativeEffect(fixture.client, "member-check-loud"), "Absence inherits.");
+        }
+
+        [Test]
+        public void PausingAReplacementBeforeActivationTargetsTheNewClass()
+        {
+            using var fixture = Build(plants: 1);
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            client.RunTransaction(() =>
+            {
+                var swap = new NeoWritePlan(client);
+                swap.Set(NeoValueOwnership.Save, Plant("plant-0", "class-derived-plant"));
+                swap.Commit();
+                client.ControlEffect("plant-0", "member-plain-on", "Pause");
+            });
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+            client.RunTransaction(() => client.ControlEffect("plant-0", "member-plain-on", "Resume"));
+            Assert.AreEqual(11, fixture.RunsOf("plant-0"));
         }
 
         [Test]
