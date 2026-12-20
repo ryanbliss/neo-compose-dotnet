@@ -307,6 +307,16 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void UncachedGetterDoesNotKeepAListenerOrArmARead()
+        {
+            using var fixture = Build(data => ((NSPropertyMember)data.members["member-value"]).memo = NeoEffectKind.None);
+            fixture.Subscribe("member-value");
+            Assert.IsFalse(fixture.client.WatchesGetters("value-watcher"));
+            fixture.WriteLeft(1);
+            Assert.IsEmpty(fixture.heard);
+        }
+
+        [Test]
         public void WatchingOneGetterDoesNotEvaluateAnUnwatchedInvalidatedGetter()
         {
             using var fixture = Build();

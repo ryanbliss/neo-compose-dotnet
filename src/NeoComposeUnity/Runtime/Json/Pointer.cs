@@ -643,6 +643,8 @@ namespace NeoCompose.Runtime.Json
         public bool? optional;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string? missingMemberFallback;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? effectControl;
         public override string? callSiteId
         {
             get; set;
@@ -1410,6 +1412,14 @@ namespace NeoCompose.Runtime.Json
             {
                 throw new JsonSerializationException(
                     "CallFunctionPointer must contain an 'args' array.");
+            }
+            if (obj.Property("effectControl") != null)
+            {
+                if (obj["effectControl"]?.ToString() is not ("Pause" or "Stop" or "Resume" or "Flush"))
+                    throw new JsonSerializationException("Unknown effect control.");
+                if (obj["receiver"]?["kind"]?.ToString() != "instance" || obj["args"]!.HasValues
+                    || hasInterfaceMember || obj["dispatch"] != null || obj["typeArguments"] != null)
+                    throw new JsonSerializationException("An effect control requires an instance function with no arguments.");
             }
             string? fallback = obj["missingMemberFallback"]?.Type == JTokenType.String
                 ? obj["missingMemberFallback"]!.Value<string>()

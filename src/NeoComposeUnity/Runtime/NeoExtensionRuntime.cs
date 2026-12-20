@@ -71,7 +71,7 @@ namespace NeoCompose.Runtime
             NSPropertyMember property = ResolveProperty(client, memberId);
             var ctx = CreateContext(client, receiver);
             object? normalized = NormalizeReceiver(property, receiver, typeArguments, ctx, out TypeInfo[]? table);
-            object? value = NSGetterEvaluator.DispatchNSGetterById(memberId, normalized, ctx, property.getter,
+            object? value = NSGetterEvaluator.DispatchNSGetterById(memberId, normalized, ctx, property,
                 typeArguments: table, receiverGeneric: property.extension!.genericParameterCount > 0);
             object? result = NSGetterEvaluator.ResolveHostCollection(value, ctx);
             client.DrainDeferredEffects();

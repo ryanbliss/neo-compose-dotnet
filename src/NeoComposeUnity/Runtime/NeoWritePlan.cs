@@ -1488,7 +1488,7 @@ namespace NeoCompose.Runtime
             if (detach)
             {
                 plan.DetachedRow = row;
-                InvalidateGetterMemoForRow(previous.containerId!);
+                InvalidateGetterMemoForRow(previous.containerId!, containerChange: true);
             }
             plan.NotifyCommitted();
             removal.Publish(plan);

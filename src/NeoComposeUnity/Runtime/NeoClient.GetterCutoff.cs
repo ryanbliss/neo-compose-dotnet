@@ -364,7 +364,7 @@ namespace NeoCompose.Runtime
 
         // Verification keeps the links to surviving nodes. A reader that
         // runs again retires its old links by changing its generation.
-        private void PropagateSuspicion(GetterMemoEntry entry)
+        private void PropagateSuspicion(GetterMemoEntry entry, bool alreadyStale = false)
         {
             var links = entry.dependents!;
             if (entry.abandoned)
@@ -373,13 +373,53 @@ namespace NeoCompose.Runtime
             {
                 var (dependent, generation) = links[i];
                 if (generation == dependent.depGeneration && !dependent.abandoned)
-                    MarkSuspect(dependent);
+                    MarkSuspect(dependent, alreadyStale);
             }
         }
 
-        private void MarkSuspect(GetterMemoEntry entry)
+        private void MarkSuspect(GetterMemoEntry entry, bool alreadyStale)
         {
-            if (entry.forgotten || entry.abandoned || entry.suspect)
+            if (entry.abandoned || entry.suspect)
+                return;
+            if (entry.delayed && entry.schedule == null)
+            {
+                if (!alreadyStale)
+                    Stale(entry);
+                PublishGetterChange(entry);
+                return;
+            }
+            if (alreadyStale && entry.delayed && !entry.forgotten && entry.schedule is { } timer)
+            {
+                // An ordinary read already replaced the edges we would
+                // verify. Compare the refreshed answer to its original one.
+                if (delayedValues != null && delayedValues.TryGetValue(entry, out var before)
+                    && before.SameAs(SnapshotGetterValue(entry)))
+                {
+                    if (timer.order == 0)
+                    {
+                        delayedValues.Remove(entry);
+                        entry.delayed = false;
+                    }
+                    return;
+                }
+                if (!Delay(timer))
+                    timer.Release(this);
+                return;
+            }
+            // Verify both timed kinds before starting an interval. Debounce
+            // also rechecks later changes during the quiet period.
+            if (entry.schedule != null)
+            {
+                entry.suspect = true;
+                // A leading throttle can wake effects in this very drain.
+                // View-only checks happen after effects have settled.
+                if (scriptRuntimeStarted && !entry.debounce && entry.schedule.order == 0 && entry.dependents is { Count: > 0 })
+                    pendingEffectSuspects.Add(entry);
+                else
+                    pendingSuspects.Add(entry);
+                return;
+            }
+            if (entry.forgotten)
                 return;
             entry.suspect = true;
             if (entry.key.kind == DependentKind.Effect)
@@ -407,7 +447,7 @@ namespace NeoCompose.Runtime
                     for (; next < draining.Count; next++)
                     {
                         GetterMemoEntry entry = draining[next];
-                        if (!entry.suspect || entry.forgotten || entry.abandoned)
+                        if (!entry.suspect || entry.abandoned || (entry.forgotten && !entry.delayed))
                             continue;
                         if (!CanMemoizeGetters)
                         {
@@ -431,6 +471,12 @@ namespace NeoCompose.Runtime
         // The node's inputs changed its value: it leaves like any changed getter.
         private void ForgetSuspect(GetterMemoEntry entry)
         {
+            if (entry.schedule is { } schedule)
+            {
+                entry.suspect = false;
+                InvalidateScheduledGetter(schedule);
+                return;
+            }
             if (entry.key.kind == DependentKind.Effect)
             {
                 ForgetMemoEntry(entry);
@@ -454,6 +500,7 @@ namespace NeoCompose.Runtime
             // verification back here: answer a miss, and the reader evaluates.
             if (entry.verifying)
                 return false;
+            bool changed = false;
             GridSet grids = entry.gridReads?.IndexedGrids ?? default;
             List<DependencyEdge>? deps = entry.deps;
             if (deps is not null)
@@ -472,7 +519,7 @@ namespace NeoCompose.Runtime
                         // A fresh list or constructed object has no cheap equality
                         // check. Keep the reader only if the original evaluation
                         // survived, including verification of its own inputs.
-                        if (!edge.value.comparable)
+                        if (!edge.value.comparable && !entry.debounce)
                         {
                             GetterMemoEntry source = edge.entry;
                             if (source.forgotten || source.abandoned || (source.suspect && !VerifySuspect(source))
@@ -485,10 +532,21 @@ namespace NeoCompose.Runtime
                             continue;
                         }
                         GetterMemoEntry? current = CurrentDependency(edge.entry);
-                        if (current is null || !edge.Matches(SnapshotGetterValue(current)))
+                        var value = current is null ? default : SnapshotGetterValue(current);
+                        if (current is null || !edge.Matches(value))
                         {
-                            ForgetSuspect(entry);
-                            return false;
+                            if (!entry.debounce)
+                            {
+                                ForgetSuspect(entry);
+                                return false;
+                            }
+                            // A debounce keeps listening until its deadline.
+                            // Refresh every changed edge so another change
+                            // can restart the interval before the next run.
+                            changed = true;
+                            if (current == null)
+                                continue;
+                            deps[i] = new DependencyEdge(current, value);
                         }
                         if (!ReferenceEquals(edge.entry, current))
                             AddDependent(current, entry);
@@ -500,7 +558,7 @@ namespace NeoCompose.Runtime
                 {
                     entry.verifying = false;
                 }
-                if (entry.forgotten || entry.abandoned || !entry.suspect)
+                if (entry.abandoned || !entry.suspect)
                     return !entry.forgotten && !entry.abandoned;
             }
             entry.suspect = false;
@@ -511,7 +569,14 @@ namespace NeoCompose.Runtime
             // A pending grid change must block even direct readers as soon
             // as an input first starts querying a grid.
             entry.grids = grids;
-            return true;
+            if (changed)
+            {
+                if (entry.schedule is { } schedule)
+                    InvalidateScheduledGetter(schedule);
+                else
+                    QueueEffect(entry.key);
+            }
+            return !entry.forgotten;
         }
 
         private void RefreshReplay(GetterMemoEntry entry)

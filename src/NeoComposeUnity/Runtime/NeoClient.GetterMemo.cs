@@ -68,6 +68,7 @@ namespace NeoCompose.Runtime
         internal sealed class GetterMemoEntry
         {
             // Only mutable vector results need a fresh value on each memo hit.
+            internal GetterSchedule? schedule;
             internal bool copyScalar;
             internal object? ReadScalar() => copyScalar ? NeoScript.NSGetterEvaluator.GetterScalarCopy(scalar) : scalar;
             public object? scalar;
@@ -139,6 +140,10 @@ namespace NeoCompose.Runtime
             internal bool suspect;
             internal bool verifying;
             internal bool node;
+            internal bool debounce;
+            // The value may already have been read again while the original
+            // change is still waiting for an upstream notification.
+            internal bool delayed;
 
             // An entry that read a grid answers only while no grid change is
             // pending: a write can move the grid's indexes before the change
@@ -1291,8 +1296,9 @@ namespace NeoCompose.Runtime
             // Even a constructed result can stay cached when its inputs
             // still answer the same. A reader needs one edge even for a
             // getter with only direct reads, instead of copying every row.
-            bool node = capture.edges && !valueless && key.kind == DependentKind.Getter
-                && TryGetMember(key.memberId, out NSPropertyMember? _)
+            NSPropertyMember? property = null;
+            bool node = capture.edges && key.kind == DependentKind.Getter
+                && TryGetMember(key.memberId, out property) && !valueless
                 && (capture.deps == null || AllCurrent(capture.deps));
             if (!node)
                 capture = Flatten(capture);
@@ -1322,6 +1328,9 @@ namespace NeoCompose.Runtime
                 ForwardReads(capture);
             GetterValueSnapshot nodeValue = node ? SnapshotGetterValue(key.memberId, scalar, row, list) : default;
             GetterMemoEntry dependent = IndexDependent(key, entry, capture);
+            if (property?.memo is NeoEffectKind.Throttle or NeoEffectKind.Debounce)
+                dependent.schedule ??= new GetterSchedule(dependent, property);
+            dependent.debounce = property?.memo == NeoEffectKind.Debounce;
             dependent.evaluationId = capture.id;
             if (!ReferenceEquals(dependent, entry))
                 getterMemo[key] = dependent;
@@ -1410,10 +1419,26 @@ namespace NeoCompose.Runtime
         private bool ReuseRowReaders(GetterMemoEntry entry, IdBuffer? reads)
         {
             IdBuffer? old = entry.reads;
+            bool tracked = entry.key.kind == DependentKind.Effect || entry.schedule != null || entry.delayed;
             if (old == null || reads == null)
-                return old == reads;
-            bool effect = entry.key.kind == DependentKind.Effect;
-            if (!effect && old.Count != reads.Count)
+            {
+                if (old == reads)
+                    return true;
+                if (!tracked)
+                    return false;
+                if (old != null)
+                {
+                    for (int i = 0; i < old.Count; i++)
+                        UnindexRowReader(old.items[i], entry);
+                    ReturnReadList(old);
+                }
+                if (reads != null)
+                    for (int i = 0; i < reads.Count; i++)
+                        IndexRowReader(reads.items[i], entry);
+                entry.reads = reads;
+                return true;
+            }
+            if (!tracked && old.Count != reads.Count)
                 return false;
             int common = Math.Min(old.Count, reads.Count);
             int first = 0;
@@ -1424,7 +1449,7 @@ namespace NeoCompose.Runtime
                 ReturnReadList(reads);
                 return true;
             }
-            if (!effect)
+            if (!tracked)
                 return false;
 
             int before = old.Count;
@@ -1614,7 +1639,16 @@ namespace NeoCompose.Runtime
         // replaces its memo slot. Its readers die.
         private void AbandonMemoEntry(GetterMemoEntry entry)
         {
+            if (entry.schedule != null)
+                CancelDeadline(entry.schedule);
             entry.abandoned = true;
+            // Abandonment removes the last path to a pending notification.
+            // Publish before severing its dependent links, even on a miss.
+            if (entry.delayed)
+            {
+                entry.ForgetResult();
+                PublishGetterChange(entry);
+            }
             if (entry.forgotten)
                 entry.dependents = null;
             entry.depGeneration++;
@@ -1741,27 +1775,29 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>Drops every memoized getter that read one row.</summary>
-        internal void InvalidateGetterMemoForRow(string valueId)
+        internal void InvalidateGetterMemoForRow(string valueId, bool containerChange = false)
         {
             if (!HasReadDependents || !getterMemoEntriesByRow.Remove(valueId, out List<GetterMemoEntry>? entries))
                 return;
             // A getter that read the row leaves the memo for good, retired or
             // not: no list would tell a revived entry the row changed again.
             // An effect keeps listening to its last run's reads until it runs
-            // again, so only effects stay listed.
+            // again. Timed getters also keep listening between reads, until
+            // a change to the receiver itself retires the schedule. A change
+            // to its contents leaves the receiver and its deadline in place.
             int kept = 0;
             for (int i = 0; i < entries.Count; i++)
             {
                 GetterMemoEntry entry = entries[i];
                 if (entry.abandoned)
                     continue;
-                if (entry.key.kind == DependentKind.Effect)
+                if (entry.key.kind == DependentKind.Effect || (entry.schedule != null && (containerChange || entry.key.rowId != valueId)))
                 {
                     memoInvalidationScratch.Add(entry);
                     entries[kept++] = entry;
                     continue;
                 }
-                if (!entry.forgotten)
+                if (!entry.forgotten && !entry.delayed)
                     memoInvalidationScratch.Add(entry);
                 getterMemo.Remove(entry.key);
                 AbandonMemoEntry(entry);
@@ -1878,6 +1914,8 @@ namespace NeoCompose.Runtime
                     GetterMemoEntry entry = memoInvalidationScratch[i];
                     if (entry.key.kind == DependentKind.Effect)
                         QueueEffect(entry.key);
+                    else if (!entry.abandoned && entry.schedule is { } schedule)
+                        InvalidateScheduledGetter(schedule);
                     else
                     {
                         GetterValueSnapshot before = getterWatchersByRow.Count != 0
@@ -1913,7 +1951,7 @@ namespace NeoCompose.Runtime
             {
                 foreach (GetterMemoEntry entry in getterMemo.Values)
                 {
-                    if (ForgetMemoEntry(entry) && HasGetterWatchers)
+                    if (!entry.delayed && ForgetMemoEntry(entry) && HasGetterWatchers)
                         QueueGetterChange(entry.key);
                     AbandonMemoEntry(entry);
                 }

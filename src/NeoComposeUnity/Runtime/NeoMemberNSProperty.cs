@@ -205,7 +205,7 @@ namespace NeoCompose.Runtime
             // equipped item, the clock) re-evaluates only after a row or grid
             // cell it read changes. Ad-hoc receivers are never memoized.
             bool sequence = client.IsSequenceType(getter.typeInfo);
-            bool memoize = thisValue is null && thisRow is not null
+            bool memoize = member.memo != NeoEffectKind.None && thisValue is null && thisRow is not null
                 && client.CanMemoizeGetters
                 && (!sequence || client.WatchesGetters(thisRow.id) || client.CanReplaySequence && NSGetterEvaluator.CanReplayGenerator(getter));
             bool holdsValuelessReads = false;

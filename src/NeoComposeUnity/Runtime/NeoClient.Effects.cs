@@ -34,11 +34,14 @@ namespace NeoCompose.Runtime
             internal int runs;
             internal bool queued;
             internal bool stopped;
+            internal EffectSchedule? schedule;
 
             internal EffectState(GetterMemoKey key, MergedSchemaEntry entry)
             {
                 this.key = key;
                 this.entry = entry;
+                if (entry.member is NSFunctionMember { Effect: NeoEffectKind.Throttle or NeoEffectKind.Debounce } function)
+                    schedule = new EffectSchedule(this, function.resolvedShape?.EffectSource ?? function);
             }
         }
 
@@ -173,7 +176,7 @@ namespace NeoCompose.Runtime
             {
                 if (tracked)
                     break;
-                tracked = member is NSFunctionMember { DeclaredEffect: NeoEffectKind.Auto };
+                tracked = member is NSFunctionMember { DeclaredEffect: not null and not NeoEffectKind.None };
             }
             scriptRuntimeStarted = tracked || (schemaHooks & NeoLifecycleHooks.Unity) != 0;
             if (tracked)
@@ -203,12 +206,15 @@ namespace NeoCompose.Runtime
             foreach (EffectState state in effectsByKey.Values)
             {
                 state.stopped = true;
+                if (state.schedule != null)
+                    CancelDeadline(state.schedule);
                 if (state.dependency is { } dependency)
                     DropDependent(dependency);
             }
             effectsByKey.Clear();
             effectInstances.Clear();
             pendingEffects.Clear();
+            activationControls = null;
             pendingEffectSuspects.Clear();
             dirtyEffectRows.Clear();
             dirtyEffectRowSet.Clear();
@@ -316,7 +322,7 @@ namespace NeoCompose.Runtime
                 effectRescanPending = true;
             InvalidateGetterMemoForRow(row.id);
             if (!string.IsNullOrEmpty(row.containerId))
-                InvalidateGetterMemoForRow(row.containerId!);
+                InvalidateGetterMemoForRow(row.containerId!, containerChange: true);
         }
 
         /// <summary>
@@ -349,8 +355,13 @@ namespace NeoCompose.Runtime
         {
             if (runningEffect is { } running && running.Equals(key))
                 return;
-            if (effectsByKey.TryGetValue(key, out EffectState? state))
-                Enqueue(state);
+            if (effectsByKey.TryGetValue(key, out EffectState? state) && !state.queued)
+            {
+                if (state.schedule is { } schedule)
+                    ScheduleChange(schedule);
+                else
+                    Enqueue(state);
+            }
         }
 
         private void Enqueue(EffectState state)
@@ -396,7 +407,7 @@ namespace NeoCompose.Runtime
                     return true;
                 EffectState state = pendingEffects.Dequeue();
                 state.queued = false;
-                if (state.stopped)
+                if (state.stopped || state.schedule is { suspended: true, flush: false })
                     continue;
                 GetterMemoKey key = state.key;
                 if (state.drain != effectDrain)
@@ -416,6 +427,8 @@ namespace NeoCompose.Runtime
                 if (state.runs > EffectRunsPerDrain)
                     continue;
                 state.runs++;
+                if (state.schedule is { } schedule)
+                    BeginScheduledRun(schedule, Now(schedule));
                 RunEffect(state);
             }
             while (budget == null || budget.Elapsed.TotalMilliseconds < milliseconds);
@@ -477,7 +490,7 @@ namespace NeoCompose.Runtime
             }
             // A run that detached its own instance stopped it, which
             // unindexed its reads.
-            if (state.stopped)
+            if (state.stopped || state.schedule is { disconnected: true })
             {
                 RecycleGetterCapture(capture);
                 return;
@@ -491,6 +504,7 @@ namespace NeoCompose.Runtime
             if (!node)
                 capture = Flatten(capture);
             state.dependency = IndexDependent(key, state.dependency, capture);
+            state.dependency.debounce = state.schedule?.kind == NeoEffectKind.Debounce;
             LinkDependencies(state.dependency, node, node ? capture.deps : null);
             if (node && state.runs == EffectRunsPerDrain)
                 RefreshReplay(state.dependency);
@@ -528,8 +542,13 @@ namespace NeoCompose.Runtime
             for (int i = 0; i < pendingEffectSuspects.Count; i++)
             {
                 GetterMemoEntry entry = pendingEffectSuspects[i];
-                if (!entry.suspect || entry.forgotten || entry.abandoned)
+                if (!entry.suspect || (entry.forgotten && !entry.delayed) || entry.abandoned)
                     continue;
+                if (entry.key.kind == DependentKind.Getter)
+                {
+                    VerifySuspect(entry);
+                    continue;
+                }
                 // A queued effect runs anyway, and relinks when it does.
                 if (effectsByKey.TryGetValue(entry.key, out EffectState? state) && state.queued)
                     continue;
@@ -583,6 +602,13 @@ namespace NeoCompose.Runtime
             dirtyEffectRows.Clear();
             dirtyEffectRowSet.Clear();
             effectLiveness.Clear();
+            if (activationControls is { } controls)
+            {
+                activationControls = null;
+                foreach (var (row, member, control) in controls)
+                    if (ReferenceEquals(ResolveValueRow(row.id), row))
+                        ControlEffect(row.id, member, control);
+            }
         }
 
         // First runs go by store, then by row order (P97 §2.7). A virtual
@@ -719,6 +745,8 @@ namespace NeoCompose.Runtime
                 if (!effectsByKey.Remove(key, out EffectState? state))
                     continue;
                 state.stopped = true;
+                if (state.schedule is { } schedule)
+                    CancelDeadline(schedule);
                 if (state.dependency is { } dependency)
                     DropDependent(dependency);
             }

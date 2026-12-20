@@ -233,7 +233,7 @@ namespace NeoCompose.Runtime
             List<MergedSchemaEntry>? effects = null;
             foreach (MergedSchemaEntry entry in surface)
             {
-                if (entry.member is NSFunctionMember { Effect: NeoEffectKind.Auto })
+                if (entry.member is NSFunctionMember { Effect: not NeoEffectKind.None })
                     (effects ??= new List<MergedSchemaEntry>()).Add(entry);
             }
             return effects?.ToArray() ?? System.Array.Empty<MergedSchemaEntry>();
