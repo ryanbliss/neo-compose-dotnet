@@ -332,6 +332,30 @@ namespace NeoCompose.Tests
             Assert.AreEqual(12, fixture.ReadNumber("plant-derived-count"));
         }
 
+        [TestCase("Pause")]
+        [TestCase("Stop")]
+        public void OnLoadControlsEveryPlantThroughTheSameCallSite(string control)
+        {
+            using var fixture = Build(plants: 2, configure: data =>
+                AddHook(data, "member-on-load", "OnLoad", OnLoadInterfaceId, new Instruction[] { ControlCheck(control) }));
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            Assert.AreEqual(0, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(0, fixture.RunsOf("plant-1"));
+
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Save, Plant("plant-1", "class-plant"));
+            plan.Commit();
+            fixture.WriteNumber("plant-1-count", "member-count", 5);
+            Assert.AreEqual(0, fixture.RunsOf("plant-1"));
+            client.RunTransaction(() => client.ControlEffect("plant-1", "member-check", "Resume"));
+            Assert.AreEqual(1, fixture.RunsOf("plant-1"));
+            fixture.WriteNumber("plant-1-count", "member-count", 6);
+            Assert.AreEqual(2, fixture.RunsOf("plant-1"));
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            Assert.AreEqual(0, fixture.RunsOf("plant-0"));
+        }
+
         [Test]
         public void AClassSwapRunsTheOldOnUnloadThenTheNewOnLoad()
         {

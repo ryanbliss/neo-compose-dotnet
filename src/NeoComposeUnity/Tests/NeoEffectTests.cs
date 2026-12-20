@@ -152,6 +152,20 @@ namespace NeoCompose.Tests
             Assert.AreEqual(0, fixture.RunsOf("plant-loose"), "A row no root holds is not live.");
         }
 
+        private static FunctionCallInstruction ControlCheck(string control) => new()
+        {
+            type = InstructionKind.FunctionCall,
+            call = new CallFunctionPointer
+            {
+                type = PointerKind.CallFunction,
+                memberId = "member-check",
+                receiver = CallReceiver.Instance(This()),
+                args = Array.Empty<Pointer>(),
+                effectControl = control,
+                callSiteId = "control-check",
+            },
+        };
+
         [TestCase("plant-0")]
         [TestCase("plant-derived")]
         public void ScriptControlTargetsTheReceiverWithoutInvokingTheEffectBody(string receiver)
@@ -162,24 +176,13 @@ namespace NeoCompose.Tests
                     Assign(KeyOf(This(), "Runs"), Add(KeyOf(This(), "Runs"), Literal(1))),
                     RecordCall(KeyOf(This(), "Count")));
 
-                var pause = new FunctionCallInstruction
-                {
-                    type = InstructionKind.FunctionCall,
-                    call = new CallFunctionPointer
-                    {
-                        type = PointerKind.CallFunction,
-                        memberId = "member-check",
-                        receiver = CallReceiver.Instance(This()),
-                        args = Array.Empty<Pointer>(),
-                        effectControl = "Pause",
-                        callSiteId = "pause-check",
-                    },
-                };
+                var pause = ControlCheck("Pause");
                 data.members["member-plain-on"] = ScriptFunction("member-plain-on", "Plain", NeoEffectKind.None, "member-plain", pause);
                 data.members["member-plain"] = ScriptFunction("member-plain", "Plain", null, null, pause);
             });
             fixture.client.StartScriptRuntime();
             using var control = new NeoMemberNSFunction(fixture.client, "member-plain", null, NeoValueOwnership.Save);
+            control.Invoke(receiver, Array.Empty<object?>());
             control.Invoke(receiver, Array.Empty<object?>());
             fixture.WriteNumber(receiver + "-count", "member-count", 1);
             fixture.WriteNumber("plant-1-count", "member-count", 1);

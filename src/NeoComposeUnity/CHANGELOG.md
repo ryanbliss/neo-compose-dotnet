@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.101.2] - 2026-12-19
+
+- Repeated calls to `Pause()`, `Stop()`, `Resume()` and `Flush()` now control the effect on each target instance. Previously, a reused call site could invoke the effect body directly.
+
 ## [0.101.1] - 2026-12-19
 
 - Repeated changes to throttled and debounced effects and getters reuse pending deadlines. A throttled effect reuses its subscriptions for the trailing run. Ordinary effects and getters use less memory.

@@ -4504,9 +4504,11 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (receiver == null)
                     throw new NSGetterRuntimeError(NullReferenceMessage, NeoErrorContract.NeoNullReferenceError);
+                // Resolve the override without caching a callable target. A later
+                // control at this site must never inline the effect body.
                 if (FindRowReference(receiver, ctx) is { } row
-                    && ResolveCallTarget(pointer, receiver, ctx) is { } effect)
-                    ctx.client.ControlEffect(row.valueId, effect.memberId, control);
+                    && ResolveFunctionMemberId(pointer, receiver, ctx, out _, out _) is { } memberId)
+                    ctx.client.ControlEffect(row.valueId, memberId, control);
                 result = null;
                 return true;
             }
