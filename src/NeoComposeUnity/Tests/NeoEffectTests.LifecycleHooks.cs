@@ -110,9 +110,10 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { ("plant-new", 1002) }, fixture.recorded);
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void AnUnopenedFieldUsedDuringUnloadLeavesWithItsOwner(bool write)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void UnloadKeepsAnOpenedFieldOnlyWhenTheNewClassUsesIt(bool write, bool keep)
         {
             using Fixture fixture = BuildHooked(plants: 2, onLoad: Array.Empty<Instruction>(),
                 onUnload: write ? new Instruction[] { Assign(KeyOf(This(), "Count"), Literal(7)) } : null,
@@ -125,13 +126,30 @@ namespace NeoCompose.Tests
             plant.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = clone };
             client.pendingFields.Add(plant.id, plant);
             client.StartScriptRuntime();
-            RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
-
-            if (!write)
-                CollectionAssert.AreEqual(new[] { ("plant-1", 2017) }, fixture.recorded);
-            string id = NeoClient.VirtualValueId("plant-1", "count-default");
-            Assert.IsFalse(client.saveValues.ContainsKey(id));
-            Assert.IsNull(client.ResolveValueRow(id));
+            string id = NeoClient.VirtualValueId(plant.id, "count-default");
+            if (keep)
+            {
+                var next = Plant(plant.id, "class-derived-plant");
+                next.value!["Count"] = id;
+                var swap = new NeoWritePlan(client);
+                swap.Set(NeoValueOwnership.Save, Number("plant-1-runs", 9));
+                swap.Set(NeoValueOwnership.Save, next);
+                client.RunTransaction(() =>
+                {
+                    swap.Commit();
+                    Assert.AreEqual(7, fixture.ReadNumber(id));
+                    Assert.AreEqual(9, fixture.RunsOf(plant.id));
+                });
+                Assert.AreEqual(19, fixture.RunsOf(plant.id), "The incoming class's Plain effect adds ten.");
+            }
+            else
+            {
+                RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
+                if (!write)
+                    CollectionAssert.AreEqual(new[] { ("plant-1", 2017) }, fixture.recorded);
+                Assert.IsFalse(client.saveValues.ContainsKey(id));
+                Assert.IsNull(client.ResolveValueRow(id));
+            }
             Assert.IsFalse(client.pendingFields.ContainsKey(plant.id));
         }
 
@@ -226,23 +244,64 @@ namespace NeoCompose.Tests
         [Test]
         public void UnloadCannotPublishAStaleListOverANativeSiblingRemoval()
         {
-            using Fixture fixture = BuildHooked(plants: 2);
+            using Fixture fixture = BuildHooked(plants: 2, onUnload: new Instruction[]
+            {
+                RecordCall(Add(KeyOf(This(), "Count"), Literal(2000))),
+                Assign(KeyOf(This(), "Count"), Literal(7)),
+            });
             var client = fixture.client;
             client.StartScriptRuntime();
+            fixture.recorded.Clear();
             client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
             {
                 ["member-record"] = (_, receiver, args, _) =>
                 {
-                    if (NeoGeneratedTypesSupport.ValueId(receiver) == "plant-0" && Convert.ToInt32(args[0]) == 2000)
+                    var id = NeoGeneratedTypesSupport.ValueId(receiver)!;
+                    int value = Convert.ToInt32(args[0]);
+                    fixture.recorded.Add((id, value));
+                    if (id == "plant-0" && value == 2000)
                         RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
                     return null;
                 },
             });
-            var error = Assert.Throws<InvalidOperationException>(() => RemovePlant(fixture, "plant-0", "plant-derived", "plant-1"));
-            StringAssert.Contains(PlantsListId, error!.Message);
+            client.EnterScriptWrites();
+            try
+            {
+                fixture.WriteNumber("plant-derived-count", "member-count", 12);
+                Assert.IsNotNull(client.PendingScriptWrites);
+                var error = Assert.Throws<InvalidOperationException>(() => RemovePlant(fixture, "plant-0", "plant-derived", "plant-1"));
+                StringAssert.Contains(PlantsListId, error!.Message);
+            }
+            finally { client.ExitScriptWrites(); }
             CollectionAssert.AreEqual(new[] { "plant-derived", "plant-0" }, ((ArrayMemberValue)client.saveValues[PlantsListId]).value);
             Assert.IsFalse(client.saveValues.ContainsKey("plant-1"));
-            Assert.IsTrue(client.saveValues.ContainsKey("plant-0"));
+            Assert.AreEqual(12, fixture.ReadNumber("plant-derived-count"));
+            Assert.AreEqual(7, fixture.ReadNumber("plant-0-count"));
+            CollectionAssert.AreEqual(new[] { ("plant-0", 2000), ("plant-1", 2001), ("plant-0", 1007) }, fixture.recorded);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"), "The surviving plant resumes its effect.");
+        }
+
+        [Test]
+        public void UnloadRefusesAnEditInsideAnUnfinishedCollectionMutation()
+        {
+            using Fixture fixture = BuildHooked(plants: 1);
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            fixture.recorded.Clear();
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch(PlantsListId)!;
+                var error = Assert.Throws<InvalidOperationException>(() => batch.Stage(_ =>
+                {
+                    using (client.ReadCommitted())
+                        RemovePlant(fixture, "plant-0", "plant-derived");
+                }));
+                StringAssert.Contains("collection mutation", error!.Message);
+            }
+            finally { client.ExitScriptWrites(); }
+            Assert.IsEmpty(fixture.recorded);
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
         }
 
         [Test]

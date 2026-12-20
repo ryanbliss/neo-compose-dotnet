@@ -483,7 +483,7 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, out bool isolatedPlacement, out List<EffectInstance>? outgoing,
+        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, ref bool unloading, out bool isolatedPlacement, out bool retry,
             out Dictionary<(NeoValueOwnership ownership, NeoValueOwnership scope, string rootId), NeoChangeListenerMap>? preparedListeners)
         {
 #if NEO_COMPOSE_PROFILING
@@ -506,56 +506,60 @@ namespace NeoCompose.Runtime
             {
                 candidate = isolatedPlacement ? null : PrepareCandidateExpansions(plan);
             }
-            if (candidate is null)
+            if (candidate != null)
             {
-                using (ReadCandidate(plan))
-                {
-                    if (!isolatedPlacement)
-                        ValidateWritePlan(plan);
-                    PrepareListenerMoves(plan);
-                    PrepareCopiedListeners(plan);
-                    preparedListeners = PrepareListenerEntries(plan);
-                    outgoing = isolatedPlacement ? null : OutgoingInstances(plan, null);
-                }
-                isolatedPlacement &= plan.Version == version;
-                return null;
+                // Read parent links before hiding the previous virtual graph.
+                // Preparing ancestors first avoids false cycles from row order.
+                if (candidate.AffectedRoots.Count <= 1)
+                    candidate.ReplayOrder.AddRange(candidate.AffectedRoots);
+                else
+                    using (ReadCandidate(plan))
+                        OrderCandidateRoots(candidate.AffectedRoots, candidate.ReplayOrder);
+                candidateReplay = candidate;
             }
-            // Read parent links before hiding the previous virtual graph. A
-            // containing replay exposes its completed defaults to nested roots.
-            // Preparing ancestors first avoids false cycles caused by row-id order.
-            if (candidate.AffectedRoots.Count <= 1)
-                candidate.ReplayOrder.AddRange(candidate.AffectedRoots);
-            else
-                using (ReadCandidate(plan))
-                    OrderCandidateRoots(candidate.AffectedRoots, candidate.ReplayOrder);
-            candidateReplay = candidate;
             try
             {
                 using (ReadCandidate(plan))
                 {
-#if NEO_COMPOSE_PROFILING
-                    using (ExpandReplayMarker.Auto())
-#endif
+                    if (candidate != null)
                     {
-                        foreach (string id in candidate.ReplayOrder)
-                            PrepareCandidateRoot(id);
+#if NEO_COMPOSE_PROFILING
+                        using (ExpandReplayMarker.Auto())
+#endif
+                        {
+                            foreach (string id in candidate.ReplayOrder)
+                                PrepareCandidateRoot(id);
+                        }
+                        // Private installation has no readers of the new defaults.
+                        if (!candidate.FreshVariant)
+                            candidate.ChangedDefaults = CompareDefaults(candidate);
                     }
-                    // Every fresh default is new. Private installation has no
-                    // readers, and ordinary publication reports every id.
-                    if (!candidate.FreshVariant)
-                        candidate.ChangedDefaults = CompareDefaults(candidate);
-                    ValidateWritePlan(plan);
+                    if (!isolatedPlacement)
+                        ValidateWritePlan(plan);
+
+                    // Listener moves and copy adoption rewrite the plan. Prepare
+                    // them once, after the last hook that changed its inputs.
+                    retry = !isolatedPlacement && candidate?.FreshVariant != true
+                        && UnloadBeforeWrite(plan, candidate, ref unloading);
+                    if (retry)
+                    {
+                        preparedListeners = null;
+                        return candidate;
+                    }
                     PrepareListenerMoves(plan);
                     PrepareCopiedListeners(plan);
                     preparedListeners = PrepareListenerEntries(plan);
-                    outgoing = candidate.FreshVariant ? null : OutgoingInstances(plan, candidate);
+                    isolatedPlacement &= plan.Version == version;
                 }
                 return candidate;
             }
             finally
             {
-                candidate.CloseViews();
-                candidateReplay = null;
+                if (candidate != null)
+                {
+                    candidate.CloseViews();
+                    candidateReplay = null;
+                }
             }
         }
 

@@ -1712,7 +1712,6 @@ namespace NeoCompose.Runtime
         // collects the readers first, into a reused list.
         private readonly List<GetterMemoEntry> memoInvalidationScratch = new();
 
-
         /// <summary>Drops every memoized getter that read one of the changed rows.</summary>
         private void InvalidateGetterMemoForRows(IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed,
             bool heldByScript = false, NeoWritePlan? plan = null)

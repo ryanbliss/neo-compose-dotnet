@@ -149,10 +149,30 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void UnloadBeforeWrite(NeoWritePlan plan, List<EffectInstance> outgoing)
+        // Return true when the hook changed an input and validation must restart.
+        private bool UnloadBeforeWrite(NeoWritePlan plan, CandidateReplay? replay, ref bool unloading)
+        {
+            if (OutgoingInstances(plan, replay) is not { } outgoing)
+                return false;
+            if (plan.BaseRevision < foreignWriteRevision)
+                throw new InvalidOperationException("The data graph changed during candidate validation.");
+            using var live = ReadCommitted();
+            if (!unloading)
+            {
+                HoldGetterChanges();
+                unloading = true;
+            }
+            long revision = WriteRevision;
+            int version = plan.Version;
+            RunUnloadHooks(plan, outgoing);
+            return revision != WriteRevision || version != plan.Version;
+        }
+
+        private void RunUnloadHooks(NeoWritePlan plan, List<EffectInstance> outgoing)
         {
             // Remember only containers the edit replaces or removes. A hook
-            // may change one through a native call or open a field in place.
+            // may replace a container through a native call. Only a private
+            // object can gain fields in place, so track its stored count too.
             List<(NeoValueOwnership store, MemberValue row, int fields)>? containers = null;
             foreach (var pair in plan.Rows)
             {
@@ -170,6 +190,10 @@ namespace NeoCompose.Runtime
             int held = commitsUnderScriptBatch;
             if (scriptWriteBatch is { IsStaging: true })
                 throw new InvalidOperationException("Cannot unload an instance during a collection mutation.");
+            // Only suspend this edit's hold. An enclosing commit still owns
+            // its batch and cannot let the hook publish it underneath it.
+            if (held > 1)
+                throw new InvalidOperationException("Cannot unload an instance during a nested batch commit.");
             commitsUnderScriptBatch = 0;
             EnterScriptWrites();
             try
@@ -183,22 +207,19 @@ namespace NeoCompose.Runtime
                     MarkEffectRow(instance.id);
                     RunDataHook(instance, NeoLifecycleHooks.OnUnload, departure: false);
                 }
-                // A hook reads its own writes through the normal script batch.
-                // Stage scalar edits with the swap, whose later assignments win.
+                // Structural writes can change a container. Check the live
+                // graph before taking any leaves from the caller's batch.
+                if (CommittableScriptWrites is { OnlyLeaves: false })
+                    CommitScriptWrites();
+                CheckContainers();
                 if (CommittableScriptWrites is { OnlyLeaves: true, HeldLeaves: { } leaves } batch)
                 {
                     batch.TakeLeaves();
-                    CheckContainers();
                     foreach (var leaf in leaves)
                         if (!plan.Rows.ContainsKey((leaf.Ownership, leaf.Row.id)))
                             plan.SetLeaf(leaf.Ownership, leaf.Row, leaf.ChangedField, NeoWritePlan.LeafStage.Held);
                     batch.ReturnLeaves(leaves);
                     ParkLeaves(batch);
-                }
-                else
-                {
-                    CommitScriptWrites();
-                    CheckContainers();
                 }
             }
             finally

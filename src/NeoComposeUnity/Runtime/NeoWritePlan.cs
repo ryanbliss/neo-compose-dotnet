@@ -1626,27 +1626,14 @@ namespace NeoCompose.Runtime
             {
                 while (true)
                 {
-                    using var candidate = ValidatePreparedWrite(plan, out bool isolated, out var outgoing, out var listeners);
+                    using var candidate = ValidatePreparedWrite(plan, ref unloading, out bool isolated, out bool retry, out var listeners);
+                    if (retry)
+                    {
+                        plan.Rebase();
+                        continue;
+                    }
                     if (plan.BaseRevision < foreignWriteRevision)
                         throw new InvalidOperationException("The data graph changed during candidate validation.");
-                    if (outgoing != null)
-                    {
-                        if (!unloading)
-                        {
-                            HoldGetterChanges();
-                            unloading = true;
-                        }
-                        long revision = WriteRevision;
-                        int version = plan.Version;
-                        UnloadBeforeWrite(plan, outgoing);
-                        if (revision != WriteRevision || version != plan.Version)
-                        {
-                            // An unload edited an input. Validate against the new
-                            // rows before publishing any prepared expansion.
-                            plan.Rebase();
-                            continue;
-                        }
-                    }
                     return InstallValidatedPlan(plan, candidate, isolated, listeners);
                 }
             }
