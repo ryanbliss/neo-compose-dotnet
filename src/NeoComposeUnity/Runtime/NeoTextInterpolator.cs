@@ -48,7 +48,8 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// A member string's text with the member's variables filled in, or
-        /// its plain template when the text has no tokens. The member keeps
+        /// its plain template when the text has no tokens. A Plain member's
+        /// <paramref name="textId"/> is its literal. The member keeps
         /// each text's parse. A stored row's owner keeps the result, as a
         /// getter's memo does, until something a variable read changes or
         /// the locale does.
@@ -109,16 +110,18 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// The table's parse of <paramref name="textId"/> for the current
-        /// locale. A token the table does not declare fails the read.
+        /// locale. A Plain member's literal is its own text and its own id.
+        /// A token the table does not declare fails the read.
         /// </summary>
         // Out of line, so a read of a parsed text keeps its frame small.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static NeoTextMemo Prepare(NeoClient client, string textId, StringMember member, TextVariableTable table)
         {
             NeoLocalization localization = client.Localization;
-            string text = localization.ResolveTextTemplate(textId);
+            bool plain = member.Format == NeoStringFormatKind.Plain;
+            string text = plain ? textId : localization.ResolveTextTemplate(textId);
             Dictionary<string, NeoTextMemo> memos = table.memos ??= new Dictionary<string, NeoTextMemo>(StringComparer.Ordinal);
-            if (!memos.TryGetValue(textId, out NeoTextMemo? memo) || !ReferenceEquals(memo.template.source, text))
+            if (!memos.TryGetValue(textId, out NeoTextMemo? memo) || (!plain && !ReferenceEquals(memo.template.source, text)))
             {
                 // A failed parse keeps nothing, so every read reports it.
                 var template = Parse(text, textId, table, "member", member.name);

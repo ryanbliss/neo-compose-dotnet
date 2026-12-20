@@ -45,7 +45,7 @@ namespace NeoCompose.Runtime
             if (row?.value == null)
                 return null;
             if (!IsLocalized(member, row))
-                return row.value;
+                return FillsPlain(member, row) ? ResolveVariables(row) : row.value;
             if (member.textVariables == null)
                 return client.Localization.ResolveTextTemplate(row.value);
             return ResolveVariables(row);
@@ -84,7 +84,9 @@ namespace NeoCompose.Runtime
         /// <summary>A string's text where its member declares text variables, which read <paramref name="owner"/>.</summary>
         internal static string? ResolveText(NeoClient client, StringMember member, StringMemberValue row, in NeoTextOwner owner)
         {
-            if (row.value == null || !IsLocalized(member, row))
+            if (row.value == null)
+                return null;
+            if (!IsLocalized(member, row) && !FillsPlain(member, row))
                 return row.value;
             return NeoTextInterpolator.InterpolateMember(client, row.value, member, row, owner);
         }
@@ -92,6 +94,16 @@ namespace NeoCompose.Runtime
         /// <summary>Whether the row's value is a text id, which a read resolves, instead of the text itself.</summary>
         internal static bool IsLocalized(StringMember member, StringMemberValue row) =>
             member.Format != NeoStringFormatKind.Plain && row.neoLocalizationMode != NeoStringLocalizationMode.Literal;
+
+        /// <summary>
+        /// Whether a row <see cref="IsLocalized"/> refuses still fills the
+        /// member's variables: a Plain <c>.RichText</c> literal. A runtime
+        /// write is a Literal and keeps its text as written.
+        /// </summary>
+        internal static bool FillsPlain(StringMember member, StringMemberValue row) =>
+            member.textVariables != null
+            && member.Format == NeoStringFormatKind.Plain
+            && row.neoLocalizationMode != NeoStringLocalizationMode.Literal;
     }
 
     /// <summary>The wrapper of a String member with text variables: it keeps the text it last filled.</summary>
