@@ -142,7 +142,8 @@ namespace NeoCompose.Runtime
             internal bool node;
             internal bool debounce;
             // The value may already have been read again while the original
-            // change is still waiting for an upstream notification.
+            // change is still waiting for an upstream notification. An equal
+            // input leaves the original baseline in place for the next change.
             internal bool delayed;
 
             // An entry that read a grid answers only while no grid change is
@@ -1748,7 +1749,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>Drops every memoized getter that read one of the changed rows.</summary>
         private void InvalidateGetterMemoForRows(IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed,
-            bool heldByScript = false, NeoWritePlan? plan = null)
+            bool heldByScript = false, NeoWritePlan? plan = null, CandidateReplay? replay = null)
         {
             if (NeoScript.NSGetterEvaluator.HasStoredEqualityIndexes(this))
                 foreach (var (ownership, valueId) in changed)
@@ -1764,7 +1765,7 @@ namespace NeoCompose.Runtime
                 // touch it again and replace its options. A failed batch
                 // invalidates provisional reads separately.
                 if (!heldByScript || plan != null && !plan.Options((ownership, valueId)).VisibleLeaf)
-                    InvalidateGetterMemoForRow(valueId);
+                    InvalidateRowReaders(valueId, false, plan, replay);
             }
         }
 
@@ -1775,7 +1776,10 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>Drops every memoized getter that read one row.</summary>
-        internal void InvalidateGetterMemoForRow(string valueId, bool containerChange = false)
+        internal void InvalidateGetterMemoForRow(string valueId, bool containerChange = false) =>
+            InvalidateRowReaders(valueId, containerChange, null, null);
+
+        private void InvalidateRowReaders(string valueId, bool containerChange, NeoWritePlan? plan, CandidateReplay? replay)
         {
             if (!HasReadDependents || !getterMemoEntriesByRow.Remove(valueId, out List<GetterMemoEntry>? entries))
                 return;
@@ -1784,14 +1788,18 @@ namespace NeoCompose.Runtime
             // An effect keeps listening to its last run's reads until it runs
             // again. Timed getters also keep listening between reads, until
             // a change to the receiver itself retires the schedule. A change
-            // to its contents leaves the receiver and its deadline in place.
+            // to its members leaves the receiver and its deadline in place.
+            // A plan reports both ends of a membership change. Check for
+            // a real write only when a timed getter watches its own id.
+            bool MembershipOnly() => containerChange || plan != null && !plan.WritesRow(valueId)
+                && (replay == null || !replay.HiddenVirtualIds.Contains(valueId) && !replay.Values.ContainsKey(valueId));
             int kept = 0;
             for (int i = 0; i < entries.Count; i++)
             {
                 GetterMemoEntry entry = entries[i];
                 if (entry.abandoned)
                     continue;
-                if (entry.key.kind == DependentKind.Effect || (entry.schedule != null && (containerChange || entry.key.rowId != valueId)))
+                if (entry.key.kind == DependentKind.Effect || (entry.schedule != null && (entry.key.rowId != valueId || MembershipOnly())))
                 {
                     memoInvalidationScratch.Add(entry);
                     entries[kept++] = entry;

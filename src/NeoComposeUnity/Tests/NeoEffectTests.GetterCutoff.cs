@@ -128,9 +128,10 @@ namespace NeoCompose.Tests
             Assert.AreEqual(1, fixture.RunsOf("plant-0"));
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void OnlyRetiringTheReceiverEndsTheWait(bool all)
+        [TestCase("membership", 0)]
+        [TestCase("receiver", 1)]
+        [TestCase("all", 1)]
+        public void OnlyRetiringTheReceiverEndsTheWait(string change, int immediate)
         {
             using var fixture = Memo(NeoEffectKind.Debounce);
             var client = fixture.client;
@@ -145,14 +146,23 @@ namespace NeoCompose.Tests
             };
             client.RunTransaction(() =>
             {
-                // A User field write invalidates the field then its container.
                 fixture.WriteNumber("plant-0-count", "member-count", 1);
-                if (all)
+                if (change == "all")
                     client.InvalidateGetterMemo();
                 else
-                    client.InvalidateGetterMemoForRow("plant-0", containerChange: true);
+                {
+                    // Attaching the field invalidates both ids. Only an
+                    // explicit write to the receiver should retire it.
+                    var child = Number("plant-0-count", 2);
+                    child.containerId = "plant-0";
+                    var attach = new NeoWritePlan(client);
+                    attach.Set(NeoValueOwnership.Save, child);
+                    if (change == "receiver")
+                        attach.Set(NeoValueOwnership.Save, Plant("plant-0", "class-plant"));
+                    attach.Commit();
+                }
             });
-            Assert.AreEqual(all ? 1 : 0, heard);
+            Assert.AreEqual(immediate, heard);
             client.AdvanceEffects(3, 0);
             Assert.AreEqual(1, heard);
             Assert.AreEqual(2, fixture.RunsOf("plant-0"));
