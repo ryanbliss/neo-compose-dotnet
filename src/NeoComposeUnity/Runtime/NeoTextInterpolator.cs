@@ -680,13 +680,16 @@ namespace NeoCompose.Runtime
         /// A stored field's string read from <paramref name="receiver"/>:
         /// <c>this</c> is that instance, even when other instances read
         /// the same row, as they do a member's default.
-        /// <paramref name="reader"/> is the context reading the field, if any.
+        /// <paramref name="record"/> is the view of it the field was read
+        /// from, if any, and <paramref name="reader"/> the context reading
+        /// the field.
         /// </summary>
         internal static NeoTextOwner OfReceiver(
             NSGetterEvaluator.RowReference receiver,
+            object? record,
             NeoValueOwnership ownership,
             NSGetterEvaluator.Context? reader = null) =>
-            new(null, null, receiver, null, false, ownership, reader);
+            new(null, null, receiver, record, false, ownership, reader);
 
         /// <summary>
         /// A string whose <c>this</c> is already known, such as an object
@@ -768,20 +771,24 @@ namespace NeoCompose.Runtime
             {
                 var instance = ctx.client.ReadReplayReference(receiver.valueId, ref receiver.node, receiver.ownership) as ObjectMemberValue;
                 identity = instance;
-                // The view the reader holds of the instance: the same
-                // member's, through the same node, so the unwrap is the
-                // record the reader read the field from.
-                return instance is null
-                    ? null
-                    : NSGetterEvaluator.UnwrapRow(instance, ctx, receiver.ownership, receiver.member, receiver.node);
+                if (instance is null)
+                    return null;
+                // The record the reader read the field from, or the same
+                // view: the same member's, through the same node.
+                return thisValue ?? NSGetterEvaluator.UnwrapRow(instance, ctx, receiver.ownership, receiver.member, receiver.node);
             }
             ObjectMemberValue? owner = null;
             NeoValueOwnership ownerOwnership = ownership;
             if (node is not null)
             {
+                if (NodeOwner(node, out ownerOwnership) is { } parentRow)
+                {
+                    // The parent's node unwraps its row through the node's memo, as a getter's receiver does.
+                    identity = parentRow;
+                    return NSGetterEvaluator.UnwrapRow(parentRow, ctx, ownerOwnership, node.parent!.HeldValueNode(parentRow.id));
+                }
                 // A node outside its owner's tree finds the owner its row is stored under.
-                owner = NodeOwner(node, out ownerOwnership)
-                    ?? (node.value is { } nodeRow ? RowOwner(nodeRow, node.ownership, ctx.client, out ownerOwnership) : null);
+                owner = node.value is { } nodeRow ? RowOwner(nodeRow, node.ownership, ctx.client, out ownerOwnership) : null;
             }
             else if (row is not null)
             {
