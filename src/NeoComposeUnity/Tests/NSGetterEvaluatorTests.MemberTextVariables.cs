@@ -78,6 +78,32 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void MemberTextVariables_PlainRichTextFillsItsLiteral()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var note = StringMember("m-template-note", "Note");
+                note.Format = NeoStringFormatKind.Plain;
+                note.textVariables = TextVariables(CompiledVariable("v-name", KeyOf(ThisPointer(), "Name"), StringType));
+                var tag = StringMember("m-template-tag", "Tag");
+                tag.Format = NeoStringFormatKind.Plain;
+                data.members[note.id] = note;
+                data.members[tag.id] = tag;
+                data.classes["class-template"].schema["Note"] = note.id;
+                data.classes["class-template"].schema["Tag"] = tag.id;
+                data.values["v-template-note"] = StringValue("v-template-note", "<b>Hi</b> {{neo-var:v-name}}");
+                data.values["v-template-tag"] = StringValue("v-template-tag", "{{neo-var:v-name}}");
+                ((ObjectMemberValue)data.values["v-template-root"]).value!["Note"] = "v-template-note";
+                ((ObjectMemberValue)data.values["v-template-root"]).value!["Tag"] = "v-template-tag";
+            });
+
+            Assert.AreEqual("<b>Hi</b> Lotus", EvaluateString(client, KeyOf(AssetsRoot(), "Note")), "field read");
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            Assert.AreEqual("<b>Hi</b> Lotus", node.Get<NeoMemberString>("Note").Text, "member wrapper");
+            Assert.AreEqual("{{neo-var:v-name}}", EvaluateString(client, KeyOf(AssetsRoot(), "Tag")), "a Plain member without variables reads its literal");
+        }
+
+        [Test]
         public void MemberTextVariables_OverrideInheritsItsBasesVariables()
         {
             // Override rows as the export writes them: sparse, naming their base.

@@ -15249,8 +15249,14 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx,
             NeoValueOwnership ownership)
         {
-            if (value.value == null || !NeoMemberString.IsLocalized(member, value))
-                return value.value;
+            if (value.value == null)
+                return null;
+            if (!NeoMemberString.IsLocalized(member, value))
+            {
+                if (!NeoMemberString.FillsPlain(member, value))
+                    return value.value;
+                return ResolveStringVariables(value, member, ctx, ownership);
+            }
             if (member.textVariables == null)
                 return ctx.client.Localization.ResolveTextTemplate(value.value);
             return ResolveStringVariables(value, member, ctx, ownership);
