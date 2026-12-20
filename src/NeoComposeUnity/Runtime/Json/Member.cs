@@ -365,6 +365,7 @@ namespace NeoCompose.Runtime.Json
         public bool ShouldSerializeinterfaceId() => ShouldSerializeChainResolvedField("interfaceId");
         public bool ShouldSerializeinterfaceArguments() => ShouldSerializeChainResolvedField("interfaceArguments");
         public bool ShouldSerializeenumId() => ShouldSerializeChainResolvedField("enumId");
+        public bool ShouldSerializetextVariables() => ShouldSerializeChainResolvedField("textVariables");
 
         /// <summary>The resolved requirement used by runtime consumers.</summary>
         [JsonIgnore]
@@ -736,6 +737,14 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         [JsonProperty("searchBy", NullValueHandling = NullValueHandling.Ignore)]
         private NeoMemberSearchByKind? searchBy;
+
+        /// <summary>
+        /// The variables a localized text read through this member fills,
+        /// keyed by variable id; null when it declares none. Its texts hold
+        /// only <c>{{neo-var:id}}</c> tokens. An override inherits its base's.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public TextVariableTable? textVariables;
 
         [JsonIgnore]
         public NeoStringFormatKind Format

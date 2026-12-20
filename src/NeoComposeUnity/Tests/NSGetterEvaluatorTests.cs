@@ -31,7 +31,7 @@ namespace NeoCompose.Tests
     /// happy paths through every pointer kind plus a handful of
     /// runtime-error edge cases.</para>
     /// </summary>
-    public class NSGetterEvaluatorTests
+    public partial class NSGetterEvaluatorTests
     {
         [Test]
         public void SettlingResizedListsKeepsLiveAliasesUntilRemoval()

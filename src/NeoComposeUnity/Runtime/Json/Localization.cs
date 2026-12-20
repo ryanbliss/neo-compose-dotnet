@@ -16,10 +16,30 @@ namespace NeoCompose.Runtime.Json
         public string[] textIds = System.Array.Empty<string>();
 
         /// <summary>Each interpolated text's variables, keyed by text id, then variable id.</summary>
-        public Dictionary<string, Dictionary<string, TextVariable>>? textVariables;
+        public Dictionary<string, TextVariableTable>? textVariables;
         public string mainLocaleFileName = null!;
         public Dictionary<string, string> localeFileNames = new();
         public ProjectLocalizationFormatting formatting = new();
+    }
+
+    /// <summary>
+    /// The variables a text's <c>{{neo-var:id}}</c> tokens name, keyed by
+    /// variable id: one dialogue text's, or every text's of a string member.
+    /// It carries what the runtime builds from them on first read.
+    /// </summary>
+    public sealed class TextVariableTable : Dictionary<string, TextVariable>
+    {
+        /// <summary>A member's parse of each of its texts, by text id.</summary>
+        internal Dictionary<string, NeoTextMemo>? memos;
+
+        /// <summary>The parse in <see cref="memos"/> that was read last.</summary>
+        internal NeoTextMemo? lastMemo;
+
+        /// <summary>
+        /// The scope the joined bodies of its texts run in. They join the
+        /// same expressions, and an expression binds its variables to one layout.
+        /// </summary>
+        internal NeoScript.NeoScriptScopeLayout? layout;
     }
 
     /// <summary>One <c>{{neo-var:id}}</c> token's expression, shared by every locale of its text.</summary>

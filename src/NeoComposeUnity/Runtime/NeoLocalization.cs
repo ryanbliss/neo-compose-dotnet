@@ -39,10 +39,15 @@ namespace NeoCompose.Runtime
         public IReadOnlyCollection<string> LoadedLocales => loadedLocales.Keys;
 
         // Tuple set keys use resolved text and must refresh after locale data changes.
+        // Unique across instances, so a member that clients share can key on it alone.
         internal long Revision
         {
             get; private set;
-        }
+        } = NextRevision();
+
+        private static long lastRevision;
+
+        private static long NextRevision() => System.Threading.Interlocked.Increment(ref lastRevision);
 
         private NeoLocalization(
             ProjectLocalizationExport? export,
@@ -101,7 +106,7 @@ namespace NeoCompose.Runtime
             if (CurrentLocale == resolved)
                 return;
             CurrentLocale = resolved;
-            Revision++;
+            Revision = NextRevision();
         }
 
         public bool LoadLocale(string locale)
@@ -164,16 +169,19 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        /// <summary>Parsed templates of texts with variables, by text id.</summary>
+        /// <summary>Parsed dialogue texts with variables, by text id.</summary>
         internal Dictionary<string, NeoTextTemplate> TextTemplates { get; } = new();
 
         /// <summary>The variables a text's <c>{{neo-var:id}}</c> tokens interpolate, or null when it has none.</summary>
-        internal IReadOnlyDictionary<string, TextVariable>? TextVariables(string textId)
+        internal TextVariableTable? TextVariables(string textId)
         {
             if (export?.textVariables == null)
                 return null;
             return export.textVariables.TryGetValue(textId, out var variables) ? variables : null;
         }
+
+        /// <summary>Texts whose variables are being read, innermost last, with the <c>this</c> each reads.</summary>
+        internal NeoOpenTexts InterpolatingTexts { get; } = new();
 
         public string ResolveTextTemplate(string? textId)
         {
@@ -222,7 +230,7 @@ namespace NeoCompose.Runtime
             if (file == null || string.IsNullOrEmpty(file.locale))
                 return false;
             loadedLocales[file.locale] = file;
-            Revision++;
+            Revision = NextRevision();
             return true;
         }
 

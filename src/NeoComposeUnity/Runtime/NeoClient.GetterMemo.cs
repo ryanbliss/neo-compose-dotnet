@@ -63,6 +63,14 @@ namespace NeoCompose.Runtime
             public override int GetHashCode() => hash;
         }
 
+        // The instance whose string field a read is resolving, from the
+        // field's dispatch to the string's text variables. Armed for one
+        // read: the dispatch arms it, and the resolve takes it. Arming is
+        // a flag because it costs no GC write barrier; the reference stays
+        // until another instance's read replaces it.
+        internal NeoScript.NSGetterEvaluator.RowReference? textReceiver;
+        internal bool textReceiverArmed;
+
         // A class, so a hit hands back one reference: copying a struct of
         // references out of the table costs a GC write barrier per field.
         internal class GetterMemoEntry
