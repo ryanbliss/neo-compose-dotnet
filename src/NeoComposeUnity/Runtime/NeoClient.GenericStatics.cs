@@ -122,6 +122,11 @@ namespace NeoCompose.Runtime
                 BindDialogueRecord(dialogue, DescribeDialogueRecord("Dialogue", dialogue.id, dialogue.name));
             foreach (DialogueGroup group in data.dialogueGroups.Values)
                 BindDialogueRecord(group, DescribeDialogueRecord("Dialogue group", group.id, group.name));
+            if (data.localization?.textVariables is { } textVariables)
+            {
+                foreach (KeyValuePair<string, Dictionary<string, TextVariable>> text in textVariables)
+                    BindDialogueRecord(text.Value, DescribeDialogueRecord("Localized text", text.Key, null));
+            }
             foreach ((string rowId, LookupMember lookup) in genericStaticLookupRows ?? (IEnumerable<(string, LookupMember)>)System.Array.Empty<(string, LookupMember)>())
             {
                 if (!data.values.TryGetValue(rowId, out var row) || row is not ArrayMemberValue { value: { } targets })
@@ -220,7 +225,11 @@ namespace NeoCompose.Runtime
         /// <summary>Code logic and reusable text-variable functions; inline paths are bindings.</summary>
         private static bool IsNeoFlowCode(JObject value)
         {
-            if (value["code"]?.Type != JTokenType.String || value["sourceFunctionId"]?.Type != JTokenType.String)
+            if (value["code"]?.Type != JTokenType.String)
+                return false;
+            if (value["sourceFunction"] is JObject)
+                return true;
+            if (value["sourceFunctionId"]?.Type != JTokenType.String)
                 return false;
             return value["sourceInline"] is not JValue { Type: JTokenType.Boolean } inline || !inline.Value<bool>();
         }
