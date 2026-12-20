@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.101.1] - 2026-12-19
+
+- Repeated changes to throttled and debounced effects and getters reuse pending deadlines. A throttled effect reuses its subscriptions for the trailing run. Ordinary effects and getters use less memory.
+
 ## [0.101.0] - 2026-12-19
 
 - NeoScript effects support throttling and debouncing in seconds, milliseconds or frames. Pause, stop, resume or flush a single instance's effect without delaying other effects.

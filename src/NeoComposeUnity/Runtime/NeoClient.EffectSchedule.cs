@@ -21,6 +21,7 @@ namespace NeoCompose.Runtime
             internal readonly bool usesFrames;
             internal double deadline;
             internal long order;
+            internal int index;
 
             protected Deadline(NeoEffectKind kind, float? seconds, float? milliseconds, int? frames)
             {
@@ -57,6 +58,17 @@ namespace NeoCompose.Runtime
             internal override void Release(NeoClient client) => client.Enqueue(state);
         }
 
+        private sealed class TimedGetterEntry : GetterMemoEntry
+        {
+            internal readonly GetterSchedule timer;
+
+            internal TimedGetterEntry(NSPropertyMember member)
+            {
+                timer = new GetterSchedule(this, member);
+                debounce = member.memo == NeoEffectKind.Debounce;
+            }
+        }
+
         internal sealed class GetterSchedule : Deadline
         {
             internal readonly GetterMemoEntry entry;
@@ -89,9 +101,74 @@ namespace NeoCompose.Runtime
                 NoteGetterBaseline(entry.key, before);
         }
 
-        private SortedSet<Deadline>? frameEffects;
-        private SortedSet<Deadline>? timeEffects;
-        private long effectOrder;
+        // An indexed min-heap keeps one slot per pending deadline. A
+        // debounce slides its existing slot instead of allocating a new node.
+        private sealed class DeadlineQueue
+        {
+            private readonly List<Deadline> items = new();
+            private long nextOrder;
+
+            internal int Count => items.Count;
+            internal Deadline? Min => items.Count == 0 ? null : items[0];
+
+            internal void Schedule(Deadline item)
+            {
+                int index = item.index;
+                if (item.order == 0)
+                {
+                    index = items.Count;
+                    items.Add(item);
+                }
+                item.order = ++nextOrder;
+                Place(index, item);
+            }
+
+            internal void Remove(Deadline item)
+            {
+                int last = items.Count - 1;
+                var tail = items[last];
+                items.RemoveAt(last);
+                item.order = 0;
+                if (item.index != last)
+                    Place(item.index, tail);
+            }
+
+            private void Place(int index, Deadline item)
+            {
+                int start = index;
+                while (index > 0)
+                {
+                    int parent = (index - 1) / 2;
+                    if (items[parent].CompareTo(item) <= 0)
+                        break;
+                    Set(index, items[parent]);
+                    index = parent;
+                }
+                if (index == start)
+                {
+                    while (index < items.Count / 2)
+                    {
+                        int child = index * 2 + 1;
+                        if (child + 1 < items.Count && items[child + 1].CompareTo(items[child]) < 0)
+                            child++;
+                        if (items[child].CompareTo(item) >= 0)
+                            break;
+                        Set(index, items[child]);
+                        index = child;
+                    }
+                }
+                Set(index, item);
+            }
+
+            private void Set(int index, Deadline item)
+            {
+                items[index] = item;
+                item.index = index;
+            }
+        }
+
+        private DeadlineQueue? frameEffects;
+        private DeadlineQueue? timeEffects;
         private bool tickingEffects;
         private double effectSeconds;
         private int effectFrame;
@@ -117,10 +194,11 @@ namespace NeoCompose.Runtime
                 Enqueue(schedule.state);
                 return;
             }
-            // A trailing throttle run is guaranteed. No further change can
-            // move its deadline, so it can drop its subscriptions.
-            if (!schedule.pending && schedule.kind == NeoEffectKind.Throttle)
-                UnsubscribeEffect(schedule.state);
+            // Ignore further invalidations until the guaranteed trailing
+            // run revives these links. Removing every reader from a shared
+            // row one at a time would make a single write quadratic.
+            if (!schedule.pending && schedule.kind == NeoEffectKind.Throttle && schedule.state.dependency is { } entry)
+                ForgetMemoEntry(entry);
             schedule.pending = true;
         }
 
@@ -138,12 +216,10 @@ namespace NeoCompose.Runtime
             {
                 if (schedule.order != 0 && schedule.deadline == now + schedule.interval)
                     return true;
-                CancelDeadline(schedule);
                 schedule.deadline = now + schedule.interval;
             }
-            schedule.order = ++effectOrder;
             var queue = schedule.usesFrames ? frameEffects ??= new() : timeEffects ??= new();
-            queue.Add(schedule);
+            queue.Schedule(schedule);
             if (!tickingEffects && Application.isPlaying)
                 TickEffects();
             return true;
@@ -198,7 +274,6 @@ namespace NeoCompose.Runtime
             if (schedule.order == 0)
                 return;
             (schedule.usesFrames ? frameEffects : timeEffects)!.Remove(schedule);
-            schedule.order = 0;
         }
 
         private async void TickEffects()
@@ -235,12 +310,11 @@ namespace NeoCompose.Runtime
                 ReleaseGetterChanges();
             }
 
-            void ReleaseDue(SortedSet<Deadline>? queue, double now)
+            void ReleaseDue(DeadlineQueue? queue, double now)
             {
                 while (queue?.Min is { } due && due.deadline <= now)
                 {
                     queue.Remove(due);
-                    due.order = 0;
                     due.Release(this);
                 }
             }

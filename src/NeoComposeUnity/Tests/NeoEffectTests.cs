@@ -262,6 +262,101 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void DebouncePreservesTieOrderAfterReschedulingAndCancellation()
+        {
+            using var fixture = Build(7, configure: data =>
+            {
+                var check = (NSFunctionMember)data.members["member-check"];
+                check.Effect = NeoEffectKind.Debounce;
+                check.effectFrames = 3;
+            });
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            fixture.recorded.Clear();
+            for (int i = 0; i < 7; i++)
+                fixture.WriteNumber($"plant-{i}-count", "member-count", 10 + i);
+            client.AdvanceEffects(1, 0);
+            fixture.WriteNumber("plant-0-count", "member-count", 20);
+            fixture.WriteNumber("plant-2-count", "member-count", 22);
+            client.RunTransaction(() => client.ControlEffect("plant-4", "member-check", "Stop"));
+            client.AdvanceEffects(3, 0);
+            CollectionAssert.AreEqual(new[] { "plant-1", "plant-3", "plant-5", "plant-6" },
+                fixture.recorded.ConvertAll(item => item.plant));
+            fixture.recorded.Clear();
+            client.AdvanceEffects(4, 0);
+            CollectionAssert.AreEqual(new[] { ("plant-0", 20), ("plant-2", 22) }, fixture.recorded);
+        }
+
+        [Test]
+        public void TrailingThrottleTracksTheNextWindowAfterASharedWrite()
+        {
+            using var fixture = Scheduled(NeoEffectKind.Throttle, frames: 3);
+            var client = fixture.client;
+            fixture.WriteNumber("value-target", "member-target", 1);
+            fixture.WriteNumber("value-target", "member-target", 2);
+            client.AdvanceEffects(3, 0);
+            fixture.WriteNumber("value-target", "member-target", 3);
+            fixture.WriteNumber("plant-0-count", "member-count", 7);
+            client.AdvanceEffects(6, 0);
+            Assert.AreEqual(4, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(4, fixture.RunsOf("plant-1"));
+            Assert.Contains(("plant-0", 10), fixture.recorded);
+            Assert.Contains(("plant-1", 4), fixture.recorded);
+        }
+
+        [TestCase("Pause")]
+        [TestCase("Stop")]
+        [TestCase("Flush")]
+        public void AControlledTrailingRunHearsTheNextChange(string operation)
+        {
+            using var fixture = Scheduled(NeoEffectKind.Throttle, frames: 3);
+            var client = fixture.client;
+            void Control(string action) =>
+                client.RunTransaction(() => client.ControlEffect("plant-0", "member-check", action));
+
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            Control(operation);
+            if (operation != "Flush")
+            {
+                fixture.WriteNumber("plant-0-count", "member-count", 3);
+                Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+                Control("Resume");
+            }
+            Assert.AreEqual(3, fixture.RunsOf("plant-0"));
+            client.AdvanceEffects(1, 0);
+            fixture.WriteNumber("plant-0-count", "member-count", 4);
+            Assert.AreEqual(3, fixture.RunsOf("plant-0"));
+            client.AdvanceEffects(3, 0);
+            Assert.AreEqual(4, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(("plant-0", 4), fixture.recorded[^1]);
+        }
+
+        [Test]
+        public void TrailingThrottleRechecksItsGetterInTheNextWindow()
+        {
+            using var fixture = Build(1, configure: data =>
+            {
+                AddTotals(data, KeyOf(This(), "Total"));
+                var check = (NSFunctionMember)data.members["member-check"];
+                check.Effect = NeoEffectKind.Throttle;
+                check.effectFrames = 3;
+            });
+            fixture.client.StartScriptRuntime();
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            fixture.WriteNumber("plant-0-count", "member-count", 3);
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            fixture.client.AdvanceEffects(3, 0);
+            Assert.AreEqual(3, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(("plant-0", 3), fixture.recorded[^1]);
+            fixture.WriteNumber("plant-0-count", "member-count", 4);
+            fixture.client.AdvanceEffects(6, 0);
+            Assert.AreEqual(4, fixture.RunsOf("plant-0"));
+            Assert.AreEqual(("plant-0", 4), fixture.recorded[^1]);
+        }
+
+        [Test]
         public void OmittedDurationWaitsOneTickAndUnloadingCancelsTheRun()
         {
             using var fixture = Scheduled(NeoEffectKind.Debounce);

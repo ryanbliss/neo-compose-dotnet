@@ -65,10 +65,11 @@ namespace NeoCompose.Runtime
 
         // A class, so a hit hands back one reference: copying a struct of
         // references out of the table costs a GC write barrier per field.
-        internal sealed class GetterMemoEntry
+        internal class GetterMemoEntry
         {
+            internal GetterSchedule? schedule => (this as TimedGetterEntry)?.timer;
+
             // Only mutable vector results need a fresh value on each memo hit.
-            internal GetterSchedule? schedule;
             internal bool copyScalar;
             internal object? ReadScalar() => copyScalar ? NeoScript.NSGetterEvaluator.GetterScalarCopy(scalar) : scalar;
             public object? scalar;
@@ -138,13 +139,39 @@ namespace NeoCompose.Runtime
             internal long visitedInReplay;
             internal int depGeneration;
             internal bool suspect;
-            internal bool verifying;
             internal bool node;
-            internal bool debounce;
+
+            // Keep the entry flags in one byte on ordinary entries.
+            [Flags]
+            private enum EntryFlags : byte
+            {
+                Checking = 1,
+                Debounce = 2,
+                Delayed = 4,
+            }
+
+            private EntryFlags flags;
+            internal bool verifying
+            {
+                get => (flags & EntryFlags.Checking) != 0;
+                set => SetFlag(EntryFlags.Checking, value);
+            }
+            internal bool debounce
+            {
+                get => (flags & EntryFlags.Debounce) != 0;
+                set => SetFlag(EntryFlags.Debounce, value);
+            }
             // The value may already have been read again while the original
             // change is still waiting for an upstream notification. An equal
             // input leaves the original baseline in place for the next change.
-            internal bool delayed;
+            internal bool delayed
+            {
+                get => (flags & EntryFlags.Delayed) != 0;
+                set => SetFlag(EntryFlags.Delayed, value);
+            }
+
+            private void SetFlag(EntryFlags flag, bool value) =>
+                flags = value ? flags | flag : flags & ~flag;
 
             // An entry that read a grid answers only while no grid change is
             // pending: a write can move the grid's indexes before the change
@@ -1328,10 +1355,7 @@ namespace NeoCompose.Runtime
             if (capture.edges && !node)
                 ForwardReads(capture);
             GetterValueSnapshot nodeValue = node ? SnapshotGetterValue(key.memberId, scalar, row, list) : default;
-            GetterMemoEntry dependent = IndexDependent(key, entry, capture);
-            if (property?.memo is NeoEffectKind.Throttle or NeoEffectKind.Debounce)
-                dependent.schedule ??= new GetterSchedule(dependent, property);
-            dependent.debounce = property?.memo == NeoEffectKind.Debounce;
+            GetterMemoEntry dependent = IndexDependent(key, entry, capture, property);
             dependent.evaluationId = capture.id;
             if (!ReferenceEquals(dependent, entry))
                 getterMemo[key] = dependent;
@@ -1355,7 +1379,7 @@ namespace NeoCompose.Runtime
         /// Indexes a capture's reads, keeping existing subscriptions when possible.
         /// The returned entry owns the capture's read lists.
         /// </summary>
-        private GetterMemoEntry IndexDependent(GetterMemoKey key, GetterMemoEntry? previous, GetterCaptureFrame capture)
+        private GetterMemoEntry IndexDependent(GetterMemoKey key, GetterMemoEntry? previous, GetterCaptureFrame capture, NSPropertyMember? property = null)
         {
             IdBuffer? reads = capture.reads;
             if (reads is { Count: 0 })
@@ -1375,7 +1399,11 @@ namespace NeoCompose.Runtime
             {
                 if (previous is not null)
                     AbandonMemoEntry(previous);
-                entry = new GetterMemoEntry { key = key, reads = reads };
+                entry = property?.memo is NeoEffectKind.Throttle or NeoEffectKind.Debounce
+                    ? new TimedGetterEntry(property)
+                    : new GetterMemoEntry();
+                entry.key = key;
+                entry.reads = reads;
                 // An effect depends on what it read alone (P97 §3.1).
                 if (key.kind == DependentKind.Getter)
                     IndexRowReader(key.rowId, entry);
@@ -1921,7 +1949,12 @@ namespace NeoCompose.Runtime
                 {
                     GetterMemoEntry entry = memoInvalidationScratch[i];
                     if (entry.key.kind == DependentKind.Effect)
-                        QueueEffect(entry.key);
+                    {
+                        // A forgotten effect already owes a run. Only a
+                        // debounce can still move its deadline.
+                        if (!entry.forgotten || entry.debounce)
+                            QueueEffect(entry.key);
+                    }
                     else if (!entry.abandoned && entry.schedule is { } schedule)
                         InvalidateScheduledGetter(schedule);
                     else
