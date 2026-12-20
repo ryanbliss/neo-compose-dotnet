@@ -69,6 +69,8 @@ namespace NeoCompose.Runtime
         // a flag because it costs no GC write barrier; the reference stays
         // until another instance's read replaces it.
         internal NeoScript.NSGetterEvaluator.RowReference? textReceiver;
+        // The record the read took the field from, which the variables read as `this`.
+        internal object? textReceiverThis;
         internal bool textReceiverArmed;
 
         // A class, so a hit hands back one reference: copying a struct of

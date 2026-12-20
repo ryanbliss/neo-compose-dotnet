@@ -7281,6 +7281,8 @@ namespace NeoCompose.Runtime.NeoScript
             NeoClient client = ctx.client;
             if (!ReferenceEquals(client.textReceiver, receiverRef))
                 client.textReceiver = receiverRef;
+            if (!ReferenceEquals(client.textReceiverThis, record))
+                client.textReceiverThis = record;
             client.textReceiverArmed = receiverRef is not null;
             try
             {
@@ -15278,7 +15280,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 client.textReceiverArmed = false;
                 return NeoTextInterpolator.InterpolateMember(
-                    client, value.value!, member, value, NeoTextOwner.OfReceiver(client.textReceiver!, ownership, ctx));
+                    client, value.value!, member, value, NeoTextOwner.OfReceiver(client.textReceiver!, client.textReceiverThis, ownership, ctx));
             }
             return NeoTextInterpolator.InterpolateMember(client, value.value!, member, value, NeoTextOwner.OfRow(value, ownership, ctx));
         }
