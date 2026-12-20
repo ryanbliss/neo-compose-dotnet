@@ -305,6 +305,34 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void UnloadInACommitCallbackCannotPublishTheEnclosingScriptsWrites()
+        {
+            using Fixture fixture = BuildHooked(plants: 1);
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            fixture.recorded.Clear();
+            client.EnterScriptWrites();
+            try
+            {
+                fixture.WriteNumber("plant-derived-count", "member-count", 12);
+                var pending = client.PendingScriptWrites;
+                Assert.IsNotNull(pending);
+                var edit = new NeoWritePlan(client);
+                edit.Set(NeoValueOwnership.Save, Plant("plant-0", "class-plant"));
+                edit.AfterCommit(() => RemovePlant(fixture, "plant-0", "plant-derived"));
+
+                var error = Assert.Throws<InvalidOperationException>(() => edit.Commit());
+                StringAssert.Contains("nested batch commit", error!.Message);
+                Assert.AreSame(pending, client.PendingScriptWrites);
+                Assert.AreEqual(0, ((NumberMemberValue)client.saveValues["plant-derived-count"]).value);
+                Assert.IsTrue(client.saveValues.ContainsKey("plant-0"));
+            }
+            finally { client.ExitScriptWrites(); }
+            Assert.IsEmpty(fixture.recorded);
+            Assert.AreEqual(12, fixture.ReadNumber("plant-derived-count"));
+        }
+
+        [Test]
         public void AClassSwapRunsTheOldOnUnloadThenTheNewOnLoad()
         {
             // class DerivedPlant : Plant { override void OnLoad() { Record(this.Count + 3000); } }
