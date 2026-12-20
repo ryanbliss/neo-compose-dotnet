@@ -31,7 +31,8 @@ namespace NeoCompose.Runtime
             // The last run's reads, indexed under the effect's key.
             internal GetterMemoEntry? dependency;
             internal int drain;
-            internal int runs;
+            // Saturates at EffectRunsPerDrain + 1, alongside the queue flags.
+            internal ushort runs;
             internal bool queued;
             internal bool stopped;
             internal EffectSchedule? schedule;
