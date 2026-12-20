@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.102.0] - 2026-12-20
+
+- Dialogue text reads its variables from the localized text it fills, in the manifest's `localization.textVariables`, instead of from the dialogue node or option. Localized reads reuse the locale fallback chain, and each text's parse is cached.
+- A Localized string field can declare text variables. Reading it fills each `{{neo-var:<id>}}` token with the instance it's read through as `this`. An override adds its variables to its base's.
+- A Plain `.RichText` field with text variables fills its tokens on read. A runtime write stores the text as written.
+- A text's variables receive their owner the way a getter receives its receiver. Reading a string with variables is faster than a getter that fills a template with `Replace`, and on par with one that concatenates.
+
 ## [0.101.2] - 2026-12-19
 
 - Repeated calls to `Pause()`, `Stop()`, `Resume()` and `Flush()` now control the effect on each target instance. Previously, a reused call site could invoke the effect body directly.
