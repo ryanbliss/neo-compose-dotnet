@@ -431,6 +431,12 @@ namespace NeoCompose.Runtime
                 commitsUnderScriptBatch--;
                 batch.ReturnLeaves(leaves);
             }
+            ParkLeaves(batch);
+            return true;
+        }
+
+        private void ParkLeaves(NeoWriteBatch batch)
+        {
             // A native read can settle the last leaf before script exit.
             // Only release a successfully drained batch, after callbacks had
             // the chance to stage more writes or start their own batch.
@@ -443,7 +449,6 @@ namespace NeoCompose.Runtime
                 }
                 spareLeaves ??= batch;
             }
-            return true;
         }
 
         /// <summary>

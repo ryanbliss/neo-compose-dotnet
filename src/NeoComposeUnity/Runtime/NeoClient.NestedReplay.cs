@@ -26,11 +26,11 @@ namespace NeoCompose.Runtime
             children.Add(boundary.Root.id);
         }
 
-        private void ClearNestedReplayBoundary(string rootId)
+        private void ClearNestedReplayBoundary(string rootId, bool planned)
         {
             if (nestedReplayRootsByOwner.Remove(rootId, out var children))
                 foreach (string child in NeoCollections.Snapshot(children))
-                    ClearVirtualInstanceRoot(child);
+                    ClearVirtualInstanceRoot(child, planned: planned);
             if (nestedReplayBoundaries.Remove(rootId, out var boundary)
                 && nestedReplayRootsByOwner.TryGetValue(boundary.OwnerRootId, out var siblings))
             {

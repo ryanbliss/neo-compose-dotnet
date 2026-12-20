@@ -110,22 +110,25 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { ("plant-new", 1002) }, fixture.recorded);
         }
 
-        [Test]
-        public void OnUnloadCanReadAnUnopenedFieldWithoutWritingItBackIntoSave()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AnUnopenedFieldUsedDuringUnloadLeavesWithItsOwner(bool write)
         {
-            using Fixture fixture = BuildHooked(plants: 2);
+            using Fixture fixture = BuildHooked(plants: 2, onLoad: Array.Empty<Instruction>(),
+                onUnload: write ? new Instruction[] { Assign(KeyOf(This(), "Count"), Literal(7)) } : null,
+                configure: data => ((NSFunctionMember)data.members["member-check"]).Effect = NeoEffectKind.None);
             var client = fixture.client;
-            client.StartScriptRuntime();
-            fixture.recorded.Clear();
             var plant = (ObjectMemberValue)client.saveValues["plant-1"];
             plant.value!.Remove("Count");
             var clone = new NeoClient.FlatClone(plant, 1);
             clone.Fields[0] = ("Count", "count-default", new NumberMemberValue { value = 17 });
             plant.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = clone };
             client.pendingFields.Add(plant.id, plant);
+            client.StartScriptRuntime();
             RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
 
-            CollectionAssert.AreEqual(new[] { ("plant-1", 2017) }, fixture.recorded);
+            if (!write)
+                CollectionAssert.AreEqual(new[] { ("plant-1", 2017) }, fixture.recorded);
             string id = NeoClient.VirtualValueId("plant-1", "count-default");
             Assert.IsFalse(client.saveValues.ContainsKey(id));
             Assert.IsNull(client.ResolveValueRow(id));
@@ -144,22 +147,102 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { ("plant-1", 2001) }, fixture.recorded);
             Assert.IsFalse(
                 fixture.client.TryGetValue(NeoValueOwnership.Save, "plant-1-count", out _),
-                "The drain dropped the departed rows.");
+                "The removal dropped the old rows.");
         }
 
         [Test]
-        public void AHookWriteToItsRemovedInstanceFailsAndLogs()
+        public void UnloadReadsItsOwnWriteBeforeRemoval()
         {
-            // void OnUnload() { this.Runs = 7; }
-            using Fixture fixture = BuildHooked(plants: 1, onUnload: new Instruction[] { Assign(KeyOf(This(), "Runs"), Literal(7)) });
+            using Fixture fixture = BuildHooked(plants: 1, onUnload: new Instruction[]
+            {
+                Assign(KeyOf(This(), "Runs"), Literal(7)),
+                RecordCall(KeyOf(This(), "Runs")),
+            });
             fixture.client.StartScriptRuntime();
-
-            LogAssert.Expect(LogType.Exception, new Regex("left the data"));
+            fixture.recorded.Clear();
             RemovePlant(fixture, "plant-0", "plant-derived");
+            CollectionAssert.AreEqual(new[] { ("plant-0", 7) }, fixture.recorded);
+            Assert.IsNull(fixture.client.ResolveValueRow("plant-0-runs"));
+        }
 
-            Assert.IsFalse(
-                fixture.client.TryGetValue(NeoValueOwnership.Save, "plant-0-runs", out _),
-                "The failed write restored nothing.");
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        public void SwapOverwritesOnlyTheFieldsItSetsAfterUnload(bool callNative, bool held)
+        {
+            var unload = new List<Instruction>
+            {
+                Assign(KeyOf(This(), "Count"), Literal(7)),
+                Assign(KeyOf(This(), "Runs"), Add(KeyOf(This(), "Count"), Literal(1))),
+            };
+            if (callNative)
+                unload.Add(RecordCall(KeyOf(This(), "Count")));
+            using Fixture fixture = BuildHooked(plants: 1, onUnload: unload.ToArray(), onLoad: new Instruction[]
+            {
+                RecordCall(KeyOf(This(), "Count")),
+                RecordCall(KeyOf(This(), "Runs")),
+            }, configure: data => ((NSFunctionMember)data.members["member-check"]).Effect = NeoEffectKind.None);
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            fixture.recorded.Clear();
+            client.RunTransaction(() =>
+            {
+                long revision = client.WriteRevision;
+                if (held)
+                    client.EnterScriptWrites();
+                try
+                {
+                    if (held)
+                    {
+                        Assert.IsTrue(client.TryGetMember("member-count", out var count));
+                        Assert.IsTrue(client.TryWriteLeaf(NeoValueOwnership.Save, Number("plant-derived-count", 12), count!, "value"));
+                        Assert.IsNotNull(client.PendingScriptWrites);
+                    }
+                    var swap = new NeoWritePlan(client);
+                    swap.Set(NeoValueOwnership.Save, Number("plant-0-count", 9));
+                    swap.Set(NeoValueOwnership.Save, Plant("plant-0", "class-derived-plant"));
+                    swap.Commit();
+                }
+                finally
+                {
+                    if (held)
+                        client.ExitScriptWrites();
+                }
+                if (held)
+                    Assert.AreEqual(12, ((NumberMemberValue)client.saveValues["plant-derived-count"]).value);
+                // A native call must see the hook's intermediate writes.
+                Assert.AreEqual(revision + (callNative ? 2 : 1), client.WriteRevision);
+                if (callNative)
+                    CollectionAssert.AreEqual(new[] { ("plant-0", 7) }, fixture.recorded);
+                else
+                    Assert.IsEmpty(fixture.recorded);
+                Assert.IsFalse(client.IsDeparted("plant-0"));
+            });
+            CollectionAssert.AreEqual(callNative
+                ? new[] { ("plant-0", 7), ("plant-0", 9), ("plant-0", 8) }
+                : new[] { ("plant-0", 9), ("plant-0", 8) }, fixture.recorded);
+        }
+
+        [Test]
+        public void UnloadCannotPublishAStaleListOverANativeSiblingRemoval()
+        {
+            using Fixture fixture = BuildHooked(plants: 2);
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+            {
+                ["member-record"] = (_, receiver, args, _) =>
+                {
+                    if (NeoGeneratedTypesSupport.ValueId(receiver) == "plant-0" && Convert.ToInt32(args[0]) == 2000)
+                        RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
+                    return null;
+                },
+            });
+            var error = Assert.Throws<InvalidOperationException>(() => RemovePlant(fixture, "plant-0", "plant-derived", "plant-1"));
+            StringAssert.Contains(PlantsListId, error!.Message);
+            CollectionAssert.AreEqual(new[] { "plant-derived", "plant-0" }, ((ArrayMemberValue)client.saveValues[PlantsListId]).value);
+            Assert.IsFalse(client.saveValues.ContainsKey("plant-1"));
+            Assert.IsTrue(client.saveValues.ContainsKey("plant-0"));
         }
 
         [Test]
@@ -251,7 +334,7 @@ namespace NeoCompose.Tests
             });
             Assert.AreEqual(2, fixture.RunsOf("plant-0"));
 
-            // The effect ran while plant-1 was held for unload. A flat copy of
+            // The effect ran after plant-1 left. A flat copy of
             // Total's inputs would run it again when those inputs cancel out.
             client.RunTransaction(() =>
             {
@@ -264,7 +347,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void EqualLiveInputDuringUnloadKeepsOnlyTheEffectsAnswer()
+        public void EqualLiveInputAfterRemovalKeepsTheGetterAndEffect()
         {
             using Fixture fixture = BuildHooked(plants: 2, configure: data =>
                 AddTotals(data, KeyOf(RootSave("Watcher"), "Seen")));
@@ -284,20 +367,18 @@ namespace NeoCompose.Tests
                 client.InvalidateGetterMemoForRow("value-signal");
                 Assert.IsTrue(shared.suspect);
 
-                // The same number now depends on the absence of a removed row.
-                // Hooks can still see the old row, but effects only see live rows.
+                // The live answer now depends on the absence of a removed row.
                 var previous = client.BeginGetterReadCapture();
                 client.NoteRowRead("plant-1-count");
-                var replacement = client.MemoizeGetter(inner, answer, null, client.EndGetterReadCapture(previous))!;
-                Assert.That(replacement.departedView, Is.EqualTo(NeoClient.DepartedReads.None));
-                Assert.IsNull(client.FindMemoizedGetter(outer));
+                client.MemoizeGetter(inner, answer, null, client.EndGetterReadCapture(previous));
+                Assert.AreSame(shared, client.FindMemoizedGetter(outer));
             });
             Assert.AreEqual(1, fixture.RunsOf("plant-0"));
         }
 
         [TestCase(false)]
         [TestCase(true)]
-        public void AnAnswerFromDepartedRowsNeverReachesTheReplacement(bool nested)
+        public void UnloadAndLoadReadTheirOwnFieldsAcrossAClassSwap(bool nested)
         {
             // class Plant { int Tally => this.Count + 100;
             //   void OnUnload() { Record(this.Tally + 2000); } }
@@ -340,7 +421,7 @@ namespace NeoCompose.Tests
             swap.Commit();
 
             CollectionAssert.AreEqual(new[] { ("plant-0", 2100), ("plant-0", 3105) }, fixture.recorded);
-            Assert.IsNull(fixture.client.FindMemoizedGetter(key), "The departed answers left with the departed rows.");
+            Assert.AreEqual(105, Convert.ToInt32(fixture.client.FindMemoizedGetter(key)!.scalar));
             var plant = new NeoMemberClassWritable(fixture.client, "member-plant-entry", "plant-0", NeoValueOwnership.Save);
             Assert.AreEqual(105, Convert.ToInt32(plant.Get<NeoMemberNSProperty>("Tally").Compute("plant-0").value));
         }

@@ -11,10 +11,8 @@ namespace NeoCompose.Runtime
 {
     public partial class NeoClient
     {
-        // P98 §2.4: while some class has a departure hook, a mutation that
-        // removes a row, or replaces an object row with another class, first
-        // keeps the id's rows as a departed node. Lifecycle hooks in the drain
-        // at that boundary read through them, and the drain drops them.
+        // Data hooks run on the live graph before a plan publishes. Renderer
+        // callbacks and partition teardown can still arrive after removal.
 
         internal enum DepartedReads
         {
@@ -46,7 +44,10 @@ namespace NeoCompose.Runtime
         private readonly List<NeoValueNode> heldReplacements = new();
         private DepartedReads departedReads;
 
-        private bool KeepsDepartedRows => scriptRuntimeStarted && (schemaHooks & NeoLifecycleHooks.Departure) != 0;
+        private bool NeedsRendererRows => scriptRuntimeStarted && (pendingUnityEvents.Count != 0
+            || (schemaHooks & (NeoLifecycleHooks.OnDisable | NeoLifecycleHooks.OnDestroy)) != 0);
+
+        private bool KeepsDepartedRows => NeedsRendererRows || scriptRuntimeStarted && (schemaHooks & NeoLifecycleHooks.OnUnload) != 0;
 
         /// <summary>
         /// Keeps the rows at <paramref name="id"/> before a mutation sets
@@ -67,7 +68,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         private void NoteDepartures(NeoWritePlan plan)
         {
-            if (!KeepsDepartedRows)
+            if (!NeedsRendererRows)
                 return;
             foreach (var pair in plan.Rows)
             {
@@ -80,7 +81,7 @@ namespace NeoCompose.Runtime
 
         // The virtual default has already left the index. Any remaining
         // overlay or authored value continues to answer reads of this id.
-        private bool RetireVirtualNode(string id, in RowSlot removed)
+        private bool RetireVirtualNode(string id, in RowSlot removed, bool retain)
         {
             if (removed.node is { } node)
             {
@@ -90,8 +91,8 @@ namespace NeoCompose.Runtime
                 }
                 ReleaseValueNode(node);
             }
-            else if (departedNodes.ContainsKey(id) || saveData.values.ContainsKey(id) || sessionData.values.ContainsKey(id)
-                || data.values.ContainsKey(id) || userSource.userData.values.ContainsKey(id))
+            if (!retain || removed.node == null && (saveData.values.ContainsKey(id) || sessionData.values.ContainsKey(id)
+                || data.values.ContainsKey(id) || userSource.userData.values.ContainsKey(id)))
                 return true;
             if (removed.row is { IsRemoved: false } row && departedNodes.TryAdd(id, (null, null, row, removed.owner)))
                 CaptureDepartedClass(id, row);
@@ -270,7 +271,6 @@ namespace NeoCompose.Runtime
                 if (ReferenceEquals(ExistingValueNode(node.id), node))
                     node.live = true;
             heldReplacements.Clear();
-            ForgetDepartedViewGetters();
         }
     }
 }

@@ -483,7 +483,7 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, out bool isolatedPlacement,
+        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, out bool isolatedPlacement, out List<EffectInstance>? outgoing,
             out Dictionary<(NeoValueOwnership ownership, NeoValueOwnership scope, string rootId), NeoChangeListenerMap>? preparedListeners)
         {
 #if NEO_COMPOSE_PROFILING
@@ -515,6 +515,7 @@ namespace NeoCompose.Runtime
                     PrepareListenerMoves(plan);
                     PrepareCopiedListeners(plan);
                     preparedListeners = PrepareListenerEntries(plan);
+                    outgoing = isolatedPlacement ? null : OutgoingInstances(plan, null);
                 }
                 isolatedPlacement &= plan.Version == version;
                 return null;
@@ -547,6 +548,7 @@ namespace NeoCompose.Runtime
                     PrepareListenerMoves(plan);
                     PrepareCopiedListeners(plan);
                     preparedListeners = PrepareListenerEntries(plan);
+                    outgoing = candidate.FreshVariant ? null : OutgoingInstances(plan, candidate);
                 }
                 return candidate;
             }
@@ -706,7 +708,7 @@ namespace NeoCompose.Runtime
                 retainLinks = replacement is not null && candidate.AffectedRoots.Count == 1
                     && candidate.Expansions.Count == 1 && replacement.Nested.Count == 0
                     && replacement.Boundary is null;
-                ClearVirtualInstanceRoot(root, replacement, retainLinks);
+                ClearVirtualInstanceRoot(root, replacement, retainLinks, planned: true);
             }
             // Candidate expansions already include their nested boundaries.
             foreach (PreparedVirtualExpansion expansion in candidate.Expansions.Values)
@@ -714,7 +716,7 @@ namespace NeoCompose.Runtime
                 if (candidate.RehomedRoots.Contains(expansion.Root.id))
                     InstallRehomedExpansion(expansion);
                 else
-                    InstallVirtualExpansion(expansion, includeNested: false, changed: changed, retainLinks: retainLinks);
+                    InstallVirtualExpansion(expansion, includeNested: false, changed: changed, retainLinks: retainLinks, planned: true);
                 // Installation owns the entries. Both a fresh replay and a
                 // move can release the temporary indexes now.
                 if (preparedVariant == null)

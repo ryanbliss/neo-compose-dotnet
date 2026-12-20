@@ -10,7 +10,7 @@
 - Stored set membership reuses the primitive index maintained by writes. Tracked reads still observe the entries they depend on.
 - Reading one reference on a temporary object resolves the selected ID without building a collection.
 - Script field and collection reads reuse the visibility check made when resolving each row. Pending and committed values share dependency tracking.
-- Getters and effects keep sharing dependencies while unrelated rows await unload. Results that read removed rows remain scoped to their lifecycle callback.
+- Removing, detaching or replacing a placed instance runs `OnUnload` while it can still read its live fields and neighbors. Pending scalar writes join the edit. Incoming assignments win on fields both set, and `OnLoad` sees the final values. A native call may publish intermediate writes. If it replaces the same container, the SDK rejects the stale edit.
 - Repeated class and interface tests reuse the result for the current class during tracked reads. Replacing a row at the same ID still changes the answer.
 - Repeated collection edits use the field’s storage even when its owner lives in another store. Sparse booleans and copied scalar fields can share a script publication.
 - Getter lookups can share a receiver cache even when their hashes collide. Rechecking a getter dependency reuses an idle execution context. Dictionary iteration builds the runtime type of a key-value pair only when requested.

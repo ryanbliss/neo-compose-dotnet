@@ -1281,8 +1281,8 @@ namespace NeoCompose.Tests
             {
                 if (withDeparture)
                 {
-                    // An unrelated removed row remains available to lifecycle hooks
-                    // until this transaction's effects finish draining.
+                    // An unrelated removal in a schema with unload hooks must
+                    // not postpone the new subscription.
                     var removal = new NeoWritePlan(fixture.client);
                     removal.Remove(NeoValueOwnership.Save, "temporary-row");
                     removal.Commit();

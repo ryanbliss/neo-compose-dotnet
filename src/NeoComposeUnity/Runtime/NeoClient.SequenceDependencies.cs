@@ -112,10 +112,7 @@ namespace NeoCompose.Runtime
             return group;
         }
 
-        // Removed rows can wait for a lifecycle hook until the end of the
-        // transaction. Ordinary readers still see the current grid and rows.
-        private bool TracksCommittedSequences => CanMemoizeGetters && gridChangesPending == 0
-            && (departedReads == DepartedReads.None || departedNodes.Count == 0);
+        private bool TracksCommittedSequences => CanMemoizeGetters && gridChangesPending == 0;
 
         internal bool CanReplaySequence => TracksCommittedSequences && !CapturesValueReads;
 
@@ -127,7 +124,7 @@ namespace NeoCompose.Runtime
             // need to see deferred placements before reusing a yield.
             if (entry.readsGrid && PendingGridRead(entry))
                 CommitScriptWritesForGrid();
-            return !entry.forgotten && !entry.suspect && SharesDepartedView(entry);
+            return !entry.forgotten && !entry.suspect;
         }
 
         internal GetterMemoEntry? SequenceEntry(GetterMemoKey key) =>

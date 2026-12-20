@@ -1410,7 +1410,7 @@ namespace NeoCompose.Runtime
                 return false;
             if (detach)
             {
-                if (previous.containerId == null || previous is not ObjectMemberValue prior || row is not ObjectMemberValue next
+                if (previous.containerId == null || HasUnloadHook(row.id) || previous is not ObjectMemberValue prior || row is not ObjectMemberValue next
                     || !ReferenceEquals(prior.Materialized, next.Materialized) || values.ContainsKey(row.id)
                     || !Detaches(plan, row.id, row) || row.containerId != null
                     || previous.classId != row.classId || previous.mapKey != row.mapKey)
@@ -1452,7 +1452,7 @@ namespace NeoCompose.Runtime
                 || previous.containerId != listId || !saveContainerByRow.TryGetValue(id, out var parent) || parent != listId
                 || values.ContainsKey(id) || NeoScript.NSGetterEvaluator.ObservesEquality(this, save, id)
                 || NeoScript.NSGetterEvaluator.ObservesEquality(this, save, listId)
-                || !NeoScript.NSGetterEvaluator.HasClassAliases(context, save, id) || !cache.DetachOne(plan, id, listId, out var removal))
+                || !NeoScript.NSGetterEvaluator.HasClassAliases(context, save, id) || HasUnloadHook(id) || !cache.DetachOne(plan, id, listId, out var removal))
                 return false;
             ThrowIfUserWrite(save);
             ThrowIfDepartedWrite(id);
@@ -1621,9 +1621,45 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("The data graph changed while this write was being prepared.");
             // An unsupported revision fails before anything commits.
             NeoSaveFormat.RequireSupported(plan.RequiredSaveFormatRevision);
-            using CandidateReplay? preparedExpansions = ValidatePreparedWrite(plan, out bool isolatedPlacement, out var preparedListeners);
-            if (plan.BaseRevision < foreignWriteRevision)
-                throw new InvalidOperationException("The data graph changed during candidate validation.");
+            bool unloading = false;
+            try
+            {
+                while (true)
+                {
+                    using var candidate = ValidatePreparedWrite(plan, out bool isolated, out var outgoing, out var listeners);
+                    if (plan.BaseRevision < foreignWriteRevision)
+                        throw new InvalidOperationException("The data graph changed during candidate validation.");
+                    if (outgoing != null)
+                    {
+                        if (!unloading)
+                        {
+                            HoldGetterChanges();
+                            unloading = true;
+                        }
+                        long revision = WriteRevision;
+                        int version = plan.Version;
+                        UnloadBeforeWrite(plan, outgoing);
+                        if (revision != WriteRevision || version != plan.Version)
+                        {
+                            // An unload edited an input. Validate against the new
+                            // rows before publishing any prepared expansion.
+                            plan.Rebase();
+                            continue;
+                        }
+                    }
+                    return InstallValidatedPlan(plan, candidate, isolated, listeners);
+                }
+            }
+            finally
+            {
+                if (unloading)
+                    ReleaseGetterChanges();
+            }
+        }
+
+        private bool InstallValidatedPlan(NeoWritePlan plan, CandidateReplay? preparedExpansions, bool isolatedPlacement,
+            Dictionary<(NeoValueOwnership ownership, NeoValueOwnership scope, string rootId), NeoChangeListenerMap>? preparedListeners)
+        {
             if (preparedListeners == null && InstallScriptAllocation(plan, preparedExpansions))
                 return true;
             if (plan.VariantRecipe != null)

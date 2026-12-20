@@ -25,7 +25,7 @@ namespace NeoCompose.Tests
         [TestCase(true, false)]
         [TestCase(false, true)]
         [TestCase(true, true)]
-        public void GridDeparture_UnloadQueriesSurvivingNeighborsAndUnregisters(bool warm, bool throwCleanup)
+        public void GridDeparture_UnloadUnregistersBeforeTheGridChanges(bool warm, bool throwCleanup)
         {
             ProjectData data = DepartureGridData();
             using var client = NeoTestSaveStack.ClientFromSchema(data);
@@ -33,7 +33,7 @@ namespace NeoCompose.Tests
             var generator = PlacedObject("generator", warm ? 30 : 11, 20);
             ((ObjectMemberValue)generator[^1]).classId = DepartingGeneratorClassId;
             client.SetWritableValues(NeoValueOwnership.Save, generator);
-            client.SetWritableValues(NeoValueOwnership.Save, PlacedObject("receiver", 14, 20));
+            client.SetWritableValues(NeoValueOwnership.Save, PlacedObject("receiver", 12, 20));
             var registrations = new Dictionary<string, HashSet<string>>
             {
                 ["shop-1"] = new() { "generator" },
@@ -52,7 +52,8 @@ namespace NeoCompose.Tests
                         Array.Empty<object?>(), null, ctx, out object? cell));
                     origin = NeoGeneratedTypesSupport.ReadVector2IntValue(cell);
                     foreach (string neighbor in seen)
-                        registrations[neighbor].Remove(id);
+                        if (neighbor != id)
+                            registrations[neighbor].Remove(id);
                     if (throwCleanup)
                         throw new InvalidOperationException("cleanup failed after unregistering");
                     return null;
@@ -71,18 +72,18 @@ namespace NeoCompose.Tests
             if (throwCleanup)
                 LogAssert.Expect(LogType.Exception, new Regex("cleanup failed after unregistering"));
             var removal = new NeoWritePlan(client);
-            // Neighbors come from the committed grid, not a pre-removal snapshot.
+            // The receiver moves out of range in the same edit that removes the generator.
             removal.Set(NeoValueOwnership.Save, new Vector3MemberValue
             {
                 id = "receiver-position",
-                value = new NeoVector3Value { x = 12, y = 20 },
+                value = new NeoVector3Value { x = 14, y = 20 },
             });
             // Remove position and footprint before the root in plan order.
             foreach (MemberValue row in generator)
                 removal.Remove(NeoValueOwnership.Save, row.id);
             removal.Commit();
 
-            CollectionAssert.AreEquivalent(new[] { "shop-1", "receiver" }, seen);
+            CollectionAssert.AreEquivalent(new[] { "generator", "shop-1", "receiver" }, seen);
             Assert.AreEqual(new Vector2Int(11, 20), origin);
             Assert.IsTrue(registrations.Values.All(ids => ids.Count == 0));
             CollectionAssert.DoesNotContain(DepartureQuery(client, "shop-1"), "generator");
@@ -90,6 +91,48 @@ namespace NeoCompose.Tests
             // Reusing the id later must use its new origin, never the old departure.
             client.SetWritableValues(NeoValueOwnership.Save, PlacedObject("generator", 80, 90));
             CollectionAssert.AreEqual(new[] { "generator" }, DepartureQuery(client, "generator"));
+        }
+
+        [Test]
+        public void GridDeparture_ScriptRemovalUnloadsBeforeDetachingAnAliasedGenerator()
+        {
+            var data = DepartureGridData();
+            data.members["object-layer-link-objects-member"].Storage = NeoMemberStorage.Save;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            RegisterDepartureGrid(client);
+            var generator = PlacedObject("generator", 11, 20);
+            ((ObjectMemberValue)generator[^1]).classId = DepartingGeneratorClassId;
+            client.SetWritableValues(NeoValueOwnership.Save, generator);
+            var calls = new List<string>();
+            client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+            {
+                ["departure-cleanup"] = (_, _, args, _) =>
+                {
+                    calls.AddRange(((object?[])args[0]!).Select(value => NeoGeneratedTypesSupport.ValueId(value)!));
+                    return null;
+                },
+            });
+            client.StartScriptRuntime();
+            var link = WritableObjectLink(client, "objects-link");
+            var context = client.CreateGetterContext(NeoValueOwnership.Save);
+            NeoValueNode? held = null;
+            var receiver = NSGetterEvaluator.ReadReference("generator", false, ref held, context);
+            client.EnterScriptWrites();
+            context.allocationTracker.EnterExecution();
+            client.ActiveScriptContext = context;
+            try
+            {
+                Assert.IsTrue(new NeoLayerQuery(client, link, false, true, context).ContainsId("generator", remove: true));
+            }
+            finally
+            {
+                client.ActiveScriptContext = null;
+                context.allocationTracker.ExitExecution(client, context, default);
+                client.ExitScriptWrites();
+            }
+            GC.KeepAlive(receiver);
+            CollectionAssert.AreEquivalent(new[] { "generator", "shop-1" }, calls);
+            Assert.IsFalse(client.saveValues.ContainsKey("generator"));
         }
 
         [Test]
@@ -109,12 +152,12 @@ namespace NeoCompose.Tests
             var generator = PlacedObject("generator", 11, 20);
             ((ObjectMemberValue)generator[^1]).classId = DepartingGeneratorClassId;
             client.SetWritableValues(NeoValueOwnership.Save, generator);
-            int? count = null;
+            var seen = new List<string>();
             client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
             {
                 ["departure-cleanup"] = (_, _, args, _) =>
                 {
-                    count = ((object?[])args[0]!).Length;
+                    seen.AddRange(((object?[])args[0]!).Select(value => NeoGeneratedTypesSupport.ValueId(value)!));
                     return null;
                 },
             });
@@ -130,7 +173,7 @@ namespace NeoCompose.Tests
             foreach (MemberValue row in generator)
                 replacement.Remove(NeoValueOwnership.Save, row.id);
             replacement.Commit();
-            Assert.AreEqual(0, count);
+            CollectionAssert.AreEquivalent(new[] { "generator", "shop-1" }, seen);
             Assert.Throws<NSGetterRuntimeError>(() => DepartureQuery(client, "generator"));
         }
 

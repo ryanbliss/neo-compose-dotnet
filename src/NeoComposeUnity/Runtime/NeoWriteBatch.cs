@@ -1698,7 +1698,6 @@ namespace NeoCompose.Runtime
             set => SetReadScope(ref currentScriptWriteBatch, value);
         }
         private int scriptWriteDepth;
-        private bool scriptChangeBatchOpen;
         // Plan commits running while a batch is held. Their reads see the
         // committed graph: a batch commit inside one would change it under them.
         private int commitsUnderScriptBatch;
@@ -1730,7 +1729,6 @@ namespace NeoCompose.Runtime
             // exits, so its watchers read it once and never mid-execution.
             if (scriptWriteDepth++ == 0)
             {
-                scriptChangeBatchOpen = true;
                 BeginChangeBatch();
                 BeginWorldWrites();
             }
@@ -1753,18 +1751,14 @@ namespace NeoCompose.Runtime
                 if (isDisposed)
                     ForgetParkedEvaluation();
                 // Released into the execution's change batch, when it has
-                // one. Closed first: an effect the release runs is an
-                // execution of its own, with its own batch.
-                bool endBatch = scriptChangeBatchOpen;
-                scriptChangeBatchOpen = false;
+                // one. A nested execution owns its own matching pair.
                 try
                 {
                     FinishWorldWrites();
                 }
                 finally
                 {
-                    if (endBatch)
-                        EndChangeBatch();
+                    EndChangeBatch();
                 }
             }
         }

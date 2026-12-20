@@ -270,12 +270,12 @@ namespace NeoCompose.Runtime
             // overrides and virtual defaults can retire as one set.
             foreach (var pair in plan.Rows)
                 if (pair.Value != null || pair.Key.ownership != NeoValueOwnership.Save
-                    || values.ContainsKey(pair.Key.id))
+                    || values.ContainsKey(pair.Key.id) || HasUnloadHook(pair.Key.id))
                 {
                     plan.Commit();
                     return;
                 }
-            if (KeepsDepartedRows)
+            if (NeedsRendererRows)
                 foreach (var key in plan.Rows.Keys)
                     CaptureDeparture(key.id, RowLayer.Save, null, plan.Rows, detached: true);
             var retired = RentIdSet();
@@ -297,7 +297,7 @@ namespace NeoCompose.Runtime
                 DisposeWrappersTouchingRows(retired);
                 foreach (var pair in plan.Rows)
                     if (virtualFootprintByRoot.ContainsKey(pair.Key.id))
-                        ClearVirtualInstanceRoot(pair.Key.id);
+                        ClearVirtualInstanceRoot(pair.Key.id, planned: true);
 
                 InvalidateGetterMemoForRows(plan.Rows.Keys);
                 plan.RetiredOutsideGrid = true;

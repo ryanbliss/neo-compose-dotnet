@@ -3118,13 +3118,12 @@ namespace NeoCompose.Runtime
         }
 
         private void InstallVirtualExpansion(PreparedVirtualExpansion expansion, bool includeNested = true,
-            HashSet<(NeoValueOwnership ownership, string valueId)>? changed = null, bool retainLinks = false, bool fresh = false)
+            HashSet<(NeoValueOwnership ownership, string valueId)>? changed = null, bool retainLinks = false, bool fresh = false, bool planned = false)
         {
             string rootId = expansion.Root.id;
             if (expansion.IdentitySensitive)
                 identitySensitiveExpansionRoots.Add(rootId);
-            // Departures are kept only while departure hooks can run.
-            if (KeepsDepartedRows)
+            if (!fresh && (planned ? NeedsRendererRows : KeepsDepartedRows))
             {
                 foreach (var pair in expansion.Values)
                     NoteDeparture(pair.Key, RowLayer.Virtual, pair.Value);
@@ -3978,23 +3977,23 @@ namespace NeoCompose.Runtime
             return fields.TryGetValue(schemaKey, out string? linked) && linked != childId;
         }
 
-        private void ClearVirtualInstanceRoot(string rootId, PreparedVirtualExpansion? replacement = null, bool retainLinks = false)
+        private void ClearVirtualInstanceRoot(string rootId, PreparedVirtualExpansion? replacement = null, bool retainLinks = false, bool planned = false)
         {
             immutableCopies.Remove(rootId);
             replayedEmptyRoots.Remove(rootId);
             identitySensitiveExpansionRoots.Remove(rootId);
             constructionSnapshots.Remove(rootId);
             ClearListenerDefaults(rootId);
-            ClearNestedReplayBoundary(rootId);
+            ClearNestedReplayBoundary(rootId, planned);
             int retiredFields = 0;
             int retiredPlacements = 0;
             if (virtualValueIdsByRoot.TryGetValue(rootId, out HashSet<string>? valueIds))
             {
                 bool invalidateEquality = replacement == null && NeoScript.NSGetterEvaluator.HasStoredEqualityIndexes(this);
-                bool retire = KeepsDepartedRows && replacement == null;
-                bool privateDefaults = retire && !invalidateEquality && !indexVirtualBindings
+                bool retain = planned ? NeedsRendererRows : KeepsDepartedRows;
+                bool privateDefaults = replacement == null && !invalidateEquality && !indexVirtualBindings
                     && !Random.HasStoredInstances && listenerSlotsByOwner.Count == 0;
-                if (KeepsDepartedRows && !retire)
+                if (retain && replacement != null)
                     foreach (string valueId in valueIds)
                         NoteDeparture(valueId, RowLayer.Virtual, replacement?.Values.GetValueOrDefault(valueId));
                 foreach (string valueId in valueIds)
@@ -4004,8 +4003,8 @@ namespace NeoCompose.Runtime
                     if (replacement == null)
                     {
                         rowIndex.Remove(valueId, out removed);
-                        if (retire && removed.row != null)
-                            dropped = RetireVirtualNode(valueId, in removed);
+                        if (removed.row != null)
+                            dropped = RetireVirtualNode(valueId, in removed, retain);
                         // An untouched field retires along with its node and
                         // placement. Only observed fields have listeners to evict.
                         if (privateDefaults && dropped && removed.owner == NeoValueOwnership.Save

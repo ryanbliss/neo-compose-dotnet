@@ -115,14 +115,6 @@ namespace NeoCompose.Runtime
             // read failed, still keeps its reads, so a change reaches its
             // watchers. It never hits.
             public bool valueless;
-            // How the evaluation saw the departed rows it read, or null when
-            // it read none (P98 §2.4). Such an answer serves only readers that
-            // see departed rows the same way until the drain drops them. Then
-            // an answer read in a lifecycle hook leaves the memo, telling its
-            // watchers, and one read outside hooks stays. A tagged getter
-            // forwards its rows to other getters. An effect can still verify
-            // an equal live answer against the None view.
-            internal DepartedReads? departedView;
             internal SequenceGeneration? sequenceGeneration;
             internal List<object?>? sequenceValues;
             internal HashSet<string>? sequenceRows;
@@ -887,7 +879,8 @@ namespace NeoCompose.Runtime
                     && candidateReadPlan is null
                     && replayAllocationScope is null
                     && !isReplayingVirtualInstance
-                    && commitsUnderScriptBatch == 0;
+                    && commitsUnderScriptBatch == 0
+                    && (departedReads == DepartedReads.None || departedNodes.Count == 0);
             }
         }
 
@@ -902,7 +895,7 @@ namespace NeoCompose.Runtime
         internal GetterMemoEntry? FindMemoizedGetter(GetterMemoKey key, out bool holdsValuelessReads)
         {
             holdsValuelessReads = false;
-            if (!getterMemo.TryGetValue(key, out GetterMemoEntry? entry) || entry.forgotten || !SharesDepartedView(entry))
+            if (!getterMemo.TryGetValue(key, out GetterMemoEntry? entry) || entry.forgotten)
                 return null;
             if (entry.suspect && !VerifySuspect(entry))
                 return null;
@@ -926,17 +919,7 @@ namespace NeoCompose.Runtime
         internal bool HoldsCurrentReads(GetterMemoEntry entry) =>
             !entry.suspect
             && (!entry.readsGrid || (gridChangesPending == 0 && !PendingGridRead(entry)))
-            && (entry.valueReads is not null || entry.valueless || !CapturesValueReads)
-            && SharesDepartedView(entry);
-
-        /// <summary>
-        /// Whether a reader here sees the rows an entry read as its evaluation
-        /// did. An entry that read no departed row answers every reader: the
-        /// commit that departed a row forgot each entry that had read it.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private bool SharesDepartedView(GetterMemoEntry entry) =>
-            entry.departedView is not { } view || view == departedReads;
+            && (entry.valueReads is not null || entry.valueless || !CapturesValueReads);
 
         // A getter can read thousands of cells and nested getters in one
         // grid. A publication check only needs the distinct grid ids.
@@ -1305,8 +1288,6 @@ namespace NeoCompose.Runtime
             object? scalar = null, NeoScript.NSGetterEvaluator.RowReference? row = null, NeoScript.NSGetterEvaluator.MemoizedCollection? list = null)
         {
             getterMemo.TryGetValue(key, out GetterMemoEntry? entry);
-            // A replaced input no longer represents the reads of this evaluation.
-            // Recover those rows before deciding which lifecycle view they need.
             // Even a constructed result can stay cached when its inputs
             // still answer the same. A reader needs one edge even for a
             // getter with only direct reads, instead of copying every row.
@@ -1315,17 +1296,6 @@ namespace NeoCompose.Runtime
                 && (capture.deps == null || AllCurrent(capture.deps));
             if (!node)
                 capture = Flatten(capture);
-            // P98 §2.4: the memo is keyed by row id, so an answer read from a
-            // departed row is tagged with how it saw them, and must not
-            // displace an answer every reader shares.
-            DepartedReads? departedView = departedNodes.Count != 0 && ReadsDepartedRow(key, capture)
-                ? departedReads
-                : null;
-            if (departedView is not null && entry is { forgotten: false, departedView: null })
-            {
-                RecycleGetterCapture(capture);
-                return null;
-            }
             // The pending change must still find the entry that read the old
             // grid, to forget it and tell its watchers.
             if (gridChangesPending != 0 && entry is { forgotten: false, readsGrid: true })
@@ -1348,12 +1318,6 @@ namespace NeoCompose.Runtime
                 DropDependent(entry);
                 entry = null;
             }
-            if (node && departedView != null)
-            {
-                // The enclosing getter must inherit the same view.
-                capture = Flatten(capture);
-                node = false;
-            }
             if (capture.edges && !node)
                 ForwardReads(capture);
             GetterValueSnapshot nodeValue = node ? SnapshotGetterValue(key.memberId, scalar, row, list) : default;
@@ -1374,58 +1338,7 @@ namespace NeoCompose.Runtime
             }
             dependent.valueless = valueless;
             dependent.valueReads = valueReads;
-            dependent.departedView = departedView;
-            if (departedView is not null)
-                departedViewGetters.Add(dependent);
             return dependent;
-        }
-
-        /// <summary>Whether a capture for <paramref name="key"/> read a row that left the data in this drain.</summary>
-        private bool ReadsDepartedRow(GetterMemoKey key, GetterCaptureFrame capture)
-        {
-            // An effect runs outside lifecycle hooks, and its reads only queue it.
-            if (key.kind != DependentKind.Getter)
-                return false;
-            if (departedNodes.ContainsKey(key.rowId))
-                return true;
-            if (capture.reads is { } reads)
-                for (int i = 0; i < reads.Count; i++)
-                    if (departedNodes.ContainsKey(reads.items[i]))
-                        return true;
-            if (capture.gridReads is { } gridReads)
-                for (int i = 0; i < gridReads.Count; i++)
-                    if (departedNodes.ContainsKey(gridReads[i].placementId))
-                        return true;
-            return false;
-        }
-
-        /// <summary>
-        /// Forgets every getter that answered from departed rows, telling its
-        /// watchers, once the drain drops those rows: its answer could only
-        /// hold while they were kept. An evaluation outside lifecycle hooks
-        /// never reads a kept departed row, so dropping them cannot change
-        /// its answer, which stays and serves every reader.
-        /// </summary>
-        private void ForgetDepartedViewGetters()
-        {
-            if (departedViewGetters.Count == 0)
-                return;
-            for (int i = 0; i < departedViewGetters.Count; i++)
-            {
-                GetterMemoEntry entry = departedViewGetters[i];
-                if (entry.departedView is not { } view || entry.abandoned
-                    || !getterMemo.TryGetValue(entry.key, out GetterMemoEntry? held) || !ReferenceEquals(held, entry))
-                    continue;
-                entry.departedView = null;
-                if (view == DepartedReads.None)
-                    continue;
-                if (!entry.forgotten)
-                    memoInvalidationScratch.Add(entry);
-                getterMemo.Remove(entry.key);
-                AbandonMemoEntry(entry);
-            }
-            departedViewGetters.Clear();
-            ForgetChangedGetters();
         }
 
         /// <summary>
@@ -1798,8 +1711,7 @@ namespace NeoCompose.Runtime
         // Forgetting may re-enter the memo through a watcher, so each pass
         // collects the readers first, into a reused list.
         private readonly List<GetterMemoEntry> memoInvalidationScratch = new();
-        // Getters memoized from departed rows, which leave when the drain drops them.
-        private readonly List<GetterMemoEntry> departedViewGetters = new();
+
 
         /// <summary>Drops every memoized getter that read one of the changed rows.</summary>
         private void InvalidateGetterMemoForRows(IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed,

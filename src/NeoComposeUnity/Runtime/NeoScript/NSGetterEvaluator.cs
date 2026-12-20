@@ -7570,7 +7570,7 @@ namespace NeoCompose.Runtime.NeoScript
             bool sequence = client.IsSequenceType(getter.typeInfo);
             bool memoize = staticConstruction is null && interfaceConstruction is null && !receiverGeneric
                 && receiver is not NeoScriptObject { attachedId: null }
-                && (sequence || client.CanMemoizeGetters)
+                && client.CanMemoizeGetters
                 && (receiverRef ??= FindRowReference(receiver, ctx)) is not null;
             if (memoize && sequence)
             {
