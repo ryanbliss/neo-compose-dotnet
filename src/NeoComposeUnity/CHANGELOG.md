@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.102.2] - 2026-12-21
+
+- Tile layers with a `TileOffset` no longer lose a strip of tiles at the screen edge when the camera crosses a chunk boundary. Unity's automatic chunk culling ignores the tile anchor, so an offset layer now sets manual culling bounds: the offset, plus any padding its render target provider set in `CreateRenderTarget`, plus the overhang of the sprites it uses. Additional sorting-order maps and perimeter maps share those bounds. Layers without an offset keep automatic culling.
+
 ## [0.102.1] - 2026-12-20
 
 - Removing a placed object no longer throws `KeyNotFoundException` when its `OnUnload` hook writes other rows, for example a neighbor's counts. The removal validates again against the rows the hook left and updates the grid index once, so the object stops rendering and its cell is free.

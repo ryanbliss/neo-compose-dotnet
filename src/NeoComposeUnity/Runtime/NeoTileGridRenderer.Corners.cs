@@ -200,6 +200,7 @@ namespace NeoCompose.Runtime
             {
                 int order = map.GetComponent<TilemapRenderer>().sortingOrder;
                 result = CreateVisualMap(map, "Smart tile perimeter", order);
+                ShareChunkCulling(layer, result);
                 maps.Add(map, result);
             }
             return result;
