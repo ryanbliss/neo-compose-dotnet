@@ -2330,6 +2330,12 @@ namespace NeoCompose.Tests
                 var primary = go.GetComponentInChildren<Tilemap>();
                 var maps = go.GetComponentsInChildren<Tilemap>();
                 Assert.AreEqual(4, maps.Length);
+                foreach (var map in maps)
+                {
+                    var culling = map.GetComponent<TilemapRenderer>();
+                    Assert.AreEqual(TilemapRenderer.DetectChunkCullingBounds.Manual, culling.detectChunkCullingBounds, map.name);
+                    Assert.AreEqual(new Vector3(0.5f, 0.5f, 0), culling.chunkCullingBounds, map.name);
+                }
                 for (int y = -1; y <= 1; y++)
                     for (int x = -1; x <= 1; x++)
                     {
@@ -2420,45 +2426,115 @@ namespace NeoCompose.Tests
             }
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void TileOffsetShiftsOnlyTheAnchorOfTheAuthoredLayer(bool useOverride)
+        // Unity's Auto chunk bounds ignore the tile anchor, so offset layers
+        // pad culling by the offset, the provider's padding and sprite overhang.
+        [TestCase(null, null, 1f, 1f, 0f, 1f, 1f, true, 0.5f, 0.5f, TestName = "Class default offset pads by the offset")]
+        [TestCase(-0.25f, 0.125f, 1f, 1f, 0f, 0.25f, 0.625f, true, 0.25f, 0.125f, TestName = "Signed override pads by its magnitude")]
+        [TestCase(0.5f, 0.5f, 2f, 1f, 0f, 1f, 1f, true, 1f, 1f, TestName = "Oversized sprite adds its overhang")]
+        [TestCase(0.5f, 0.5f, 1f, 2f, 0f, 1f, 1f, true, 1f, 1f, TestName = "Offset pads in grid cell units")]
+        [TestCase(0.5f, -0.5f, 1f, 1f, 0.25f, 1f, 0f, true, 0.75f, 0.75f, TestName = "Provider padding is kept under the offset")]
+        [TestCase(0f, 0f, 1f, 1f, 0f, 0.5f, 0.5f, false, 0f, 0f, TestName = "Zero offset keeps automatic culling")]
+        public void TileOffsetShiftsOnlyTheAnchorAndPadsChunkCulling(
+            float? x,
+            float? y,
+            float spriteUnits,
+            float cellSize,
+            float providerPadding,
+            float anchorX,
+            float anchorY,
+            bool manual,
+            float paddingX,
+            float paddingY)
         {
             var data = HalfOffsetProject();
-            if (useOverride)
+            if (x is { } ox && y is { } oy)
             {
                 ((ObjectMemberValue)data.values["background-layer-override"]).value!["TileOffset"] = "offset";
                 data.values["offset"] = new Vector2MemberValue
                 {
                     id = "offset",
-                    value = new NeoVector2Value { x = -0.25f, y = 0.125f }
+                    value = new NeoVector2Value { x = ox, y = oy }
                 };
             }
 
             using var client = NeoTestSaveStack.ClientFromSchema(data);
-            var sprite = CreateTestSprite("offset-tile");
+            int pixels = (int)(16 * spriteUnits);
+            var sprite = Sprite.Create(new Texture2D(pixels, pixels), new Rect(0, 0, pixels, pixels), new Vector2(.5f, .5f), 16);
+            var factories = BuildClassBackedReadOnlyFactories(sprite);
+            if (providerPadding > 0)
+            {
+                factories[BackgroundLayerClassId] = (c, node) => NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue(
+                    c, node, () => new TestPaddedTileLayer(c, node, providerPadding));
+            }
             var go = new GameObject("Tile offset");
             try
             {
                 var primitive = NeoReadOnlyTileGridPrimitive.Resolve(
-                    client, "town-grid", BuildClassBackedReadOnlyFactories(sprite),
-                    BuildClassBackedWritableFactories());
-                var layer = primitive.BindReadOnlyTileLayer<TestAuthoredTileLayer>(
+                    client, "town-grid", factories, BuildClassBackedWritableFactories());
+                var layer = primitive.BindReadOnlyTileLayer<NeoGeneratedTileLayerValue>(
                     BackgroundLayerClassId, new[] { TileClassId });
                 var renderer = go.AddComponent<NeoTileGridRenderer>();
-                renderer.Render(new TestTileGridContent(primitive, new[] { layer }));
+                renderer.CellSize = cellSize;
+                renderer.Render(new TestTileGridContent(primitive, new IReadOnlyNeoTileLayerRuntime[] { layer }));
                 var map = go.GetComponentInChildren<Tilemap>();
-                var expected = useOverride ? new Vector3(0.25f, 0.625f, 0) : new Vector3(1, 1, 0);
-                Assert.AreEqual(expected, map.tileAnchor);
+                Assert.AreEqual(new Vector3(anchorX, anchorY, 0), map.tileAnchor);
                 Assert.IsTrue(map.HasTile(new Vector3Int(2, 3, 0)));
                 Assert.IsNotNull(layer.GetTile(new Vector2Int(2, 3)));
                 Assert.AreEqual(Vector3.zero, map.transform.localPosition);
+                var tilemapRenderer = map.GetComponent<TilemapRenderer>();
+                Assert.AreEqual(
+                    manual ? TilemapRenderer.DetectChunkCullingBounds.Manual : TilemapRenderer.DetectChunkCullingBounds.Auto,
+                    tilemapRenderer.detectChunkCullingBounds);
+                if (manual)
+                    Assert.AreEqual(new Vector3(paddingX, paddingY, 0), tilemapRenderer.chunkCullingBounds);
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(go);
-                UnityEngine.Object.DestroyImmediate(sprite.texture);
-                UnityEngine.Object.DestroyImmediate(sprite);
+                DestroyTestSprite(sprite);
+            }
+        }
+
+        [Test]
+        public void LiveEditOrderMapSharesOffsetLayerCullingWithSpriteOverhang()
+        {
+            var data = HalfOffsetProject();
+            ((Vector2MemberValueBase)((Vector2Member)data.members["background-offset"]).defaultValue!).value =
+                new NeoVector2Value { x = 0.25f, y = 0f };
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var unit = Sprite.Create(new Texture2D(16, 16), new Rect(0, 0, 16, 16), new Vector2(.5f, .5f), 16);
+            var tall = Sprite.Create(new Texture2D(16, 48), new Rect(0, 0, 16, 48), new Vector2(.5f, .5f), 16);
+            var smart = new TestSmartTile();
+            smart.Rules.Add(new TestSmartTileRule { SortingOrder = 0, Sprites = { unit } });
+            smart.Rules.Add(new TestSmartTileRule { SortingOrder = 2, Sprites = { tall } });
+            // Only the other class is smart, so its order map appears on the live edit.
+            var factories = BuildClassBackedReadOnlyFactories(unit);
+            factories[OtherTileClassId] = (c, node) => NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue(
+                c, node, () => new TestTile(c, node) { Sprite = unit, SmartTile = smart });
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, BuildClassBackedWritableFactories());
+            var allowed = new[] { TileClassId, OtherTileClassId };
+            var layer = grid.BindWritableTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, allowed);
+            var go = new GameObject("Late order culling");
+            try
+            {
+                go.AddComponent<NeoTileGridRenderer>().Render(new TestTileGridContent(grid, new[] { layer }));
+                Assert.AreEqual(1, go.GetComponentsInChildren<Tilemap>().Length);
+
+                Assert.IsTrue(grid.TrySet(BackgroundLayerClassId, new Vector2Int(5, 5), OtherTileClassId, allowed).Ok);
+                var maps = go.GetComponentsInChildren<TilemapRenderer>();
+                Assert.AreEqual(2, maps.Length);
+                foreach (var map in maps)
+                {
+                    Assert.AreEqual(TilemapRenderer.DetectChunkCullingBounds.Manual, map.detectChunkCullingBounds, map.name);
+                    Assert.AreEqual(new Vector3(0.25f, 1f, 0), map.chunkCullingBounds, map.name);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                DestroyTestSprite(unit);
+                DestroyTestSprite(tall);
             }
         }
 
@@ -9893,6 +9969,41 @@ namespace NeoCompose.Tests
             public NeoPlacementOutcome Place<TAsset>(Vector2Int cell)
                 where TAsset : class => TrySetClass<TAsset>(cell);
             public NeoPlacementOutcome SetConstructed(Vector2Int cell, NeoGeneratedClassValue tile) => TrySetConstructedTile(cell, tile);
+        }
+
+        private sealed class TestPaddedTileLayer : NeoGeneratedTileLayerValue, INeoTileLayerRenderTargetProvider
+        {
+            private readonly float padding;
+
+            public TestPaddedTileLayer(NeoClient client, NeoMemberClass node, float padding)
+                : base(client, node, BackgroundLayerClassId, true, node.ownership) => this.padding = padding;
+
+            public NeoTileLayerRenderTarget CreateRenderTarget(NeoTileLayerCreateContext context)
+            {
+                var root = new GameObject("Padded tile layer");
+                root.transform.SetParent(context.Parent, false);
+                var map = root.AddComponent<Tilemap>();
+                var renderer = root.AddComponent<TilemapRenderer>();
+                renderer.detectChunkCullingBounds = TilemapRenderer.DetectChunkCullingBounds.Manual;
+                renderer.chunkCullingBounds = new Vector3(padding, padding, 0);
+                return new NeoTileLayerRenderTarget(root, map);
+            }
+
+            public void OnRenderTargetCreated(NeoTileLayerRenderTargetContext context)
+            {
+            }
+            public void OnInitiallyRendered(NeoTileLayerRenderTargetContext context)
+            {
+            }
+            public void OnRenderTargetChanged(NeoTileLayerRenderTargetChangedContext context)
+            {
+            }
+            public void OnRenderTargetDestroying(NeoTileLayerRenderTargetDestroyContext context)
+            {
+            }
+            public void OnRenderTargetDestroyed(NeoTileLayerRenderTargetDestroyedContext context)
+            {
+            }
         }
 
         private sealed class TestAuthoredObjectLayer : NeoGeneratedObjectLayerValue

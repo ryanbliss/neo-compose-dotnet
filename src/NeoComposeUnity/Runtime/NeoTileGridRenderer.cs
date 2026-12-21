@@ -103,6 +103,7 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<Tilemap, TileLayerTargetRegistration>
             tileTargetsByTilemap = new(ReferenceComparer<Tilemap>.Instance);
         private readonly Dictionary<string, Dictionary<Vector2Int, TileBase>> renderedTilesByLayerId = new();
+        private Sprite[] usedSprites = Array.Empty<Sprite>();
         private readonly Dictionary<string, IReadOnlyNeoObjectLayerRuntime> objectLayersByLayerId = new();
         private readonly Dictionary<string, GameObject> objectLayerRootsByLayerId = new();
         private readonly Dictionary<NeoObjectInstanceId, GameObject> objectRootsByInstanceId = new();
@@ -715,6 +716,8 @@ namespace NeoCompose.Runtime
             public bool UsesCorners;
             public bool HasOtherRules;
             public Dictionary<Tilemap, Tilemap>? FringeMaps;
+            // Set only for offset layers: the culling padding before sprites.
+            public Vector3? CullingFloor;
 
             public bool DidNotifyDestroying
             {
@@ -968,6 +971,7 @@ namespace NeoCompose.Runtime
                         }
                     }
                     CompressBounds(registration);
+                    UpdateChunkCulling(registration);
                     registration.Provider?.OnInitiallyRendered(
                         CreateTargetContext(registration));
                 }
@@ -1245,6 +1249,7 @@ namespace NeoCompose.Runtime
                     }
 
                     CompressBounds(registration);
+                    UpdateChunkCulling(registration);
                     renderedTilesByLayerId[layer.LayerId] = renderedTiles;
                     registration.Provider?.OnInitiallyRendered(
                         CreateTargetContext(registration));
@@ -1422,12 +1427,14 @@ namespace NeoCompose.Runtime
                 {
                     RefreshCorners(registration, renderedTiles, cell, previous, null);
                     CompressBounds(registration);
+                    UpdateChunkCulling(registration);
                     return true;
                 }
             }
             tilemap.SetTile(position, null);
             SetOrderedTiles(registration, position, previous, null);
             CompressBounds(registration);
+            UpdateChunkCulling(registration);
             return true;
         }
 
@@ -1520,6 +1527,7 @@ namespace NeoCompose.Runtime
             {
                 SetResolvedTileAt(registration, renderedTiles, cell);
             }
+            UpdateChunkCulling(registration);
 
             registration.Provider?.OnRenderTargetChanged(
                 new NeoTileLayerRenderTargetChangedContext(
@@ -2371,6 +2379,8 @@ namespace NeoCompose.Runtime
                 lifetime.Initialize(() => OnTileLayerTargetDestroyed(registration));
 
                 registration.HalfOffset = offset.Equals(new Vector2(0.5f, 0.5f));
+                if (offset != Vector2.zero)
+                    registration.CullingFloor = PadChunkCulling(target.Tilemap, renderer, offset);
                 tileTargetsByLayerId[layer.LayerId] = registration;
                 tileTargetsByRoot[target.Root] = registration;
                 tileTargetsByTilemap[target.Tilemap] = registration;
@@ -3267,6 +3277,94 @@ namespace NeoCompose.Runtime
             return map;
         }
 
+        // Unity's automatic chunk bounds cover sprites larger than a cell but
+        // not the tile anchor, so an offset layer's edge tiles were culled
+        // while still on screen. Pad by the offset on top of any padding the
+        // provider chose; UpdateChunkCulling adds sprite overhang.
+        private static Vector3 PadChunkCulling(Tilemap map, TilemapRenderer renderer, Vector2 offset)
+        {
+            var cell = CellSizeOf(map);
+            var floor = new Vector3(Mathf.Abs(offset.x) * cell.x, Mathf.Abs(offset.y) * cell.y, 0f);
+            if (renderer.detectChunkCullingBounds == TilemapRenderer.DetectChunkCullingBounds.Manual)
+                floor += renderer.chunkCullingBounds;
+            renderer.detectChunkCullingBounds = TilemapRenderer.DetectChunkCullingBounds.Manual;
+            renderer.chunkCullingBounds = floor;
+            return floor;
+        }
+
+        // A late visual map starts from the layer's current padding.
+        private static void ShareChunkCulling(TileLayerTargetRegistration registration, Tilemap map)
+        {
+            if (registration.CullingFloor == null)
+                return;
+            var renderer = map.GetComponent<TilemapRenderer>();
+            renderer.detectChunkCullingBounds = TilemapRenderer.DetectChunkCullingBounds.Manual;
+            renderer.chunkCullingBounds = registration.Target.Tilemap.GetComponent<TilemapRenderer>().chunkCullingBounds;
+        }
+
+        private static Vector3 CellSizeOf(Tilemap map) =>
+            map.layoutGrid != null ? map.layoutGrid.cellSize : Vector3.one;
+
+        // Runs once per content change, never per frame. Measures only the
+        // distinct sprites each map uses, the same input Unity's Auto mode reads.
+        private void UpdateChunkCulling(TileLayerTargetRegistration registration)
+        {
+            if (registration.CullingFloor is not { } padding)
+                return;
+            var primary = registration.Target.Tilemap;
+            AddSpriteOverhang(primary, ref padding);
+            if (registration.AdditionalMaps != null)
+            {
+                foreach (var map in registration.AdditionalMaps.Values)
+                    AddSpriteOverhang(map, ref padding);
+            }
+            if (registration.FringeMaps != null)
+            {
+                foreach (var map in registration.FringeMaps.Values)
+                    AddSpriteOverhang(map, ref padding);
+            }
+
+            SetChunkCulling(primary, padding);
+            if (registration.AdditionalMaps != null)
+            {
+                foreach (var map in registration.AdditionalMaps.Values)
+                    SetChunkCulling(map, padding);
+            }
+            if (registration.FringeMaps != null)
+            {
+                foreach (var map in registration.FringeMaps.Values)
+                    SetChunkCulling(map, padding);
+            }
+        }
+
+        private void AddSpriteOverhang(Tilemap map, ref Vector3 padding)
+        {
+            int count = map.GetUsedSpritesCount();
+            if (usedSprites.Length < count)
+                usedSprites = new Sprite[Mathf.NextPowerOfTwo(count)];
+            map.GetUsedSpritesNonAlloc(usedSprites);
+            var cell = CellSizeOf(map);
+            var pivot = Vector3.Scale(map.tileAnchor, cell);
+            for (int i = 0; i < count; i++)
+            {
+                var sprite = usedSprites[i];
+                if (sprite == null)
+                    continue;
+                var min = pivot + sprite.bounds.min;
+                var max = pivot + sprite.bounds.max;
+                padding.x = Mathf.Max(padding.x, Mathf.Max(-min.x, max.x - cell.x));
+                padding.y = Mathf.Max(padding.y, Mathf.Max(-min.y, max.y - cell.y));
+            }
+            Array.Clear(usedSprites, 0, count);
+        }
+
+        private static void SetChunkCulling(Tilemap map, Vector3 padding)
+        {
+            var renderer = map.GetComponent<TilemapRenderer>();
+            if (renderer.chunkCullingBounds != padding)
+                renderer.chunkCullingBounds = padding;
+        }
+
         private void EnsureSortingOrders(
             TileLayerTargetRegistration registration,
             TileBase tile,
@@ -3304,6 +3402,7 @@ namespace NeoCompose.Runtime
                 }
 
                 var map = CreateVisualMap(primary, $"Smart tiles ({order})", order);
+                ShareChunkCulling(registration, map);
                 maps.Add(order, map);
 
                 // A live edit may introduce a new order.
