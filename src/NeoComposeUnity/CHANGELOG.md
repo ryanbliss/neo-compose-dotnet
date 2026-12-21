@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.102.1] - 2026-12-20
+
+- Removing a placed object no longer throws `KeyNotFoundException` when its `OnUnload` hook writes other rows, for example a neighbor's counts. The removal validates again against the rows the hook left and updates the grid index once, so the object stops rendering and its cell is free.
+
 ## [0.102.0] - 2026-12-20
 
 - Dialogue text reads its variables from the localized text it fills, in the manifest's `localization.textVariables`, instead of from the dialogue node or option. Localized reads reuse the locale fallback chain, and each text's parse is cached.
