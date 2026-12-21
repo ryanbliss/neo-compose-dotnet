@@ -1045,6 +1045,34 @@ namespace NeoCompose.Runtime
             afterCommit.AddDetach(tracker, id, scope, member, tombstone);
 
         internal void AfterCommit(Action callback) => afterCommit.Add(callback);
+
+        internal int AfterCommitCount => afterCommit.Count;
+
+        /// <summary>
+        /// Forgets what validation prepared: the after-commit callbacks it
+        /// registered from <paramref name="callbacksFrom"/> up to
+        /// <paramref name="callbacksTo"/>, and the answers it cached. A hook
+        /// that changed the plan's inputs made them stale, and the next
+        /// validation prepares them again from the current rows. Both counts
+        /// come from <see cref="AfterCommitCount"/> during the same pass.
+        /// </summary>
+        internal void DiscardValidation(int callbacksFrom, int callbacksTo)
+        {
+            afterCommit.RemoveRange(callbacksFrom, callbacksTo);
+            DiscardValidation();
+        }
+
+        /// <summary>Forgets the answers validation cached on the plan.</summary>
+        internal void DiscardValidation()
+        {
+            ValidatedObjectRemovalGrid = null;
+            RemovedObjectEntries = null;
+            ValidatedObjectSlot = null;
+            ValidatedObjectRefreshes = null;
+            ValidatedTileConversions = null;
+            PreparedObjectLayers = null;
+            PreparedTileLayers = null;
+        }
         internal void RefreshAfterCommit(NeoMemberList list) => afterCommit.Add(list);
         internal void NotifyCommitted() => afterCommit.Run(this);
         internal void RecordReplacement(NeoValueOwnership scope, string id) => afterCommit.AddReplacement(scope, id);
@@ -1126,6 +1154,26 @@ namespace NeoCompose.Runtime
                     (rest ??= new List<Entry>()).Add(entry);
             }
             internal void Add(object callback) => Add(new Entry(callback));
+
+            // Removes the entries at positions from (inclusive) to to (exclusive).
+            internal void RemoveRange(int from, int to)
+            {
+                if (to <= from)
+                    return;
+                if (from > 0)
+                {
+                    rest!.RemoveRange(from - 1, to - from);
+                    return;
+                }
+                rest?.RemoveRange(0, to - 1);
+                if (rest is { Count: > 0 })
+                {
+                    first = rest[0];
+                    rest.RemoveAt(0);
+                }
+                else
+                    first = default;
+            }
             internal void AddDetach(NeoScript.NeoScriptAllocationTracker tracker, string id, NeoValueOwnership scope, Member member, bool tombstone) =>
                 Add(new Entry(tracker, id, scope, member, tombstone));
             internal void AddReplacement(NeoValueOwnership scope, string id) => Add(new Entry(scope, id));

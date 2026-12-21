@@ -492,6 +492,7 @@ namespace NeoCompose.Runtime
             // An isolated promotion can prove both that construction is
             // unchanged and that only one grid receives a placement.
             int version = plan.Version;
+            int validationCallbacks = plan.AfterCommitCount;
             isolatedPlacement = false;
             if (plan.ObjectInsertion is { } insertion && plan.PlacementGridId == insertion.gridId
                 && IsIsolatedPlacement(plan, insertion.instanceId))
@@ -537,12 +538,16 @@ namespace NeoCompose.Runtime
                     if (!isolatedPlacement)
                         ValidateWritePlan(plan);
 
+                    int hookCallbacks = plan.AfterCommitCount;
                     // Listener moves and copy adoption rewrite the plan. Prepare
                     // them once, after the last hook that changed its inputs.
                     retry = !isolatedPlacement && candidate?.FreshVariant != true
                         && UnloadBeforeWrite(plan, candidate, ref unloading);
                     if (retry)
                     {
+                        // The next pass validates the rows the hooks left and
+                        // registers its own callbacks. Keep the hooks' callbacks.
+                        plan.DiscardValidation(validationCallbacks, hookCallbacks);
                         preparedListeners = null;
                         return candidate;
                     }

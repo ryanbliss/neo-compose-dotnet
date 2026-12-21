@@ -93,6 +93,58 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { "generator" }, DepartureQuery(client, "generator"));
         }
 
+        // OnUnload writes a neighbor, so the removal validates again against
+        // the rows the hook left. Only the final validation publishes.
+        [Test]
+        public void GridDeparture_UnloadWriteRevalidatesAnIndexedRemovalOnce()
+        {
+            ProjectData data = DepartureGridData();
+            ConfigureObjectPlacementFootprint(data, Vector2Int.one, Vector2Int.zero);
+            ((ObjectMemberValue)data.values["shop-1"]).value!.Remove("Children");
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            RegisterDepartureGrid(client);
+            var generator = PlacedObject("generator", 11, 20);
+            ((ObjectMemberValue)generator[^1]).classId = DepartingGeneratorClassId;
+            client.SetWritableValues(NeoValueOwnership.Save, generator);
+            var unloaded = new List<string>();
+            client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+            {
+                ["departure-cleanup"] = (c, receiver, _, _) =>
+                {
+                    unloaded.Add(NeoGeneratedTypesSupport.ValueId(receiver)!);
+                    c.SetWritableValue(NeoValueOwnership.Save, new Vector3MemberValue
+                    {
+                        id = "shop-1-position",
+                        value = new NeoVector3Value { x = 12, y = 20 },
+                    });
+                    return null;
+                },
+            });
+            client.StartScriptRuntime();
+            var primitive = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            _ = primitive.LookupCache.ObjectRecords(ObjectsLayerClassId);
+            var changes = new List<NeoTileGridChangedArgs>();
+            using var subscription = primitive.OnChanged(changes.Add);
+
+            var removal = new NeoWritePlan(client);
+            foreach (MemberValue row in generator)
+                removal.Remove(NeoValueOwnership.Save, row.id);
+            removal.Commit();
+
+            CollectionAssert.AreEqual(new[] { "generator" }, unloaded);
+            Assert.AreEqual("town-grid", removal.ValidatedObjectRemovalGrid);
+            Assert.IsFalse(client.saveValues.ContainsKey("generator"));
+            Assert.IsNull(primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "generator"));
+            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell);
+            CollectionAssert.AreEqual(new NeoObjectInstanceId[] { "generator" },
+                changes.SelectMany(change => change.ObjectLayers).SelectMany(layer => layer.RemovedInstances));
+            // The freed cell accepts a new object, and the moved neighbor still collides.
+            client.SetWritableValues(NeoValueOwnership.Save, PlacedObject("replacement", 11, 20));
+            Assert.AreEqual(new Vector2Int(11, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "replacement")!.Value.Cell);
+            Assert.Throws<NeoPlacementValidationException>(() => client.SetWritableValues(NeoValueOwnership.Save, PlacedObject("collision", 12, 20)));
+        }
+
         [Test]
         public void GridDeparture_ScriptRemovalUnloadsBeforeDetachingAnAliasedGenerator()
         {

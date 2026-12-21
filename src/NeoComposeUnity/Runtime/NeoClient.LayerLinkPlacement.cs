@@ -228,11 +228,7 @@ namespace NeoCompose.Runtime
             finally
             {
                 plan.Rollback(validation);
-                plan.ValidatedObjectSlot = null;
-                plan.ValidatedObjectRefreshes = null;
-                plan.ValidatedTileConversions = null;
-                plan.PreparedObjectLayers = null;
-                plan.PreparedTileLayers = null;
+                plan.DiscardValidation();
             }
         }
 
