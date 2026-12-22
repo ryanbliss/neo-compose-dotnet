@@ -99,15 +99,30 @@ namespace NeoCompose.Tests
         /// A publication rebuilds the dictionary's rows, so one per write makes the loop quadratic.
         /// </summary>
         [Test]
-        public void WritesThroughAHeldDictionaryPublishOnce()
+        public void WritesThroughAHeldDictionaryPublishOnce() =>
+            Assert.That(PublicationsOf("GrowHeldDictionary", 51), Is.LessThan(5));
+
+        /// <summary>
+        /// Reading a list a held write moved stores the list's new owner,
+        /// once, and not the growing collection that owner is in.
+        /// </summary>
+        [Test]
+        public void ReadsOfAMovedListPublishOnce() =>
+            Assert.That(PublicationsOf("ReadReleasedLists", 100), Is.LessThan(55));
+
+        private static int PublicationsOf(string name, int result)
         {
-            var data = NeoTestExport.ReadShared(HeldAliasExport);
-            using var client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(HeldAliasExport), assumeCurrentSchema: false);
             int publications = 0;
             client.OnWritableValuesPublished += (_, _) => publications++;
-            var probe = data.classes.Values.Single(type => type.name == "Probe");
-            Assert.That(NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema["GrowHeldDictionary"]).InvokeStatic(), Is.EqualTo(51));
-            Assert.That(publications, Is.LessThan(5));
+            Assert.That(InvokeProbe(client, name), Is.EqualTo(result));
+            return publications;
+        }
+
+        private static object? InvokeProbe(NeoClient client, string name)
+        {
+            var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
+            return NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name]).InvokeStatic(Array.Empty<object?>());
         }
 
         public static IEnumerable<TestCaseData> Cases()
@@ -146,8 +161,7 @@ namespace NeoCompose.Tests
                 if (persists)
                     reloaded ??= NeoTestSaveStack.WriteAndReload(initial, name);
                 NeoClient client = reloaded ?? initial;
-                var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
-                return NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name]).InvokeStatic(Array.Empty<object?>());
+                return InvokeProbe(client, name);
             }
             try
             {
@@ -163,6 +177,13 @@ namespace NeoCompose.Tests
                     Assert.That(Invoke(), Is.EqualTo(211), name);
                 else
                     Assert.That(Invoke(), Is.EqualTo(expected.ToObject<object>()), name);
+                // A function reads its locals from slots once it has run, so
+                // a second run reads them another way.
+                if (export == HeldAliasExport)
+                {
+                    InvokeProbe(initial, "Reset");
+                    Assert.That(Invoke(), Is.EqualTo(expected.ToObject<object>()), name + " again");
+                }
             }
             finally
             {

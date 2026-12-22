@@ -8212,7 +8212,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsSettled(object? value, Context ctx) =>
-            value is null or double or NeoObjectRecord
+            value is null or double or NeoObjectRecord { detachedTo: null }
             || (value is string or bool or RuntimeTuple or NeoScriptObject { attachedId: null } || IsVectorPayload(value))
                 && !ctx.client.HoldsScriptReleases;
 

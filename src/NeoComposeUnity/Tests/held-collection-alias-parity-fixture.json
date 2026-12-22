@@ -44,7 +44,17 @@
     "  public static int TwiceNestedDictionary() { List<Dictionary<string, List<int>>> l = [{\"a\": [1]}]; St.B.OR.Add((l, 1)); St.B.OR.RemoveAt(0); l[0][\"a\"].Add(3); return l[0][\"a\"].Count; }",
     "  public static int TwiceNestedTuple() { List<(List<List<int>>, int)> l = [([[1]], 1)]; St.B.OR.Add((l, 1)); St.B.OR.RemoveAt(0); l[0].Item1[0].Add(3); return l[0].Item1[0].Count; }",
     "  public static int SaveNestedListWritten() { List<List<int>> l = [[1]]; Vs.B.OR.Add((l, 1)); Vs.B.OR.RemoveAt(0); l[0].Add(4); return l[0].Count; }",
+    "  public static int ReplacedDictionaryViewWritten() { Dictionary<string, int> m = {\"a\": 1}; St.B.D = m; var v = St.B.D; St.B.D = {}; v[\"b\"] = 2; return m.Count * 10 + v.Count; }",
+    "  public static int ReplacedDictionaryViewStoredBack() { Dictionary<string, int> m = {\"a\": 1}; St.B.D = m; var v = St.B.D; St.B.D = {\"y\": 8, \"z\": 1}; St.B.D = v; v[\"b\"] = 2; return St.B.D.Count * 100 + v.Count * 10 + m.Count; }",
+    "  public static int ReplacedDictionaryViewStoredElsewhere() { Dictionary<string, int> m = {\"a\": 1}; St.B.D = m; var v = St.B.D; St.B.D = {\"y\": 8, \"z\": 1}; St.B.D2 = v; v[\"b\"] = 2; return St.B.D2.Count * 100 + v.Count * 10 + m.Count; }",
+    "  public static int ReplacedDictionaryViewEqual() { Dictionary<string, int> m = {\"a\": 1}; St.B.D = m; var v = St.B.D; St.B.D = {\"z\": 9}; return v == m && m == v && !(v != m) ? 1 : 0; }",
+    "  public static int ReplacedDictionaryViewLoop() { Dictionary<string, int> m = {\"a\": 1}; St.B.D = m; for (int i = 0; i < 4; i++) { var v = St.B.D; St.B.D = {}; v[$\"k{i}\"] = i; St.B.D = v; } return St.B.D.Count * 10 + m.Count; }",
+    "  public static int ReleasedListWrittenInEntry() { List<int> l = [1]; St.B.NL.Add(l); St.B.NL.Clear(); St.B.NNL.Add([l]); l.Add(2); St.B.NNL[0].Add([7]); l.Add(3); return l.Count * 100 + St.B.NNL[0].Count * 10 + St.B.NNL[0][0].Count; }",
+    "  public static int ReleasedListStoredAgain() { List<int> l = [1]; St.B.NL.Add(l); St.B.NL.Clear(); St.B.NNL.Add([l]); int n = l.Count; St.B.NNL.RemoveAt(0); l.Add(3); St.B.NNL.Add([l]); l.Add(4); return n * 100 + l.Count * 10 + St.B.NNL[0][0].Count; }",
+    "  public static int ReadReleasedLists() { List<List<int>> ls = []; for (int i = 0; i < 50; i++) { List<int> l = [i]; ls.Add(l); St.B.NL.Add(l); } St.B.NL.Clear(); int n = 0; for (int i = 0; i < 50; i++) { var x = ls[i]; St.B.NNL.Add([x]); n += x.Count; } return n + St.B.NNL.Count; }",
     "  public static int ReleasedListInTwoEntries() { List<int> l = [1]; St.B.NNL.Add([l]); St.B.NNL.Clear(); St.B.NNL.Add([l, l]); return 1; }",
+    "  public static int ReleasedListInTwoAdds() { List<int> l = [1]; St.B.NL.Add(l); St.B.NL.Clear(); St.B.NNL.Add([l]); l.Add(2); St.B.NNL.Add([l]); return 1; }",
+    "  public static int Reset() { St.B = new Bag(); Vs.B = new Bag(); return 0; }",
     "}"
   ],
   "returns": {
@@ -76,9 +86,18 @@
     "TwiceNestedList": 2,
     "TwiceNestedDictionary": 2,
     "TwiceNestedTuple": 2,
-    "SaveNestedListWritten": 2
+    "SaveNestedListWritten": 2,
+    "ReplacedDictionaryViewWritten": 22,
+    "ReplacedDictionaryViewStoredBack": 222,
+    "ReplacedDictionaryViewStoredElsewhere": 222,
+    "ReplacedDictionaryViewEqual": 1,
+    "ReplacedDictionaryViewLoop": 55,
+    "ReleasedListWrittenInEntry": 323,
+    "ReleasedListStoredAgain": 133,
+    "ReadReleasedLists": 100
   },
   "refuses": {
-    "ReleasedListInTwoEntries": "already owned"
+    "ReleasedListInTwoEntries": "already owned",
+    "ReleasedListInTwoAdds": "already owned"
   }
 }

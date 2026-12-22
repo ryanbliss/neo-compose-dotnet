@@ -325,10 +325,10 @@ namespace NeoCompose.Runtime
             return AttachmentForRow(ownership, id)?.Removal?.Resolve(Plan.Client, row);
         }
 
-        internal void TrackAttachment(object value, Action? completed = null)
+        internal void TrackAttachment(object value, Action? completed = null, bool movesRow = false)
         {
             value = NSGetterEvaluator.SequenceCollectionIdentity(value);
-            if ((pendingAttachments ??= new(NSGetterEvaluator.ReferenceEqualityComparer.Instance)).TryAdd(value, new Attachment()))
+            if ((pendingAttachments ??= new(NSGetterEvaluator.ReferenceEqualityComparer.Instance)).TryAdd(value, movesRow ? Attachment.MovedRow : new Attachment()))
                 (attachmentJournal ??= new()).Add(value);
             if (completed is not null)
                 (attachmentCallbacks ??= new()).Add(completed);
@@ -336,6 +336,8 @@ namespace NeoCompose.Runtime
 
         internal sealed class Attachment
         {
+            /// <summary>A stored collection moved to another owner. Committing the staged rows settles it.</summary>
+            internal static readonly Attachment MovedRow = new();
             internal object Value = null!;
             internal NSGetterEvaluator.Context Context = null!;
             internal MemberValue? Row;
@@ -366,6 +368,18 @@ namespace NeoCompose.Runtime
                 if (CurrentAttachment(attachment))
                     completed();
             });
+        }
+
+        /// <summary>
+        /// Whether <paramref name="value"/> is a moved collection, which
+        /// committing the staged rows settles. It is no longer pending then.
+        /// </summary>
+        internal bool SettleMovedRow(object value)
+        {
+            object identity = NSGetterEvaluator.SequenceCollectionIdentity(value);
+            return pendingAttachments!.TryGetValue(identity, out var attachment)
+                && ReferenceEquals(attachment, Attachment.MovedRow)
+                && pendingAttachments.Remove(identity);
         }
 
         // Two copies of one fresh local collection have distinct stored rows.
@@ -1918,7 +1932,13 @@ namespace NeoCompose.Runtime
 
         internal void CommitScriptAttachment(object value)
         {
-            if (CommittableScriptWrites is { } batch && batch.HasPendingAttachment(value))
+            if (CommittableScriptWrites is not { } batch || !batch.HasPendingAttachment(value))
+                return;
+            // Committing the collection that gained it on every use would
+            // cost that collection's length each time.
+            if (batch.SettleMovedRow(value))
+                CommitScriptRows();
+            else
                 CommitScriptWrites();
         }
 

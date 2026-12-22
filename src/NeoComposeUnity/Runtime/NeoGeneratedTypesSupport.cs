@@ -7254,9 +7254,9 @@ namespace NeoCompose.Runtime
                 if (IsEntryOf(context.client, ownership, reference.ownership, reference.valueId, replacing))
                     return reference.valueId;
                 string imported = NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context);
-                // Its row names the old owner until the held batch commits, so a
-                // later use of the value commits it first.
-                Imported(value);
+                // Its row names the old owner until its new one is stored, so a
+                // later use of the value stores that row first.
+                Imported(value, movesRow: true);
                 return imported;
             }
 
@@ -7283,13 +7283,13 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
-            internal void Imported(object value)
+            internal void Imported(object value, bool movesRow = false)
             {
                 if (plan?.HeldBy is not { } batch)
                     return;
                 if (batch.HasPendingAttachment(value))
                     throw new NeoScript.NSGetterRuntimeError("Class value is already owned by another entry. Use .Clone() to attach a separate value.");
-                batch.TrackAttachment(value);
+                batch.TrackAttachment(value, movesRow: movesRow);
                 if (value is NeoScript.NeoScriptObject detached
                     && NeoScript.NSGetterEvaluator.ForwardDetached(detached, context) is { } record)
                     batch.TrackAttachment(record);
