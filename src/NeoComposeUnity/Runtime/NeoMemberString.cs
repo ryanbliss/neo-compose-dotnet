@@ -71,6 +71,60 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>Whether the committed row's text fills the member's variables.</summary>
+        internal bool FillsText =>
+            member.textVariables is not null
+            && CommittedRow is StringMemberValue { value: not null } row
+            && (IsLocalized(member, row) || FillsPlain(member, row));
+
+        private protected override void OnListened(bool listened)
+        {
+            if (member.textVariables is null)
+                return;
+            if (listened)
+                client.WatchText(this);
+            else
+                client.UnwatchText(this);
+        }
+
+        public override void Dispose()
+        {
+            if (member.textVariables is not null)
+                client.UnwatchText(this);
+            base.Dispose();
+        }
+
+        /// <summary>
+        /// Fills the text, so that the client knows what its variables read
+        /// and a watch hears it change. A text that fails still records its
+        /// reads, and the listener's own read reports the failure.
+        /// </summary>
+        internal void ReadForWatch()
+        {
+            if (member.textVariables is null)
+                return;
+            // A script's reads can't enter the memo until its writes settle.
+            if (!client.CanMemoizeGetters)
+            {
+                client.QueueFieldChange(Fill);
+                return;
+            }
+            Fill();
+
+            void Fill()
+            {
+                if (isDisposed)
+                    return;
+                try
+                {
+                    _ = Text;
+                }
+                catch (System.Exception)
+                {
+                }
+            }
+        }
+
         /// <summary>A string's text where no member declares text variables, such as a tuple's element.</summary>
         internal static string? ResolveText(NeoClient client, StringMember member, StringMemberValue? row)
         {

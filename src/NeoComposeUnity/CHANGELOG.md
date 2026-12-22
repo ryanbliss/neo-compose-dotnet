@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.102.3] - 2026-12-21
+
+- `OnChanged` on a string field with text variables fires when something its variables read changes. So do the owner's listeners for that field, as they do for a getter. Fields without variables, and fields nobody listens to, are unaffected.
+- When a text fails while a stored instance replays, the texts that read it no longer run their own variables again. Errors rebuilt from a host error keep it as their inner exception.
 - A script local that held a collection keeps its entries after the collection's field, box or tuple is replaced, removed or cleared, and can be stored again. Writes made earlier in the same script are kept too.
 - Writing by index or key to a list or dictionary taken out of a Save list no longer throws "not save-owned".
 - A local read from a dictionary field follows the local that was stored there once the field is replaced, as a list does.

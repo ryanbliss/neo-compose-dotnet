@@ -3541,7 +3541,7 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 catch (InvalidOperationException error)
                 {
-                    throw new NSGetterRuntimeError(error.Message);
+                    throw new NSGetterRuntimeError(error.Message, error);
                 }
             }
             if (row != null)
@@ -9176,7 +9176,8 @@ namespace NeoCompose.Runtime.NeoScript
                         || error is ArgumentException)
                 {
                     throw new NSGetterRuntimeError(
-                        $"Declared constructor failed: {error.Message}");
+                        $"Declared constructor failed: {error.Message}",
+                        error);
                 }
                 if (cacheable)
                     NeoGeneratedTypesSupport.CacheResolvedSite(ctx.client, info, ref info.resolvedSite, resolved);
@@ -9214,7 +9215,8 @@ namespace NeoCompose.Runtime.NeoScript
                     || error is ArgumentException)
             {
                 throw new NSGetterRuntimeError(
-                    $"Declared constructor failed: {error.Message}");
+                    $"Declared constructor failed: {error.Message}",
+                    error);
             }
         }
 
@@ -9516,7 +9518,8 @@ namespace NeoCompose.Runtime.NeoScript
                     || error is ArgumentException)
             {
                 throw new NSGetterRuntimeError(
-                    $"Variant Initialize failed: {error.Message}");
+                    $"Variant Initialize failed: {error.Message}",
+                    error);
             }
         }
 
@@ -9554,7 +9557,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException)
             {
-                throw new NSGetterRuntimeError($"Tile conversion failed for value '{source.valueId}': {error.Message}");
+                throw new NSGetterRuntimeError($"Tile conversion failed for value '{source.valueId}': {error.Message}", error);
             }
         }
 
@@ -10000,7 +10003,8 @@ namespace NeoCompose.Runtime.NeoScript
                         || error is ArgumentException)
                 {
                     throw new NSGetterRuntimeError(
-                        $"Class constructor failed: {error.Message}");
+                        $"Class constructor failed: {error.Message}",
+                        error);
                 }
                 if (cacheable)
                     NeoGeneratedTypesSupport.CacheResolvedSite(ctx.client, constructor.info, ref constructor.info.resolvedSite, metadata);
@@ -10072,7 +10076,8 @@ namespace NeoCompose.Runtime.NeoScript
                         || error is ArgumentException)
                 {
                     throw new NSGetterRuntimeError(
-                        $"Class constructor failed: {error.Message}");
+                        $"Class constructor failed: {error.Message}",
+                        error);
                 }
             }
             finally
@@ -10117,7 +10122,8 @@ namespace NeoCompose.Runtime.NeoScript
             catch (InvalidOperationException error)
             {
                 throw new NSGetterRuntimeError(
-                    $"Class.Clone failed for value '{source.valueId}': {error.Message}");
+                    $"Class.Clone failed for value '{source.valueId}': {error.Message}",
+                    error);
             }
         }
 
@@ -11435,7 +11441,8 @@ namespace NeoCompose.Runtime.NeoScript
             catch (InvalidOperationException error)
             {
                 throw new NSGetterRuntimeError(
-                    $"List index '{info.schemaKey}' failed: {error.Message}");
+                    $"List index '{info.schemaKey}' failed: {error.Message}",
+                    error);
             }
             catch (KeyNotFoundException error)
             {

@@ -76,7 +76,8 @@ namespace NeoCompose.Runtime
             }
             if (scalar is null or string or bool or double or int or long or float)
                 return new GetterValueSnapshot(scalar, null, default, null);
-            return default;
+            // The next fill reuses the kept text, so take its string.
+            return scalar is NeoKeptText kept ? new GetterValueSnapshot(kept.text, null, default, null) : default;
         }
 
         // ── Notification boundary ───────────────────────────────────────
@@ -84,7 +85,7 @@ namespace NeoCompose.Runtime
         // The value each view-watched getter had when the memo forgot it,
         // first forget wins: that is the value the watchers last saw.
         private readonly Dictionary<GetterMemoKey, GetterValueSnapshot> pendingGetterBaselines = new();
-        private readonly Dictionary<(NeoMemberClass node, NeoMemberNSProperty getter), GetterMemoKey> pendingGetterChangeKeys = new();
+        private readonly Dictionary<(NeoMember node, NeoMember getter), GetterMemoKey> pendingGetterChangeKeys = new();
         private readonly Dictionary<GetterMemoKey, bool> resolvedGetterCutoffs = new();
 
         private void NoteGetterBaseline(GetterMemoKey key, in GetterValueSnapshot before)
@@ -124,18 +125,24 @@ namespace NeoCompose.Runtime
         internal bool RereadsGetter(NeoMemberClass node, string key) =>
             fieldReadWatches.ContainsKey((node, key));
 
-        private bool EveryListenerRereads(NeoMemberClass node, NeoMemberNSProperty getter) =>
-            !anyChangeWatches.ContainsKey(node)
-            && node.TryGetSchemaKeyForChild(getter, out string? key)
-            && key is not null
-            && RereadsGetter(node, key);
+        private bool EveryListenerRereads(NeoMember listened, NeoMember getter)
+        {
+            // A text's own listeners hear only its text.
+            if (ReferenceEquals(listened, getter))
+                return true;
+            return listened is NeoMemberClass node
+                && !anyChangeWatches.ContainsKey(node)
+                && node.TryGetSchemaKeyForChild(getter, out string? key)
+                && key is not null
+                && RereadsGetter(node, key);
+        }
 
         /// <summary>
         /// Whether a queued view change can be dropped: the getter, read
         /// again now, equals the value it had when the memo forgot it.
         /// Reading it re-arms the watch, as the handler's own read would.
         /// </summary>
-        private bool GetterChangeUnchanged(NeoMemberClass node, NeoMemberNSProperty getter)
+        private bool GetterChangeUnchanged(NeoMember node, NeoMember getter)
         {
             if (!EveryListenerRereads(node, getter))
                 return false;
@@ -152,7 +159,12 @@ namespace NeoCompose.Runtime
                     // Read as the memo keys it, without the host conversion a
                     // C# read pays; the handler's own read then hits.
                     if (FindMemoizedGetter(key) is null)
-                        EvaluateGetterIsolated(key);
+                    {
+                        if (getter is NeoMemberString text)
+                            _ = text.Text;
+                        else
+                            EvaluateGetterIsolated(key);
+                    }
                     if (FindMemoizedGetter(key) is { } entry)
                         unchanged = SnapshotGetterValue(entry).SameAs(before);
                 }

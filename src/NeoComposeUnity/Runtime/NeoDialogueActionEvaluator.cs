@@ -5702,7 +5702,7 @@ namespace NeoCompose.Runtime
             }
             catch (InvalidOperationException ex)
             {
-                throw new NSGetterRuntimeError(ex.Message);
+                throw new NSGetterRuntimeError(ex.Message, ex);
             }
         }
 
@@ -6610,7 +6610,7 @@ namespace NeoCompose.Runtime
             }
             catch (InvalidOperationException ex)
             {
-                throw new NSGetterRuntimeError(ex.Message);
+                throw new NSGetterRuntimeError(ex.Message, ex);
             }
         }
 
@@ -6649,7 +6649,7 @@ namespace NeoCompose.Runtime
             }
             catch (InvalidOperationException ex)
             {
-                throw new NSGetterRuntimeError(ex.Message);
+                throw new NSGetterRuntimeError(ex.Message, ex);
             }
             if (shadowed == NeoShadowImport.Unchanged)
                 return;
@@ -6785,7 +6785,7 @@ namespace NeoCompose.Runtime
                 }
                 catch (InvalidOperationException error)
                 {
-                    throw new NSGetterRuntimeError(error.Message);
+                    throw new NSGetterRuntimeError(error.Message, error);
                 }
             }
 
@@ -6808,7 +6808,7 @@ namespace NeoCompose.Runtime
                 }
                 catch (InvalidOperationException error)
                 {
-                    throw new NSGetterRuntimeError(error.Message);
+                    throw new NSGetterRuntimeError(error.Message, error);
                 }
             }
 

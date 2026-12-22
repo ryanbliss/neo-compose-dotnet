@@ -104,7 +104,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             catch (System.InvalidOperationException error)
             {
-                throw new NSGetterRuntimeError(error.Message);
+                throw new NSGetterRuntimeError(error.Message, error);
             }
         }
 

@@ -1072,11 +1072,15 @@ namespace NeoCompose.Runtime
                 ? null
                 : client.WatchGetters(id, node, readKeys, allFields);
 
-        /// <summary>Reads getter <paramref name="key"/>, if it is one, so its reads are recorded.</summary>
+        /// <summary>Reads getter or templated text <paramref name="key"/>, if it is one, so its reads are recorded.</summary>
         private void ReadGetter(string key)
         {
             if (!node.TryGet<NeoMemberNSProperty>(key, out _))
+            {
+                if (node.TryGet<NeoMemberString>(key, out var text))
+                    text.ReadForWatch();
                 return;
+            }
             // Spawn hooks can subscribe while a NeoScript batch commits. Its
             // reads cannot enter the memo, so arm the watch at the existing
             // field-delivery boundary after the batch has settled.
@@ -1104,7 +1108,7 @@ namespace NeoCompose.Runtime
         // throw. Each handler still reads the live value when its turn comes.
         private void PrepareGetter(NeoMember changed)
         {
-            if (changed is NeoMemberNSProperty
+            if (changed is NeoMemberNSProperty or NeoMemberString { member: { textVariables: not null } }
                 && node.TryGetSchemaKeyForChild(changed, out var key)
                 && client.RereadsGetter(node, key)
                 && CanReadChange())

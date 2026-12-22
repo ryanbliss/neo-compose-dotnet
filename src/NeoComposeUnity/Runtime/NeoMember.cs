@@ -67,6 +67,9 @@ namespace NeoCompose.Runtime
                 client.ObserveScriptWrites(row.id, HeldValueNode(row.id));
         }
 
+        /// <summary>The committed row this node holds, without settling a pending write.</summary>
+        internal MemberValue? CommittedRow => boundValue;
+
         internal int? PendingSetCount => client.SetRemovals?.CountFor(ownership, boundValue?.id);
         // The value node the typed value read last resolved.
         private protected NeoValueNode? valueNode;
@@ -167,10 +170,23 @@ namespace NeoCompose.Runtime
         {
             add
             {
+                bool first = onChanged is null;
                 onChanged += value;
                 WatchSubtree();
+                if (first && onChanged is not null)
+                    OnListened(true);
             }
-            remove => onChanged -= value;
+            remove
+            {
+                onChanged -= value;
+                if (onChanged is null)
+                    OnListened(false);
+            }
+        }
+
+        /// <summary>Hears <see cref="OnChanged"/> gain its first handler or lose its last.</summary>
+        private protected virtual void OnListened(bool listened)
+        {
         }
 
         private System.Action<NeoMember>? prepareChanged;
