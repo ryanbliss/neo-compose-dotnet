@@ -66,8 +66,12 @@ namespace NeoCompose.Runtime
             internal readonly NeoTypeSource? typeSource;
             internal readonly TypeBinding? type;
 
-            internal RetainedRootContract(Member member, object schema, MemberValue row, System.Func<string, MemberValueBase?> lookup)
+            // False for a local a Reference published before any slot held it.
+            internal readonly bool slotLetGo;
+
+            internal RetainedRootContract(Member member, object schema, MemberValue row, System.Func<string, MemberValueBase?> lookup, bool slotLetGo = true)
             {
+                this.slotLetGo = slotLetGo;
                 this.member = member;
                 this.schema = schema;
                 typeSource = row.typeSource;

@@ -833,6 +833,28 @@ namespace NeoCompose.Runtime
             CollectParents(parentCandidates, childId, into);
         }
 
+        /// <summary>
+        /// Whether the staged parent index shows that <paramref name="array"/>,
+        /// as this plan stages it, holds <paramref name="childId"/>. False when
+        /// the index can't tell.
+        /// </summary>
+        internal bool IndexesEntry(ArrayMemberValue array, string childId)
+        {
+            if (parentCandidates is null || !parentCandidates.TryGetValue(childId, out object? parents)
+                || !NeoClient.HasPlacementParent(parents, array.id))
+                return false;
+            // The index names rows by id, so no other store may stage this one.
+            bool staged = false;
+            foreach (NeoValueOwnership ownership in NeoClient.WritableParentScopes)
+                if (Rows.TryGetValue((ownership, array.id), out var row) && row is not null)
+                {
+                    if (!ReferenceEquals(row, array))
+                        return false;
+                    staged = true;
+                }
+            return staged;
+        }
+
         internal static void CollectParents(Dictionary<string, object> parents, string childId, ICollection<string> into)
         {
             if (!parents.TryGetValue(childId, out object? parentOrSet))
@@ -1992,7 +2014,20 @@ namespace NeoCompose.Runtime
         }
 
         private void RemoveUnreachable(NeoWritePlan plan, NeoValueOwnership ownership, List<string> removals,
-            Action<IReadOnlyList<string>>? beforeRemovals = null)
+            Action<IReadOnlyList<string>>? beforeRemovals = null, (string id, Member? member)? replacement = null)
+        {
+            List<string>? held = sharedValueIds.Count != 0 ? new() : null;
+            RemoveUnreachable(plan, ownership, removals, beforeRemovals, held, replacement);
+            // The slot that let go may have typed the row differently from the
+            // one that still holds it.
+            if (held is { Count: > 0 })
+                using (ReadCandidate(plan))
+                    foreach (string id in held)
+                        NeoTypeSources.PlaceHeld(this, plan, id);
+        }
+
+        private void RemoveUnreachable(NeoWritePlan plan, NeoValueOwnership ownership, List<string> removals,
+            Action<IReadOnlyList<string>>? beforeRemovals, List<string>? held, (string id, Member? member)? replacement)
         {
             if (removals.Count == 0)
                 return;
@@ -2000,13 +2035,34 @@ namespace NeoCompose.Runtime
             using (ReadCandidate(plan))
             {
                 // A row a slot outside the removed graph shares stays.
-                if (SharedRowsKept(ownership, removals) is { } kept)
+                List<string>? returning = ownership == PersistedOwnership && sharedValueIds.Count != 0 ? new() : null;
+                if (SharedRowsKept(ownership, removals, returning: returning, held: held) is { } kept)
                 {
+                    // The other slot keeps the row, so its locals stay bound to it.
+                    if (held is not null && plan.HeldBy is { } batch)
+                        foreach (string id in held)
+                            batch.ForgetRelease(ownership, id);
+                    if (returning is { Count: > 0 })
+                        ReturnToUnplacedGraphs(plan, returning, kept);
                     removals.RemoveAll(kept.ContainsKey);
                     if (removals.Count == 0)
                         return;
                 }
-                if (CanProveUnreachable(ownership, removals))
+                bool unreachable = CanProveUnreachable(ownership, removals, replacement?.id);
+                // What the replacement took from the row it replaces stays.
+                // No committed row holds that slot yet when its collection is pending.
+                if (!unreachable && replacement is { } next)
+                {
+                    var taken = new HashSet<string>();
+                    MarkReachableValue(ownership, next.id, taken, next.member);
+                    if (removals.RemoveAll(taken.Contains) != 0)
+                    {
+                        if (removals.Count == 0)
+                            return;
+                        unreachable = CanProveUnreachable(ownership, removals);
+                    }
+                }
+                if (unreachable)
                 {
                     beforeRemovals?.Invoke(removals);
                     foreach (string id in removals)
@@ -2062,7 +2118,7 @@ namespace NeoCompose.Runtime
                 return;
             try
             {
-                RemoveUnreachable(plan, ownership, removals, beforeRemovals);
+                RemoveUnreachable(plan, ownership, removals, beforeRemovals, (next.id, member));
             }
             finally
             {
@@ -2104,6 +2160,22 @@ namespace NeoCompose.Runtime
                 return removals;
             ReturnIdList(removals);
             return null;
+        }
+
+        /// <summary>
+        /// Drops from <paramref name="rows"/> what <paramref name="holder"/>,
+        /// not yet staged, owns.
+        /// </summary>
+        internal void ExceptOwned(NeoWritePlan plan, NeoValueOwnership ownership, MemberValue holder, Member member,
+            Dictionary<(NeoValueOwnership scope, string id), string> rows)
+        {
+            HashSet<string>? visited = null;
+            var owned = new List<string>();
+            foreach (var child in EnumerateOwnedChildLinks(holder, member))
+                if (rows.ContainsKey((ownership, child.valueId)))
+                    StageOwnedRemoval(plan, ownership, child.valueId, child.member, false, visited ??= new(), null, owned);
+            foreach (string id in owned)
+                rows.Remove((ownership, id));
         }
 
         /// <param name="beforeRemovals">Sees the rows removed outright before they go.</param>

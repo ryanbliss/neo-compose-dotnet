@@ -350,7 +350,7 @@ namespace NeoCompose.Runtime.NeoScript
                     }
                     if (change.Allocated)
                     {
-                        plan.Client.RegisterRetainedRootContract(change.Target, origin.Member);
+                        plan.Client.RegisterRetainedRootContract(change.Target, origin.Member, slotLetGo: false);
                         if (plan.HeldBy is { } batch)
                             batch.RegisterRetainedRoot(change.Target, origin.Member, origin.Context.allocationTracker);
                         else

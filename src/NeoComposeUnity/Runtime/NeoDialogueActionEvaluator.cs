@@ -5330,10 +5330,17 @@ namespace NeoCompose.Runtime
             string? rowId = pointer is ReferencePointer reference
                 ? reference.valueId
                 : FindValueId(resolvedTarget, ctx);
-            if (contextualOwnership is null
-                && (rowId is null || !client.TryGetValueOwnership(rowId, out ownership)))
+            if (contextualOwnership is null)
             {
-                return false;
+                if (rowId is null)
+                    return false;
+                if (!client.TryGetValueOwnership(rowId, out ownership))
+                {
+                    // A held write can have made the row.
+                    client.ObserveScriptWrites(rowId);
+                    if (!client.TryGetValueOwnership(rowId, out ownership))
+                        return false;
+                }
             }
             // P93 §4. A class member write routes by the receiver row's
             // runtime-class member, so a Writable member of an asset row
@@ -5580,7 +5587,7 @@ namespace NeoCompose.Runtime
         {
             /// <summary>The slot keeps its row and the value is written into it.</summary>
             Keep,
-            /// <summary>The slot takes the unplaced collection row the value names.</summary>
+            /// <summary>The slot takes the unplaced or released collection row the value names.</summary>
             Share,
             /// <summary>Another slot still holds the slot's row, so the slot lets go of it and takes a fresh row.</summary>
             Release,
@@ -5590,7 +5597,8 @@ namespace NeoCompose.Runtime
         /// P127 §8.1. The one place a write decides how a slot treats the row
         /// it holds. A collection slot takes an unplaced collection's row
         /// instead of copying it in, as a C# field takes a local list: no
-        /// stored slot owns that row yet. A slot whose row another slot still
+        /// stored slot owns that row yet. A collection a slot let go of is taken
+        /// the same way, so its locals stay the slot's. A slot whose row another slot still
         /// holds lets go of the row, as a C# field set to null or to another
         /// list leaves the other holder its value. A Class value the slot
         /// takes by reference rebinds it, so it needs neither.
@@ -5616,8 +5624,10 @@ namespace NeoCompose.Runtime
                     && sourceId is not null
                     && sourceId != currentId
                     && client.TryGetValueOwnership(sourceId, out NeoValueOwnership sourceOwnership)
-                    && sourceOwnership == ownership
-                    && client.IsUnplacedOwnedValue(sourceOwnership, sourceId))
+                    && ((sourceOwnership == ownership
+                            || sourceOwnership == NeoValueOwnership.Session && ownership == client.PersistedOwnership)
+                        && client.IsUnplacedOwnedValue(sourceOwnership, sourceId)
+                        || client.TakesRetainedRoot(sourceOwnership, sourceId, ownership)))
                 {
                     sharedId = sourceId;
                     return SlotWrite.Share;
@@ -5873,7 +5883,8 @@ namespace NeoCompose.Runtime
             string? pathContainerId = null)
         {
             client.RequireStoredValue(member, value, path, script: true, pathContainerId: pathContainerId, environment: targetEnv);
-            bool bindAlias = insertion?.Reserve(member, value) == true;
+            // A whole assignment binds the slot's own collection itself.
+            bool bindAlias = insertion is { ReplacesCollection: false } && insertion.Reserve(member, value);
             if (member is ClassMember comparerSlot && NSGetterEvaluator.UnwrapComparer(value) is { } builtInComparer)
             {
                 var held = NSGetterEvaluator.ComparerType(builtInComparer, ctx);
@@ -5929,6 +5940,8 @@ namespace NeoCompose.Runtime
                 id,
                 createdAt,
                 updatedAt);
+            if (originalValue is NeoBox)
+                plan.HeldBy?.SetAttachedRow(ownership, originalValue, row);
             if (localSelection is not null)
                 localSelection.Row = (ArrayMemberValue)row;
             if (bindAlias)
@@ -6520,19 +6533,21 @@ namespace NeoCompose.Runtime
         // previous value's owned rows are released.
         // An entry of a collection the batch holds pending is placed from it:
         // no committed row places that collection yet.
+        // releasedBox is what PrepareReplacedBox returned before next was made.
         private static void StoreReplacedRow(NeoWritePlan plan, NeoClient client,
             NeoValueOwnership ownership, MemberValue next, JsonMember? member, NSGetterEvaluator.Context ctx,
-            NeoWriteBatch? batch = null, NeoWriteBatch.PendingCollection? pending = null)
+            Action? releasedBox, NeoWriteBatch.PendingCollection? pending = null)
         {
             NSGetterEvaluator.RetainClassAliases(plan, ctx, ownership, next.id, member);
             client.StageInPlaceReplacement(plan, ownership, next, member,
                 beforeRemovals: member is ClassMember ? null
                     : removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, ownership, removed));
+            NSGetterEvaluator.AfterHeldCommit(plan, releasedBox);
             // A Lookup row stores selections, never a type (P127 §12.1).
             if (member is not LookupMember)
             {
-                if (batch is not null && pending is not null)
-                    PlaceEntry(batch, pending, next.id);
+                if (pending is not null)
+                    PlaceEntry(plan.HeldBy!, pending, next.id);
                 else
                     NeoTypeSources.PlaceReplaced(client, plan, ownership, next, member);
             }
@@ -6598,13 +6613,10 @@ namespace NeoCompose.Runtime
                     out HashSet<string>? movedIds, currentDestinationValueId, destinationParentId: destinationParentId, requestedSlot: (destinationParentId, destinationKey));
                 if (movedIds is not null && hadSourceOwnership)
                 {
-                    // A held batch commits later, but the execution's aliases
-                    // read the moved rows now.
                     Action retarget = () => NSGetterEvaluator.RetargetCachedRowsAfterMove(ctx, sourceOwnership, ownership, movedIds);
-                    if (plan.HeldBy is not null)
-                        plan.HeldBy.AfterCommit(retarget);
-                    else
-                        plan.AfterCommit(retarget);
+                    NSGetterEvaluator.AfterHeldCommit(plan, retarget);
+                    // A held write moves the aliases now, so a refusal moves them back.
+                    plan.HeldBy?.OnRollback(() => NSGetterEvaluator.RetargetCachedRowsAfterMove(ctx, ownership, sourceOwnership, movedIds));
                 }
                 return importedId;
             }
@@ -6675,10 +6687,7 @@ namespace NeoCompose.Runtime
                         NeoValueWritePayload.RetargetMovedView(client, movedView, member, leafId, ownership);
                     }
                 };
-                if (plan.HeldBy is not null)
-                    plan.HeldBy.AfterCommit(retarget);
-                else
-                    plan.AfterCommit(retarget);
+                NSGetterEvaluator.AfterHeldCommit(plan, retarget);
             }
             if (plan.Resolve(ownership, existing.id) is { } shadow)
                 plan.AfterCommit(() => NSGetterEvaluator.RefreshCachedRowAfterWrite(shadow, ctx, ownership));
@@ -6722,6 +6731,7 @@ namespace NeoCompose.Runtime
                         throw new NSGetterRuntimeError($"Missing target row '{writableRowId}'.");
                     }
                     JsonMember member = RowMember(client, writableRowId, typeInfo);
+                    Action? releasedBox = NSGetterEvaluator.PrepareReplacedBox(existing, value, ctx, ownership, plan.HeldBy);
                     var next = CreateValueRow(
                         plan, client,
                         ownership,
@@ -6732,7 +6742,7 @@ namespace NeoCompose.Runtime
                         NeoTimestamp.Now(),
                         ctx);
                     next.classId = next.valueType is null ? existing.classId : null;
-                    StoreReplacedRow(plan, client, ownership, next, member, ctx);
+                    StoreReplacedRow(plan, client, ownership, next, member, ctx, releasedBox);
                 });
             }
         }
@@ -6827,9 +6837,14 @@ namespace NeoCompose.Runtime
                 }
             }
 
+            private Action? ReleasedBox(NeoClient client, object? value, NSGetterEvaluator.Context ctx) =>
+                binding.ValueId is { } id && client.TryGetValue(binding.Ownership, id, out MemberValue? row)
+                    ? NSGetterEvaluator.PrepareReplacedBox(row, value, ctx, binding.Ownership) : null;
+
             /// <summary>Returns false when the write refreshed its own cached rows.</summary>
             private bool WriteStructured(NeoClient client, object? value, NSGetterEvaluator.Context ctx)
             {
+                client.CommitLetGoCollections(value, ctx);
                 SlotWrite slotWrite = SlotWrite.Keep;
                 string? sharedId = null;
                 if (typeInfo.type == MemberKind.Class || binding.Member is ObjectMember && TakesObjectByReference(value, ctx))
@@ -6846,7 +6861,9 @@ namespace NeoCompose.Runtime
                             valueId,
                             value as INeoValueReference);
                     string? previousId = binding.ValueId;
+                    Action? releasedBox = ReleasedBox(client, value, ctx);
                     binding.SetValue(payload, out HashSet<string>? movedIds);
+                    releasedBox?.Invoke();
                     if (hadSourceOwnership && movedIds is not null)
                     {
                         NSGetterEvaluator.RetargetCachedRowsAfterMove(
@@ -6859,16 +6876,22 @@ namespace NeoCompose.Runtime
                     // as the member's authored value and so still reads as
                     // placed. Its aliases keep its contents as a released
                     // row, as a field's do.
-                    if (previousId is not null && previousId != binding.ValueId
-                        && client.IsPlacedValue(binding.Ownership, previousId))
-                        PrepareWrite(client, plan => NSGetterEvaluator.RetainClassAliases(
-                            plan, ctx, binding.Ownership, previousId, binding.Member));
+                    if (previousId is not null && previousId != binding.ValueId)
+                    {
+                        client.NoteReplacedStatic(previousId);
+                        if (client.IsPlacedValue(binding.Ownership, previousId))
+                            PrepareWrite(client, plan => NSGetterEvaluator.RetainClassAliases(
+                                plan, ctx, binding.Ownership, previousId, binding.Member));
+                    }
                 }
                 else if (binding.Member is ListMember or DictionaryMember or TupleMember
                     && (slotWrite = ResolveSlotWrite(client, binding.Member, value, binding.Ownership, $"static:{binding.MemberId}",
                         binding.ValueId, ctx, out sharedId)) == SlotWrite.Share)
                 {
-                    binding.SetValue(NeoValueWritePayload.FromValueReference(sharedId!, value as INeoValueReference), out _);
+                    client.TryGetValueOwnership(sharedId!, out NeoValueOwnership sharedOwnership);
+                    binding.SetValue(NeoValueWritePayload.FromValueReference(sharedId!, value as INeoValueReference), out HashSet<string>? movedIds);
+                    if (movedIds is not null)
+                        NSGetterEvaluator.RetargetCachedRowsAfterMove(ctx, sharedOwnership, binding.Ownership, movedIds);
                 }
                 else if (binding.Member is ListMember or DictionaryMember or TupleMember
                     && (value is not null || binding.ValueId is not null))
@@ -6885,13 +6908,15 @@ namespace NeoCompose.Runtime
                             NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, binding.Ownership, valueId, member, value);
                         // A collection a literal holds becomes its entry's row, as a field's does.
                         string? replacing = released ? null : valueId;
+                        Action? releasedBox = released ? null : ReleasedBox(client, value, ctx);
                         object? payload = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(
                             client, member, value, binding.Ownership, ctx, plan, binding.GenericEnvironment,
-                            member is ListMember or DictionaryMember ? NeoGeneratedTypesSupport.CollectionInsertion.Assignment(plan, ctx, binding.Ownership, replacing) : null,
+                            NeoGeneratedTypesSupport.CollectionInsertion.Assignment(member, plan, ctx, binding.Ownership, replacing),
                             currentDestinationValueId: replacing);
                         string updatedId = binding.PreparePayload(plan, payload,
                             removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed),
                             freshRow: released);
+                        NSGetterEvaluator.AfterHeldCommit(plan, releasedBox);
                         plan.AfterCommit(() =>
                         {
                             if (client.TryGetOverlaidValue(binding.Ownership, updatedId, out MemberValue? updatedRow))
@@ -6913,9 +6938,11 @@ namespace NeoCompose.Runtime
                         PrepareWrite(client, plan =>
                         {
                             string id = binding.PayloadValueId ?? NSGetterEvaluator.StaticSlotId(binding.MemberId);
+                            Action? releasedBox = ReleasedBox(client, value, ctx);
                             NeoValuePayload boxed = NeoGeneratedTypesSupport.EvaluatorObjectPayload(client, objectSlot, binding.Ownership, value!, ctx, id, plan);
                             binding.PreparePayload(plan, boxed,
                                 removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed));
+                            NSGetterEvaluator.AfterHeldCommit(plan, releasedBox);
                         });
                         return false;
                     }
@@ -6929,8 +6956,10 @@ namespace NeoCompose.Runtime
                         var written = NeoValueWritePayload.FromValue(payload);
                         client.RequireStoredValue(binding.Member, written);
                         client.RequireNoGenericStaticTargets(binding.Member, null, binding.Member.name, written);
+                        Action? releasedBox = ReleasedBox(client, value, ctx);
                         PrepareWrite(client, plan => binding.PreparePayload(plan, payload,
                             removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed)));
+                        releasedBox?.Invoke();
                     }
                     else
                         binding.SetValue(NeoValueWritePayload.FromValue(payload));
@@ -7286,6 +7315,7 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx)
             {
+                client.CommitLetGoCollections(value, ctx);
                 PrepareWrite(client, plan =>
                 {
                     if (parentOwnership != NeoValueOwnership.Asset)
@@ -7371,8 +7401,9 @@ namespace NeoCompose.Runtime
                     // A collection a literal holds becomes its entry's row, so
                     // the caller's local and the entry stay one collection.
                     string? replacing = bound ? existingId : null;
+                    Action? releasedBox = bound ? NSGetterEvaluator.PrepareReplacedBox(existing, value, ctx, ownership, plan.HeldBy) : null;
                     value = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(client, member, value, ownership, ctx, plan, targetEnv,
-                        member is ListMember or DictionaryMember ? NeoGeneratedTypesSupport.CollectionInsertion.Assignment(plan, ctx, ownership, replacing) : null,
+                        NeoGeneratedTypesSupport.CollectionInsertion.Assignment(member, plan, ctx, ownership, replacing),
                         currentDestinationValueId: replacing, holderId: parentRowId);
                     if (bound)
                     {
@@ -7412,6 +7443,7 @@ namespace NeoCompose.Runtime
                             // actually releases rows.
                             client.StageUnlinkedRemovals(plan, ownership, existingId, member,
                                 () => NSGetterEvaluator.RetainClassAliases(plan, ctx, ownership, existingId, member));
+                            NSGetterEvaluator.AfterHeldCommit(plan, releasedBox);
                             return;
                         }
                         if (member is ListMember listMember && client.IsUnorderedList(listMember))
@@ -7428,7 +7460,7 @@ namespace NeoCompose.Runtime
                         }
                         var replaced = CreateValueRow(plan, client, ownership, member, value, existingId, existing!.createdAt, now, ctx, targetEnv);
                         replaced.classId = replaced.valueType is null ? existing.classId : null;
-                        StoreReplacedRow(plan, client, ownership, replaced, member, ctx);
+                        StoreReplacedRow(plan, client, ownership, replaced, member, ctx, releasedBox);
                         return;
                     }
                     if (parentOwnership == NeoValueOwnership.Asset)
@@ -8093,6 +8125,7 @@ namespace NeoCompose.Runtime
                 // A detached slot's list attaches before staging, so the entry can share its row.
                 else if (referenceId is null && IsCollectionWrite(typeInfo, ctx))
                     value = NSGetterEvaluator.AttachDetachedCollection(value, ctx);
+                client.CommitLetGoCollections(value, ctx);
                 // Publish the previous binding before retaining its outgoing alias.
                 if (client.HasPendingScriptWrites && IsCollectionWrite(typeInfo, ctx))
                     ReadCurrentValue(client, ctx);
@@ -8142,6 +8175,7 @@ namespace NeoCompose.Runtime
                         var assignedCollection = value;
                         if (sourceId is not null)
                             value = NSGetterEvaluator.CopiedCollectionContents(value!, ctx);
+                        Action? releasedBox = NSGetterEvaluator.PrepareReplacedBox(existing, value, ctx, ownership, plan.HeldBy);
                         var next = CreateValueRow(
                             plan, client,
                             ownership,
@@ -8151,12 +8185,14 @@ namespace NeoCompose.Runtime
                             existing.createdAt,
                             NeoTimestamp.Now(),
                             ctx,
-                            targetEnv, path: $"[{index}]", pathContainerId: parentRowId);
+                            targetEnv,
+                            NeoGeneratedTypesSupport.CollectionInsertion.Assignment(entryMember, plan, ctx, ownership, childId),
+                            $"[{index}]", parentRowId);
                         // Retention can retarget aliases immediately in a held batch. Validate the incoming row first.
-                        NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, childId, entryMember, assignedCollection, targetEnv, replacesEntry: true);
+                        NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, childId, entryMember, assignedCollection, targetEnv, entryReplacement: next);
                         next.classId = next.valueType is null ? existing.classId : null;
                         ShadowAuthoredRow(plan, client, ownership, parentRowId);
-                        StoreReplacedRow(plan, client, ownership, next, entryMember, ctx, batch, pending);
+                        StoreReplacedRow(plan, client, ownership, next, entryMember, ctx, releasedBox, pending);
                         return;
                     }
                     string importedId = ImportClassValueReference(
@@ -8400,6 +8436,7 @@ namespace NeoCompose.Runtime
                 object? insertedValue = inserts ? args[valueIndex] : null;
                 if (insertedValue is RuntimeTuple)
                     insertedValue = NSGetterEvaluator.ResolveStoredCollection(insertedValue, ctx);
+                client.CommitLetGoCollections(insertedValue, ctx);
                 NeoGeneratedTypesSupport.CollectionInsertion? insertion = null;
                 WriteCollection(client, rowId, preparedPlan, batch =>
                 {
@@ -8813,6 +8850,7 @@ namespace NeoCompose.Runtime
                 // A detached slot's list attaches before staging, so the entry can share its row.
                 if (candidateId is null && IsCollectionWrite(entryTypeInfo, ctx))
                     value = NSGetterEvaluator.AttachDetachedCollection(value, ctx);
+                client.CommitLetGoCollections(value, ctx);
                 if (client.HasPendingScriptWrites && IsCollectionWrite(entryTypeInfo, ctx)
                     && client.TryGetValue(ownership, rowId, out ObjectMemberValue? previous)
                     && NSGetterEvaluator.StoredDictionaryKey(previous, ownership, candidate, ctx, out _) is { } previousKey
@@ -8882,6 +8920,7 @@ namespace NeoCompose.Runtime
                             var assignedCollection = value;
                             if (sourceId is not null)
                                 value = NSGetterEvaluator.CopiedCollectionContents(value!, ctx);
+                            Action? releasedBox = NSGetterEvaluator.PrepareReplacedBox(existing, value, ctx, ownership, plan.HeldBy);
                             var next = CreateValueRow(
                                 plan, client,
                                 ownership,
@@ -8891,12 +8930,14 @@ namespace NeoCompose.Runtime
                                 existing.createdAt,
                                 now,
                                 ctx,
-                                targetEnv, path: $"[{key}]", pathContainerId: rowId);
+                                targetEnv,
+                                NeoGeneratedTypesSupport.CollectionInsertion.Assignment(entryMember, plan, ctx, ownership, existingId),
+                                $"[{key}]", rowId);
                             // Retention can retarget aliases immediately in a held batch. Validate the incoming row first.
-                            NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, entryMember, assignedCollection, targetEnv, replacesEntry: true);
+                            NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, entryMember, assignedCollection, targetEnv, entryReplacement: next);
                             next.classId = next.valueType is null ? existing.classId : null;
                             ShadowAuthoredRow(plan, client, ownership, rowId);
-                            StoreReplacedRow(plan, client, ownership, next, entryMember, ctx, batch, pending);
+                            StoreReplacedRow(plan, client, ownership, next, entryMember, ctx, releasedBox, pending);
                             NSGetterEvaluator.StoredDictionaryChanged(rowId, ctx);
                             return;
                         }

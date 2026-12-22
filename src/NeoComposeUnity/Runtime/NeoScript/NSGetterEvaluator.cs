@@ -10127,6 +10127,17 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        /// <summary>The entry count of a pending collection, without publishing it.</summary>
+        private static int PendingCount(NeoWriteBatch.PendingCollection pending, Context ctx)
+        {
+            ctx.client.NotePendingRead(pending.Row.id);
+            if (pending.CollectionMember is DictionaryMember { keyMemberId: not null } typed)
+                return DictionaryIndex((ObjectMemberValue)pending.Row, pending.Ownership, typed, ctx).VisibleKeys!.Count;
+            return pending is NeoWriteBatch.PendingList list
+                ? list.Count
+                : ((ObjectMemberValue)pending.Row).value!.Count;
+        }
+
         /// <summary>The count of a count without a predicate.</summary>
         private static int CountOf(CountFunction cf, NeoScriptScope scope, Context ctx)
         {
@@ -10137,14 +10148,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (ctx.client.PendingScriptWrites is { HasCollections: true })
             {
                 if (EvalPendingCollection(cf.info.collectionPointer, PendingRead.Count, scope, ctx, out c) is { } pending)
-                {
-                    ctx.client.NotePendingRead(pending.Row.id);
-                    if (pending.CollectionMember is DictionaryMember { keyMemberId: not null } typed)
-                        return DictionaryIndex((ObjectMemberValue)pending.Row, pending.Ownership, typed, ctx).VisibleKeys!.Count;
-                    return pending is NeoWriteBatch.PendingList list
-                        ? list.Count
-                        : ((ObjectMemberValue)pending.Row).value!.Count;
-                }
+                    return PendingCount(pending, ctx);
             }
             else
             {
@@ -11453,10 +11457,17 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static int VisibleCollectionLength(object? c, Context ctx)
         {
-            if (c is IDictionary<string, object?> && FindRowReference(c, ctx) is { } reference
-                && reference.CollectionMember(ctx.client) is DictionaryMember { keyMemberId: not null } dictionary
-                && ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is ObjectMemberValue row)
-                return DictionaryIndex(row, reference.ownership, dictionary, ctx).VisibleKeys!.Count;
+            if (c is IDictionary<string, object?> && FindRowReference(c, ctx) is { } reference)
+            {
+                if (ctx.client.PendingScriptWrites is { HasCollections: true } batch
+                    && Answers(batch, reference.ownership, reference.valueId, PendingRead.Count) is { } pending)
+                    return PendingCount(pending, ctx);
+                if (reference.CollectionMember(ctx.client) is DictionaryMember { keyMemberId: not null } dictionary
+                    && ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is ObjectMemberValue row)
+                    return DictionaryIndex(row, reference.ownership, dictionary, ctx).VisibleKeys!.Count;
+                // Any other held write reaches the dictionary once it commits.
+                ctx.client.ObserveScriptWrites(reference.valueId, reference.node);
+            }
             return CollectionLength(c);
         }
 
@@ -13164,7 +13175,10 @@ namespace NeoCompose.Runtime.NeoScript
                 if (entry.scalar is { } scalar && ctx.client.CanReuseRow(node)
                     && ReferenceEquals(entry.row, NeoClient.StoredRow(node, resolvedOwnership)))
                     return scalar;
-                if (ctx.client.ReadTrackedEntry(resolvedOwnership, id, ref node) is { } currentRow)
+                MemberValue? currentRow = ctx.client.ReadTrackedEntry(resolvedOwnership, id, ref node);
+                if (currentRow is null && ctx.client.FollowSharedRow(id, ref resolvedOwnership))
+                    currentRow = ctx.client.ReadTrackedEntry(resolvedOwnership, id, ref node);
+                if (currentRow is not null)
                 {
                     object? value = EntryValue(currentRow, ctx, resolvedOwnership, entryMember, node);
                     if (currentRow is NumberMemberValue or BoolMemberValue && currentRow.valueType == null
@@ -13503,6 +13517,8 @@ namespace NeoCompose.Runtime.NeoScript
                 NeoValueNode? node = collectionRef?.EntryNode(Index, id);
                 NeoValueOwnership ownership = entryOwnership ?? ResolveOwnershipForValueId(ctx, id, ref node);
                 MemberValue row = ctx.client.ReadTrackedReference(id, ref node, ownership)
+                    ?? (ctx.client.FollowSharedRow(id, ref ownership)
+                        ? ctx.client.ReadTrackedReference(id, ref node, ownership) : null)
                     ?? throw new NSGetterRuntimeError($"Stored collection entry '{id}' has no row.");
                 collectionRef?.RememberEntryNode(Index, count, id, node);
                 return row;
@@ -14004,7 +14020,9 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueOwnership ownership = preferredOwnership is NeoValueOwnership parent
                 ? ctx.client.ChildValueOwnership(member, parent, id)
                 : declaredOwnership ?? ResolveOwnershipForValueId(ctx, id, ref node);
-            if (ctx.client.ReadTrackedReference(id, ref node, ownership) is not { } row)
+            if (ctx.client.ReadTrackedReference(id, ref node, ownership) is not { } row
+                && (!ctx.client.FollowSharedRow(id, ref ownership)
+                    || (row = ctx.client.ReadTrackedReference(id, ref node, ownership)) is null))
                 return id;
             return EntryValue(row, ctx, ownership, member, node);
         }
@@ -14829,14 +14847,25 @@ namespace NeoCompose.Runtime.NeoScript
             NeoWritePlan plan, Context ctx, NeoValueOwnership ownership, IReadOnlyList<string> removed,
             HashSet<string>? retained = null)
         {
+            if (plan.HeldBy is { } batch)
+                foreach (string id in removed)
+                    batch.BindRemoved(ownership, id, ctx);
             retained ??= new HashSet<string>();
+            HashSet<string>? removedIds = null;
+            List<Action>? refills = null;
+            foreach (string id in removed)
+                if (HasClassAliases(ctx, ownership, id)
+                    && plan.Resolve(ownership, id) is { valueType: not null } boxed
+                    && PrepareRemovedBox(boxed, ctx, ownership, plan.HeldBy) is { } refill)
+                    (refills ??= new()).Add(refill);
             // Removal visits descendants first. Retain parents first so one
             // copy preserves their aliases and all aliased children together.
+            // A removed box's holders get their own copy from its refill.
             for (int i = removed.Count - 1; i >= 0; i--)
             {
                 string id = removed[i];
                 if (retained.Contains(id) || !HasClassAliases(ctx, ownership, id)
-                    || plan.Resolve(ownership, id) is not { } row)
+                    || plan.Resolve(ownership, id) is not { valueType: null } row)
                     continue;
                 JsonMember? member = null;
                 if (row is ObjectMemberValue { HasPayload: true } objectRow
@@ -14851,8 +14880,23 @@ namespace NeoCompose.Runtime.NeoScript
                             break;
                         }
                 if (member is not null)
-                    RetainOwnedAliases(plan, ctx, ownership, id, member, retained);
+                    RetainOwnedAliases(plan, ctx, ownership, id, member, retained, removed: removedIds ??= new(removed, StringComparer.Ordinal));
             }
+            if (refills is not null)
+                foreach (Action refill in refills)
+                    AfterHeldCommit(plan, refill);
+        }
+
+        // Held writes are already visible to this invocation, so its aliases
+        // follow them now.
+        internal static void AfterHeldCommit(NeoWritePlan plan, Action? callback)
+        {
+            if (callback is null)
+                return;
+            if (plan.HeldBy is { } batch)
+                batch.AfterCommit(callback);
+            else
+                plan.AfterCommit(callback);
         }
 
         private static bool ExternallyHeldAlias(object alias, out NeoScriptObject? value)
@@ -14862,57 +14906,125 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>
-        /// Reads a removed box's entries before the batch collects aliases:
-        /// after a reload, that can create their first live handles. Returns
-        /// the step that gives each holder its own copy, or null without one.
+        /// Reads a removed or replaced box's entries before its aliases are
+        /// collected: after a reload, that can create their first live handles.
+        /// Returns the step that gives each holder its own copy, or null
+        /// without one.
         /// </summary>
-        internal static Action? PrepareRemovedBox(MemberValue row, Context ctx, NeoValueOwnership ownership, NeoWriteBatch batch)
+        internal static Action? PrepareRemovedBox(MemberValue? row, Context ctx, NeoValueOwnership ownership, NeoWriteBatch? batch)
         {
-            if (row.valueType is not { } held || ctx.client.TypeRules.Box(held).Member is not { } member
+            if (row?.valueType is not { } held || ctx.client.TypeRules.Box(held).Member is not { } member
                 || member is not (ListMember or DictionaryMember))
                 return null;
             var holders = new List<object>();
             ctx.rowAliases.GetInto(ownership, row.id, holders);
-            holders.RemoveAll(static alias => alias is not NeoBox);
-            // A local the held batch stored has no alias of the row yet.
-            if (batch.AttachmentForRow(ownership, row.id) is { Value: { } inserted } attachment
+            holders.RemoveAll(static alias => alias is RuntimeListIdentity);
+            // A local the held batch stored has no alias of the row yet. It leads,
+            // so every holder joins the identity its variables already share.
+            if (batch?.AttachmentForRow(ownership, row.id) is { Value: { } inserted } attachment
                 && ReferenceEquals(attachment.Context.rowReverseIndex, ctx.rowReverseIndex))
-                holders.Add(inserted);
+                holders.Insert(0, inserted);
             if (holders.Count == 0)
                 return null;
+            // A held edit of the entries reaches the row and the cached ones only once it commits.
+            if (batch?.PendingRow(ownership, row.id) is { } edited)
+                batch.Plan.Set(ownership, row = edited);
+            InvalidateCachedCollection(row.id, ownership, ctx);
             object values = CopiedCollectionContents(TrackAndUnwrap(row, ctx, ownership, member)!, ctx, shallow: true);
+            static object? Contents(object holder) => holder is NeoBox box ? box.Payload : holder;
+            // A replaced box's row stays, so what named it must stop.
+            void Release(object alias)
+            {
+                if (alias is object?[] list && runtimeLists.Find(list) is { } identity)
+                    ctx.rowAliases.DetachRuntimeList(ctx, ownership, row.id, identity);
+                if (ctx.TryRowReference(alias, out var reference) && reference.valueId == row.id && reference.ownership == ownership)
+                {
+                    ctx.rowAliases.Remove(alias, reference);
+                    RemoveRowReference(ctx, alias);
+                }
+            }
             return () =>
             {
+                // Every holder names one collection from here on, so an edit
+                // through one reads back through the others. A stored
+                // dictionary's view has no entries of its own.
+                object? local = null;
+                foreach (object holder in holders)
+                    if (Contents(holder) is RuntimeSet or IDictionary<string, object?> and not NeoObjectRecord)
+                    {
+                        local = Contents(holder);
+                        break;
+                    }
+                if (local is RuntimeSet set && values is object?[] members)
+                {
+                    set.Clear();
+                    foreach (object? item in members)
+                        set.Add(RuntimeSetKey(item, set, ctx), item);
+                    KeepDerived(set, null, values: true);
+                }
+                else if (local is IDictionary<string, object?> dictionary && values is IDictionary<string, object?> items)
+                {
+                    dictionary.Clear();
+                    foreach (var item in items)
+                        dictionary.Add(item.Key, item.Value);
+                    KeepDerived(dictionary, null, values: true);
+                }
+                local ??= values;
+                RuntimeListIdentity? shared = null;
                 foreach (object holder in holders)
                 {
                     var box = holder as NeoBox;
-                    object? contents = box is null ? holder : box.Payload;
-                    // This commit still refreshes what names the removed row.
-                    if (contents is RuntimeSet or IDictionary<string, object?>)
-                        RemoveRowReference(ctx, contents);
-                    if (contents is object?[] origin && values is object?[] entries)
+                    object? contents = Contents(holder);
+                    Release(holder);
+                    if (contents is not null)
+                        Release(contents);
+                    if (contents is object?[] origin && local is object?[] entries)
                     {
-                        LinkRuntimeListSnapshot(origin, entries);
+                        var identity = runtimeLists.GetValue(origin, static array => new RuntimeListIdentity(array));
+                        ReplaceRuntimeList(origin, entries);
+                        shared ??= identity;
+                        if (!ReferenceEquals(shared, identity))
+                        {
+                            runtimeLists.AddOrUpdate(origin, shared);
+                            runtimeLists.AddOrUpdate(identity.origin, shared);
+                            runtimeLists.AddOrUpdate(entries, shared);
+                        }
                         box?.ReleaseCollection(entries);
                     }
-                    else if (contents is IDictionary<string, object?> dictionary
-                        && values is IDictionary<string, object?> items)
+                    else if (contents is object?[] or RuntimeSet or IDictionary<string, object?>)
                     {
-                        dictionary.Clear();
-                        foreach (var item in items)
-                            dictionary.Add(item.Key, item.Value);
-                        KeepDerived(dictionary, null, values: true);
-                        box?.ReleaseCollection(dictionary);
-                    }
-                    else if (contents is RuntimeSet set && values is object?[] members)
-                    {
-                        set.Clear();
-                        foreach (object? item in members)
-                            set.Add(RuntimeSetKey(item, set, ctx), item);
-                        KeepDerived(set, null, values: true);
-                        box?.ReleaseCollection(set);
+                        if (contents is NeoObjectRecord view)
+                            view.detachedTo = local;
+                        else if (!ReferenceEquals(contents, local))
+                            detachedCollectionAliases.AddOrUpdate(contents, local);
+                        // A variable bound while the row was stored may write it now.
+                        detachedCollectionAliases.AddOrUpdate(local, local);
+                        box?.ReleaseCollection(local);
                     }
                 }
+                NoteCollectionAlias();
+            };
+        }
+
+        /// <summary>
+        /// <see cref="PrepareRemovedBox"/> for a slot about to store
+        /// <paramref name="next"/>. A slot assigned the box it holds keeps it.
+        /// </summary>
+        internal static Action? PrepareReplacedBox(
+            MemberValue? row, object? next, Context ctx, NeoValueOwnership ownership, NeoWriteBatch? batch = null)
+        {
+            var box = next as NeoBox;
+            if (row?.valueType is null
+                || box?.Payload is { } contents && FindRowReference(contents, ctx) is { } held
+                    && held.valueId == row.id && held.ownership == ownership)
+                return null;
+            Action? released = PrepareRemovedBox(row, ctx, ownership, batch);
+            if (batch?.AttachmentForRow(ownership, row.id) is not { } attachment)
+                return released;
+            return () =>
+            {
+                batch.LetGo(attachment);
+                released?.Invoke();
             };
         }
 
@@ -14921,7 +15033,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal static void RetainRemovedCollectionAlias(
             NeoWritePlan plan, Context ctx, NeoValueOwnership ownership, string id,
             IReadOnlyDictionary<string, JsonMember?> members,
-            Dictionary<(NeoValueOwnership scope, string id), string> retained, NeoWriteBatch batch)
+            Dictionary<(NeoValueOwnership scope, string id), string> retained, HashSet<string> removed, NeoWriteBatch batch)
         {
             var pendingAlias = batch.AttachmentForRow(ownership, id);
             if (pendingAlias is not null && !ReferenceEquals(pendingAlias.Context.rowReverseIndex, ctx.rowReverseIndex))
@@ -14954,7 +15066,7 @@ namespace NeoCompose.Runtime.NeoScript
                 remapped[(ownership, id)] = rootId!;
             else
             {
-                rootId = ctx.client.StageClassRetention(plan, ownership, id, member, remapped);
+                rootId = ctx.client.StageClassRetention(plan, ownership, id, member, remapped, removed);
                 // Another slot still holds the row, so its aliases keep it.
                 if (rootId == id)
                     return;
@@ -15005,7 +15117,8 @@ namespace NeoCompose.Runtime.NeoScript
                     if (!ctx.client.HasWritableValue(NeoValueOwnership.Session, captured.target))
                         continue;
                     SetRowReference(ctx, captured.alias, new RowReference(captured.target,
-                        NeoValueOwnership.Session, captured.reference.classId, captured.reference.member));
+                        NeoValueOwnership.Session, captured.reference.classId,
+                        RetainedMember(plan, captured.target, captured.reference.member)));
                     if (captured.alias is NeoObjectRecord record && record.valueId == captured.reference.valueId)
                         record.Rebind(captured.target, NeoValueOwnership.Session);
                     if (captured.alias is NeoScriptObject detached && detached.attachedId == captured.reference.valueId)
@@ -15053,33 +15166,43 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static void RetainOwnedAliases(
             NeoWritePlan plan, Context ctx, NeoValueOwnership ownership, string valueId,
-            JsonMember member, HashSet<string>? retained)
+            JsonMember member, HashSet<string>? retained, MemberValue? replacement = null, HashSet<string>? removed = null)
         {
             if (plan.Resolve(ownership, valueId) is null || !HasClassAliases(ctx, ownership, valueId))
                 return;
             var remapped = new Dictionary<(NeoValueOwnership scope, string id), string>();
-            string rootId = ctx.client.StageClassRetention(plan, ownership, valueId, member, remapped);
+            string rootId = ctx.client.StageClassRetention(plan, ownership, valueId, member, remapped, removed);
             // Another slot still holds the row, so its aliases keep it.
             if (rootId == valueId)
                 return;
+            // What the replacement still holds keeps its aliases too.
+            if (replacement is not null)
+                ctx.client.ExceptOwned(plan, ownership, replacement, member, remapped);
             foreach (var pair in remapped)
             {
                 if (pair.Key.scope == ownership)
                     retained?.Add(pair.Key.id);
+                plan.HeldBy?.BindRemoved(pair.Key.scope, pair.Key.id, ctx);
                 ctx.client.Random.PreserveInstanceOnMove(plan, pair.Key.scope, pair.Key.id, NeoValueOwnership.Session, pair.Value);
             }
-            void Retarget()
+            if (member is ListMember or DictionaryMember)
+                plan.HeldBy?.NoteLetGoCollection(rootId);
+            // The marks live on the retained row, which only a commit stores.
+            plan.AfterCommit(() =>
             {
                 if (member is ListMember or DictionaryMember)
                     ctx.client.RegisterRetainedRootContract(rootId, member);
-                ctx.allocationTracker.RegisterSessionRoot(ctx.client, rootId);
                 ctx.client.MarkReleasedRoot(rootId);
+            });
+            void Retarget()
+            {
+                ctx.allocationTracker.RegisterSessionRoot(ctx.client, rootId);
                 var aliases = new List<object>();
                 NeoScriptObject? escapedAlias = null;
                 foreach (var pair in remapped)
                 {
                     RetargetCachedRowAfterShadow(ctx, null, pair.Key.scope, pair.Key.id,
-                        NeoValueOwnership.Session, pair.Value, aliases);
+                        NeoValueOwnership.Session, pair.Value, aliases, plan);
                     if (escapedAlias is null)
                         foreach (object alias in aliases)
                             if (ExternallyHeldAlias(alias, out var escaped))
@@ -15115,6 +15238,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (sourceOwnership == targetOwnership)
                 return;
+            ctx.client.NoteMovedBy(movedRowIds, ctx);
             List<object>? aliases = null;
             foreach (string rowId in movedRowIds)
             {
@@ -15158,7 +15282,8 @@ namespace NeoCompose.Runtime.NeoScript
             string sourceId,
             NeoValueOwnership targetOwnership,
             string targetId,
-            List<object>? aliasScratch = null)
+            List<object>? aliasScratch = null,
+            NeoWritePlan? retainedBy = null)
         {
             NeoScriptObject? moved = assigned switch
             {
@@ -15181,7 +15306,8 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!ctx.TryRowReference(alias, out var row)
                     || row.ownership != sourceOwnership || row.valueId != sourceId)
                     continue;
-                SetRowReference(ctx, alias, new RowReference(targetId, targetOwnership, row.classId, row.member));
+                SetRowReference(ctx, alias, new RowReference(targetId, targetOwnership, row.classId,
+                    retainedBy is null ? row.member : RetainedMember(retainedBy, targetId, row.member)));
                 // A record names its row by id, which a shadow changes.
                 if (alias is NeoObjectRecord record && record.valueId == sourceId)
                     record.Rebind(targetId, targetOwnership);
@@ -15191,6 +15317,17 @@ namespace NeoCompose.Runtime.NeoScript
             RetargetCachedRow(ctx, sourceOwnership, sourceId, targetOwnership, targetId);
             return moved;
         }
+
+        /// <summary>
+        /// The member an alias of retained row <paramref name="id"/> reads it
+        /// through. The slot that let it go may have typed it by a param,
+        /// which nothing binds once another slot takes the row.
+        /// </summary>
+        private static JsonMember? RetainedMember(NeoWritePlan plan, string id, JsonMember? member) =>
+            member is ListMember or DictionaryMember
+                && plan.Resolve(NeoValueOwnership.Session, id)?.typeSource is { ValueId: null, Type: { } type }
+                && !(member is ListMember list && plan.Client.IsUnorderedList(list))
+                    ? NeoTypeBindingViews.View(type) : member;
 
         private static void RetargetCachedRow(
             Context ctx,

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- A boxed list, dictionary, set or tuple stays usable after its slot is removed or replaced. Scripts can write to it, narrow it with `is`, and store it again.
+- A list, dictionary or class value that a script takes out of one owner and adds to a Save field moves there instead of being copied. Later writes through the local reach the stored value, and a second Save owner is refused. A Session field given the same value still gets its own copy.
+- A dictionary removed from a list and assigned to a field, and a list entry assigned back to its own index, keep the writes made afterwards.
+- Replacing a list entry with a literal that holds the entry's own inner list no longer throws a type error.
+- A generic class can add tuples that hold collections, and a list inside a generic class value can be written after the value is removed from an object list.
+- Adding a list again after one literal stored it twice is refused, as it is in the CLI. Replacing the object that held both copies frees the list.
+
 ## [0.102.3] - 2026-12-21
 
 - `OnChanged` on a string field with text variables fires when something its variables read changes. So do the owner's listeners for that field, as they do for a getter. Fields without variables, and fields nobody listens to, are unaffected.

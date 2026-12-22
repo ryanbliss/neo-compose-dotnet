@@ -44,7 +44,7 @@ namespace NeoCompose.Tests
             void Stage(NeoWriteBatch b)
             {
                 b.Plan.Set(NeoValueOwnership.Session, row);
-                b.TrackCollectionAttachment(alias, row, member, NeoValueOwnership.Session, context, () => callbacks++, alias);
+                b.TrackCollectionAttachment(alias, row, member, NeoValueOwnership.Session, context, _ => callbacks++, alias);
                 Assert.IsTrue(b.HasCurrentCollectionAttachment(alias, context));
                 if (change == "rolledBack")
                     throw new InvalidOperationException("late stage failure");
@@ -83,11 +83,11 @@ namespace NeoCompose.Tests
             var row = new ArrayMemberValue { id = Guid.NewGuid().ToString(), value = Array.Empty<string>() };
             var bad = new ArrayMemberValue { id = Guid.NewGuid().ToString(), value = Array.Empty<string>() };
             int firstCallbacks = 0, rejectedCallbacks = 0;
-            batch.Stage(b => { b.Plan.Set(NeoValueOwnership.Session, row); b.TrackCollectionAttachment(first, row, member, NeoValueOwnership.Session, context, () => firstCallbacks++, first); });
+            batch.Stage(b => { b.Plan.Set(NeoValueOwnership.Session, row); b.TrackCollectionAttachment(first, row, member, NeoValueOwnership.Session, context, _ => firstCallbacks++, first); });
             Assert.Throws<InvalidOperationException>(() => batch.Stage(b =>
             {
                 b.Plan.Set(NeoValueOwnership.Session, bad);
-                b.TrackCollectionAttachment(rejected, bad, member, NeoValueOwnership.Session, context, () => rejectedCallbacks++, rejected);
+                b.TrackCollectionAttachment(rejected, bad, member, NeoValueOwnership.Session, context, _ => rejectedCallbacks++, rejected);
                 b.PendingAttachment(rejected, context);
                 throw new InvalidOperationException("late failure");
             }));
@@ -370,18 +370,16 @@ namespace NeoCompose.Tests
 
         /// <summary>
         /// A retained root's contract is the type its typeSource resolves to:
-        /// a changed schema or type, a pointer moved to an owner bound
-        /// otherwise or to one that binds nothing, and a rebound owner each
-        /// refuse it.
+        /// a changed schema or type, and a pointer moved to an owner bound
+        /// otherwise or to one that binds nothing, each refuse it.
         /// </summary>
         [TestCase("schema")]
         [TestCase("type")]
         [TestCase("moved")]
         [TestCase("unbound")]
-        [TestCase("rebound")]
         public void RetainedContractRejectsChangedSchemaOrBindings(string change)
         {
-            var graph = change is "moved" or "unbound" or "rebound" ? GenericRetainedGraph() : RetainedGraph("MakeClassRetention");
+            var graph = change is "moved" or "unbound" ? GenericRetainedGraph() : RetainedGraph("MakeClassRetention");
             using var client = graph.client;
             client.TryGetValue(NeoValueOwnership.Session, graph.root, out ArrayMemberValue? old);
             var plan = new NeoWritePlan(client);
@@ -398,43 +396,54 @@ namespace NeoCompose.Tests
             }
             else
             {
-                NeoTypeSource source = old!.typeSource!;
-                Assert.IsNotNull(source.ValueId);
-                client.TryGetValue(NeoValueOwnership.Session, source.ValueId!, out MemberValue? ownerRow);
-                var rebound = new Dictionary<string, TypeBinding>(StringComparer.Ordinal);
-                foreach (string key in ownerRow!.genericBindings!.Keys)
-                    rebound[key] = TestTypeBindings.List(TestTypeBindings.Of(MemberKind.String));
-                if (change is "moved" or "unbound")
+                ObjectMemberValue holder = RetainedHolder(client);
+                string moved = Guid.NewGuid().ToString();
+                plan.Set(NeoValueOwnership.Session, new ObjectMemberValue
                 {
-                    string moved = Guid.NewGuid().ToString();
-                    plan.Set(NeoValueOwnership.Session, new ObjectMemberValue
-                    {
-                        id = moved,
-                        classId = ownerRow.classId,
-                        value = new(),
-                        genericBindings = change == "moved"
-                            ? rebound
-                            : TestTypeBindings.Stamp(("unrelated", TestTypeBindings.Of(MemberKind.Int)))
-                    });
-                    plan.Set(NeoValueOwnership.Session, new ArrayMemberValue
-                    {
-                        id = graph.root,
-                        value = old.value,
-                        typeSource = source.Path is { } path ? NeoTypeSource.AtPath(moved, path) : NeoTypeSource.OfType(source.Type!, moved)
-                    });
-                }
-                else
+                    id = moved,
+                    classId = holder.classId,
+                    value = new(),
+                    genericBindings = change == "moved"
+                        ? ReboundHolder(holder)
+                        : TestTypeBindings.Stamp(("unrelated", TestTypeBindings.Of(MemberKind.Int)))
+                });
+                plan.Set(NeoValueOwnership.Session, new ArrayMemberValue
                 {
-                    MemberValue clone = client.CloneRowForWrite(ownerRow);
-                    clone.genericBindings = rebound;
-                    plan.Set(NeoValueOwnership.Session, clone);
-                }
+                    id = graph.root,
+                    value = old!.value,
+                    typeSource = NeoTypeSource.AtPath(moved, holder.genericBindings!.Keys.ToArray())
+                });
             }
             if (change != "schema")
                 plan.Commit();
             Assert.Throws<InvalidOperationException>(() => client.TryInferMemberForValueId(graph.root, out _));
             Assert.Throws<InvalidOperationException>(() => client.TryFindOwnedParent(NeoValueOwnership.Session, graph.child, out _));
         }
+
+        /// <summary>A retained root stores its closed type, so the object that let it go no longer types it.</summary>
+        [Test]
+        public void RetainedContractSurvivesItsFormerOwnerRebinding()
+        {
+            var graph = GenericRetainedGraph();
+            using var client = graph.client;
+            client.TryGetValue(NeoValueOwnership.Session, graph.root, out ArrayMemberValue? retained);
+            Assert.IsNull(retained!.typeSource!.ValueId);
+            ObjectMemberValue holder = RetainedHolder(client);
+            MemberValue rebound = client.CloneRowForWrite(holder);
+            rebound.genericBindings = ReboundHolder(holder);
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Session, rebound);
+            plan.Commit();
+            Assert.IsTrue(client.TryInferMemberForValueId(graph.root, out _));
+            Assert.IsTrue(client.TryFindOwnedParent(NeoValueOwnership.Session, graph.child, out string? parent));
+            Assert.AreEqual(graph.root, parent);
+        }
+
+        private static ObjectMemberValue RetainedHolder(NeoClient client) =>
+            client.sessionValues.Values.OfType<ObjectMemberValue>().Single(row => row.genericBindings is { Count: 1 });
+
+        private static Dictionary<string, TypeBinding> ReboundHolder(ObjectMemberValue holder) =>
+            holder.genericBindings!.Keys.ToDictionary(key => key, _ => TestTypeBindings.List(TestTypeBindings.Of(MemberKind.String)));
 
         [Test]
         public void CurrentPlacementPrecedesRetainedContractAfterReattachment()

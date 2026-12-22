@@ -36,6 +36,9 @@ namespace NeoCompose.Runtime.Json
         /// <summary>The <c>{ valueId?, type }</c> form.</summary>
         public static NeoTypeSource OfType(TypeBinding type, string? valueId = null) => new(valueId, null, TypeBindings.WithoutNames(type));
 
+        /// <summary>The same source, read from the row <paramref name="valueId"/> names.</summary>
+        internal NeoTypeSource Naming(string valueId) => new(valueId, Path, Type);
+
         /// <summary>The row the type reads from; absent on a closed <see cref="Type"/> and a template row.</summary>
         public string? ValueId
         {

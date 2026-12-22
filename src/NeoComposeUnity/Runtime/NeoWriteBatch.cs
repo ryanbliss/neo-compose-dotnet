@@ -236,8 +236,10 @@ namespace NeoCompose.Runtime
             else if (context.TryRowReference(value, out var reference))
             {
                 // Class handles retain the existing pending move path. The
-                // barrier protects extraction from removed collection payloads.
-                if (reference.classId is not null || reference.member is ClassMember)
+                // barrier protects extraction from removed collection payloads,
+                // and a value whose release moves it back to Session.
+                if ((reference.classId is not null || reference.member is ClassMember)
+                    && !(reference.ownership == Plan.Client.PersistedOwnership && Plan.Client.IsSharedValue(reference.valueId)))
                     return false;
                 id = reference.valueId;
                 ownership = reference.ownership;
@@ -339,6 +341,8 @@ namespace NeoCompose.Runtime
             /// <summary>A stored collection moved to another owner. Committing the staged rows settles it.</summary>
             internal static readonly Attachment MovedRow = new();
             internal object Value = null!;
+            /// <summary>Its key in <see cref="pendingAttachments"/>.</summary>
+            internal object Identity = null!;
             internal NSGetterEvaluator.Context Context = null!;
             internal MemberValue? Row;
             internal Member? Member;
@@ -347,10 +351,12 @@ namespace NeoCompose.Runtime
         }
 
         internal void TrackCollectionAttachment(object value, MemberValue row, Member member,
-            NeoValueOwnership ownership, NSGetterEvaluator.Context context, Action completed, object alias)
+            NeoValueOwnership ownership, NSGetterEvaluator.Context context, Action<NeoValueOwnership> completed, object alias)
         {
+            object identity = NSGetterEvaluator.SequenceCollectionIdentity(alias);
             var attachment = new Attachment
             {
+                Identity = identity,
                 Row = row,
                 Member = member,
                 Ownership = ownership,
@@ -358,16 +364,135 @@ namespace NeoCompose.Runtime
                 Context = context,
                 Removal = member is ListMember or DictionaryMember ? new RemovalContext(Plan, ownership, row, member) : null
             };
-            object identity = NSGetterEvaluator.SequenceCollectionIdentity(alias);
+            object? replaced = LetGoOfRow(ownership, row.id, attachment)?.Identity;
             if (!(pendingAttachments ??= new(NSGetterEvaluator.ReferenceEqualityComparer.Instance)).TryAdd(identity, attachment))
                 throw new NSGetterRuntimeError("Collection is already owned by another entry.");
-            (attachmentJournal ??= new()).Add(identity);
+            // Undoing the replacement also undoes a value that replaces itself.
+            if (!ReferenceEquals(replaced, identity))
+                (attachmentJournal ??= new()).Add(identity);
             (attachmentsByRow ??= new()).Add((ownership, row.id), attachment);
             (attachmentCallbacks ??= new()).Add(() =>
             {
                 if (CurrentAttachment(attachment))
-                    completed();
+                    completed(attachment.Ownership);
             });
+        }
+
+        /// <summary>
+        /// Takes a staged row <paramref name="next"/> rewrites from the value stored there before, which
+        /// can then be stored again. Returns that value's attachment.
+        /// </summary>
+        private Attachment? LetGoOfRow(NeoValueOwnership ownership, string id, Attachment? next)
+        {
+            if (attachmentsByRow is null || !attachmentsByRow.Remove((ownership, id), out var replaced))
+                return null;
+            MemberValue row = replaced.Row!;
+            replaced.Row = null;
+            pendingAttachments!.Remove(replaced.Identity);
+            OnRollback(() =>
+            {
+                if (next is not null)
+                    next.Row = null;
+                replaced.Row = row;
+                attachmentsByRow[(ownership, id)] = replaced;
+                pendingAttachments[replaced.Identity] = replaced;
+            });
+            return replaced;
+        }
+
+        /// <summary>Takes a row a staged write replaced from the value this batch stored there, unless the write stored its own.</summary>
+        internal void LetGo(Attachment replaced)
+        {
+            if (replaced.Row is { } row)
+                LetGoOfRow(replaced.Ownership, row.id, null);
+        }
+
+        /// <summary>Points the value a write attached at a row's id at the row the write stores there.</summary>
+        internal void SetAttachedRow(NeoValueOwnership ownership, object value, MemberValue row)
+        {
+            if (AttachmentForRow(ownership, row.id) is not { } attachment || !ReferenceEquals(attachment.Value, value))
+                return;
+            attachment.Row = row;
+            if (attachment.Removal is not null)
+                attachment.Removal = new RemovalContext(Plan, ownership, row, attachment.Member!);
+        }
+
+        // Session rows of the collections this batch's writes let go. A box can take one once it commits.
+        private HashSet<string>? letGoCollections;
+
+        internal void NoteLetGoCollection(string id) => (letGoCollections ??= new(StringComparer.Ordinal)).Add(id);
+
+        /// <summary>Settles the let go collections in <paramref name="contents"/>. Returns whether it held any, whose rows must commit.</summary>
+        internal bool SettleLetGoCollections(object? contents, NSGetterEvaluator.Context context)
+        {
+            if (contents is NeoBox nested)
+                contents = nested.Payload;
+            if (letGoCollections is not { Count: > 0 }
+                || contents is not (RuntimeTuple or object?[] or RuntimeSet or IDictionary<string, object?>))
+                return false;
+            if (context.TryRowReference(contents, out var reference))
+            {
+                if (!letGoCollections.Contains(reference.valueId))
+                    return false;
+                if (HasPendingAttachment(contents))
+                    SettleMovedRow(contents);
+                return true;
+            }
+            IEnumerable<object?>? entries = contents switch
+            {
+                RuntimeTuple tuple => tuple,
+                object?[] list => list,
+                RuntimeDictionary dictionary => dictionary.Values,
+                _ => null,
+            };
+            bool held = false;
+            if (entries is not null)
+                foreach (object? entry in entries)
+                    held |= SettleLetGoCollections(entry, context);
+            return held;
+        }
+
+        /// <summary>
+        /// Binds the local this batch attached at a row a staged write removes or moves, as its
+        /// commit would have, so it keeps what the row held and can be stored again.
+        /// </summary>
+        internal void BindRemoved(NeoValueOwnership ownership, string id, NSGetterEvaluator.Context context)
+        {
+            if (AttachmentForRow(ownership, id) is { } attachment
+                && ReferenceEquals(attachment.Context.rowReverseIndex, context.rowReverseIndex))
+            {
+                LetGo(attachment);
+                NeoGeneratedTypesSupport.CollectionInsertion.BindAliases(attachment.Value, attachment.Member!, id, ownership, context);
+            }
+        }
+
+        /// <summary>Points the locals this batch attached at rows a staged write moved to another store.</summary>
+        internal void MoveAttachments(IEnumerable<string> movedIds, NeoValueOwnership from, NeoValueOwnership to)
+        {
+            if (attachmentsByRow is not { Count: > 0 })
+                return;
+            foreach (string id in movedIds)
+            {
+                if (!attachmentsByRow.Remove((from, id), out var attachment))
+                    continue;
+                var (held, removal) = (attachment.Row, attachment.Removal);
+                MemberValue row = Plan.Resolve(to, id)!;
+                Place(attachment, row, to, removal is null ? null : new RemovalContext(Plan, to, row, attachment.Member!));
+                if (staging != 0)
+                    (collectionRollbacks ??= new()).Add(() =>
+                    {
+                        attachmentsByRow.Remove((to, id));
+                        Place(attachment, held!, from, removal);
+                    });
+            }
+
+            void Place(Attachment attachment, MemberValue row, NeoValueOwnership ownership, RemovalContext? removal)
+            {
+                attachment.Row = row;
+                attachment.Ownership = ownership;
+                attachment.Removal = removal;
+                attachmentsByRow.Add((ownership, row.id), attachment);
+            }
         }
 
         /// <summary>
@@ -726,6 +851,13 @@ namespace NeoCompose.Runtime
         internal bool Affects(string gridId) =>
             placements.Contains(gridId) || rowGrids.Contains(gridId) || collectionGrids.Contains(gridId);
 
+        /// <summary>Runs <paramref name="undo"/> if the mutation being staged throws.</summary>
+        internal void OnRollback(Action undo)
+        {
+            if (staging != 0)
+                (collectionRollbacks ??= new()).Add(undo);
+        }
+
         /// <summary>Runs one mutation. One that throws leaves the batch as it was.</summary>
         internal void Stage(Action<NeoWriteBatch> mutate)
         {
@@ -961,6 +1093,15 @@ namespace NeoCompose.Runtime
             collections[(to, id)] = collection;
         }
 
+        /// <summary>Drops the release of entry <paramref name="id"/>, which another slot still holds.</summary>
+        internal void ForgetRelease(NeoValueOwnership ownership, string id)
+        {
+            if (entries?.TryGetValue((ownership, id), out var release) != true || release.parent is not null)
+                return;
+            entries.Remove((ownership, id));
+            OnRollback(() => entries[(ownership, id)] = release);
+        }
+
         /// <summary>
         /// Drops pending collection <paramref name="id"/>, whose row a write
         /// replaces or removes: preparing the batch must not restage it.
@@ -998,6 +1139,7 @@ namespace NeoCompose.Runtime
             if (taken.Rows.Count == 0 && taken.Bindings.Count == 0 && taken.ListenerEntries?.Count is not > 0)
                 return null;
             plan = new NeoWritePlan(taken.Client) { HeldBy = this };
+            letGoCollections?.Clear();
             placements = default;
             planRead = false;
             rowGrids = default;
@@ -1072,6 +1214,9 @@ namespace NeoCompose.Runtime
                 NeoClient client = Plan.Client;
                 if (member is null && !client.TryInferMemberForValueId(collection.Row.id, out member))
                     member = GainedEntryMember(collection);
+                // A box holds the collection its type names.
+                if (collection.Row.valueType is { } held)
+                    member = client.TypeRules.Box(held).Member ?? member;
                 collection.CollectionMember = member;
                 if (member is ListMember or DictionaryMember)
                     collection.EntryMember = client.TryResolveCollectionEntryMember(member, collection.Row);
@@ -1260,7 +1405,7 @@ namespace NeoCompose.Runtime
                             if (associations.TryGetValue(removed[index], out var caches))
                                 foreach (var context in caches.Values)
                                     NSGetterEvaluator.RetainRemovedCollectionAlias(Plan, context, ownership,
-                                        removed[index], members, retained, this);
+                                        removed[index], members, retained, removedIds, this);
                         // A set keys a class entry by its row, which retention moves.
                         if (refills is not null)
                             foreach (var refill in refills)
@@ -1774,6 +1919,8 @@ namespace NeoCompose.Runtime
         {
             if (--scriptWriteDepth != 0)
                 return;
+            copiedCollections = null;
+            replacedStatics = null;
             try
             {
                 CommitScriptWrites();
@@ -1940,6 +2087,13 @@ namespace NeoCompose.Runtime
                 CommitScriptRows();
             else
                 CommitScriptWrites();
+        }
+
+        /// <summary>Commits the collections held writes let go that the box <paramref name="value"/> holds, so a slot can take them.</summary>
+        internal void CommitLetGoCollections(object? value, NSGetterEvaluator.Context context)
+        {
+            if (value is NeoBox box && CommittableScriptWrites is { } batch && batch.SettleLetGoCollections(box.Payload, context))
+                CommitScriptRows();
         }
 
         /// <summary>Commits the rows the held batch staged, leaving its collections pending.</summary>

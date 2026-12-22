@@ -78,6 +78,9 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     holder.CommitRemovedScriptAlias(value, ctx);
                     holder.CommitScriptAttachment(value);
+                    // The write just settled can have let this view go.
+                    if (value is NeoObjectRecord { detachedTo: { } released })
+                        return RuntimeCollectionOf(released, ctx);
                 }
                 return value;
             }
@@ -117,6 +120,11 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 client.CommitRemovedScriptAlias(value, ctx);
                 client.CommitScriptAttachment(value);
+                if (detachedCollectionAliases.Find(value) is { } released)
+                {
+                    value = released;
+                    array = value as object?[];
+                }
             }
             if (value is RuntimeSet && FindRowReference(value, ctx) is { } setReference
                 && client.ReadValue(setReference.ownership, setReference.valueId, ref setReference.node) is ArrayMemberValue setRow
@@ -194,18 +202,23 @@ namespace NeoCompose.Runtime.NeoScript
         internal static bool IsUnboundMutableCollection(object? value, Context ctx) =>
             value is RuntimeSet or RuntimeDictionary or Dictionary<string, object?> && FindRowReference(value, ctx) is null;
 
+        /// <param name="entryReplacement">The row about to replace a collection entry's; null for a field's or static's.</param>
         internal static void PrepareAssignedCollectionAlias(
             NeoWritePlan plan, Context ctx, NeoValueOwnership ownership,
             string valueId, Member member, object? assigned,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null, bool replacesEntry = false)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null, MemberValue? entryReplacement = null)
         {
             if (member is not (ListMember or DictionaryMember))
                 return;
-            bool retain = replacesEntry || ctx.client.HeldByReleasedRoot(valueId, ownership);
+            ctx.client.ForgetCopiedCollection(ownership, valueId);
+            // A slot that took a collection another slot let go of leaves it to
+            // the locals that named it first.
+            bool taken = ctx.client.ForgetRetainedRoot(plan, valueId);
+            bool retain = entryReplacement is not null || taken || ctx.client.HeldByReleasedRoot(valueId, ownership);
             if (member is ListMember list and not SetMember)
             {
                 if (retain)
-                    RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
+                    RetainOwnedAliases(plan, ctx, ownership, valueId, member, null, entryReplacement);
                 PrepareAssignedListAlias(plan, ctx, ownership, valueId, list, assigned, targetEnv);
                 return;
             }
@@ -230,15 +243,13 @@ namespace NeoCompose.Runtime.NeoScript
             // A locally assigned set or map already detaches to a snapshot below.
             // Only a stored handle needs a released row of its own.
             if (retain && outgoing is null)
-                RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
+                RetainOwnedAliases(plan, ctx, ownership, valueId, member, null, entryReplacement);
             if (outgoing is not null && outgoingReference is { } previous
                 && ctx.client.ReadValue(ownership, valueId, ref previous.node) is { } previousRow)
             {
                 // The local keeps its entries, as a replaced list's local does (neo-compose#3244).
                 object snapshot = CopiedCollectionContents(TrackAndUnwrap(previousRow, ctx, ownership, member, previous.node)!, ctx, shallow: true);
-                foreach (object alias in aliases)
-                    plan.HeldBy?.TrackAttachment(alias);
-                plan.AfterCommit(() =>
+                void Detach()
                 {
                     foreach (object alias in aliases)
                     {
@@ -276,7 +287,17 @@ namespace NeoCompose.Runtime.NeoScript
                             set.Add(RuntimeSetKey(entry, set, ctx), entry);
                     }
                     NoteCollectionAlias();
-                });
+                }
+                // An entry's incoming row is already validated, so its local
+                // lets go when the write is held, as a retained alias does.
+                if (entryReplacement is not null && plan.HeldBy is { } batch)
+                    batch.AfterCommit(Detach);
+                else
+                {
+                    foreach (object alias in aliases)
+                        plan.HeldBy?.TrackAttachment(alias);
+                    plan.AfterCommit(Detach);
+                }
             }
             if (incoming is null)
                 return;

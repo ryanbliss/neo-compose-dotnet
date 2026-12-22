@@ -177,9 +177,20 @@ namespace NeoCompose.Runtime
             if (IsBoxedCollection(client, value))
                 return EvaluatorCollectionBox(client, slot, ownership, (NeoBox)value, context,
                     destinationId ?? NeoGeneratedTypesSupport.NewRowId(), plan, insertion, publishBox);
+            // What the tuple this write replaces holds moves into its box.
+            string? replacedTuple = destinationId is not null && IsTupleRow(client, ownership, destinationId) ? destinationId : null;
             if (value is NeoBox box)
                 insertion = insertion?.ForBox(BoxedCollectionRefusal(client, box, slot.name))
-                    ?? new CollectionInsertion(plan, context, ownership, BoxedCollectionRefusal(client, box, slot.name));
+                    ?? new CollectionInsertion(plan, context, ownership, BoxedCollectionRefusal(client, box, slot.name), replacing: replacedTuple);
+            NeoConstructorValueReference? Reference(object? item)
+            {
+                if (NSGetterEvaluator.ConstructorReferenceOf(item, context) is not { valueId: { Length: > 0 } } source)
+                    return null;
+                bool kept = plan is null || replacedTuple is not null
+                    && IsReleasedBy(client, ownership, source.ownership, source.valueId, replacedTuple);
+                return new NeoConstructorValueReference(kept ? source.valueId
+                    : NeoScriptExecutor.ImportClassValueReference(plan!, client, ownership, source.valueId, context), ownership);
+            }
             NeoValuePayload payload = ObjectSlotPayload(
                 client,
                 slot,
@@ -188,10 +199,7 @@ namespace NeoCompose.Runtime
                 value,
                 new NeoSlotContext(client),
                 new List<MemberValue>(),
-                item => NSGetterEvaluator.ConstructorReferenceOf(item, context) is { valueId: { Length: > 0 } } source
-                    ? new NeoConstructorValueReference(plan is null ? source.valueId
-                        : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, source.valueId, context), ownership)
-                    : null, insertion,
+                Reference, insertion,
                 value is NeoBox heldBox && insertion?.Destination(destinationId)?.valueType?.Equals(heldBox.ValueType) == true ? destinationId : null);
             // Constructor provenance must reuse the box the body stored,
             // rather than trying to attach its adopted tuple children again.
@@ -231,22 +239,42 @@ namespace NeoCompose.Runtime
             NeoClient client, ObjectMember slot, NeoValueOwnership ownership, NeoBox box,
             NSGetterEvaluator.Context context, string id, NeoWritePlan? plan, CollectionInsertion? insertion, bool publishBox)
         {
+            plan ??= insertion?.plan;
             Member held = client.TypeRules.Box(box.ValueType).Member!;
             string refusal = insertion?.boxedRefusal ?? BoxedCollectionRefusal(client, box, slot.name);
             RequireObjectSlotHolds(client, slot, slot.name, new NullMemberValue { id = id, valueType = box.ValueType }, new NeoSlotContext(client));
             if (NSGetterEvaluator.FindRowReference(box.Payload, context) is { } existing)
             {
-                if (existing.valueId != id || existing.ownership != ownership)
+                MemberValue? stored;
+                bool taken = existing.valueId != id || existing.ownership != ownership;
+                if (!taken)
+                    client.TryGetValue(ownership, id, out stored);
+                // A box takes the entries of a collection another slot let go
+                // of, as a typed slot takes its row.
+                else if (plan is not null && client.TakesRetainedRoot(existing.ownership, existing.valueId, ownership))
+                {
+                    string takenId = NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, existing.valueId, context);
+                    stored = plan.Resolve(ownership, takenId);
+                    plan.Remove(ownership, takenId);
+                    // A held import already moved the aliases to this store.
+                    // Otherwise they still name the row where it was.
+                    NeoValueOwnership from = plan.HeldBy is null ? existing.ownership : ownership;
+                    NSGetterEvaluator.AfterHeldCommit(plan, () =>
+                        NSGetterEvaluator.RetargetCachedRowAfterShadow(context, null, from, takenId, ownership, id));
+                }
+                else
                     throw new NSGetterRuntimeError(refusal);
-                if (!client.TryGetValue(ownership, id, out MemberValue? stored))
-                    throw new NSGetterRuntimeError($"Collection row '{id}' is missing.");
                 object? raw = stored switch
                 {
                     ArrayMemberValue array => array.value,
                     ObjectMemberValue map => map.value,
-                    _ => null
+                    _ => throw new NSGetterRuntimeError($"Collection row '{existing.valueId}' is missing."),
                 };
-                return NeoValuePayload.Boxed(raw, box.ValueType, held, Array.Empty<MemberValue>(), box);
+                var kept = NeoValuePayload.Boxed(raw, box.ValueType, held, Array.Empty<MemberValue>(), box);
+                if (taken && publishBox)
+                    new CollectionInsertion(plan, context, ownership, refusal)
+                        .Publish(held, box, MemberValueFactory.Create(slot, kept, id, NeoTimestamp.Now(), NeoTimestamp.Now()));
+                return kept;
             }
             insertion = insertion?.ForBox(refusal) ?? new CollectionInsertion(plan, context, ownership, refusal);
             bool bindAlias = insertion.Reserve(held, box.Payload);
@@ -363,11 +391,11 @@ namespace NeoCompose.Runtime
         {
             if (insertion is not null && value is NeoBox box && insertion.TryBox(value, out var existing))
             {
-                if (box.ReleasedCollection)
+                if (box.ReleasedCollection || insertion.KeptBoxRow(value) is not null)
                     throw new NSGetterRuntimeError("Collection value is already owned by another entry. Use .Clone() to attach a separate value.");
                 return existing;
             }
-            string valueId = destinationId ?? NeoGeneratedTypesSupport.NewRowId();
+            string valueId = destinationId ?? insertion?.KeptBoxRow(value) ?? NeoGeneratedTypesSupport.NewRowId();
             if (insertion is not null && value is NeoBox)
             {
                 insertion.RememberBox(value, valueId);
