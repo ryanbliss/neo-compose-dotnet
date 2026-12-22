@@ -25,6 +25,7 @@ namespace NeoCompose.Tests
         private const string Fixture = Root + "stored-tuple-ownership-parity-fixture.json";
         private const string Export = Root + "stored-tuple-ownership-parity-export.json";
         private const string HeldAliasExport = Root + "held-collection-alias-parity-export.json";
+        private const string ObjectSlotExport = Root + "object-slot-ownership-export.json";
 
         [Test]
         public void ReplacedOwnersBoxCanMoveToAStaticOnlyOnce()
@@ -130,7 +131,7 @@ namespace NeoCompose.Tests
             foreach (var (file, export, prefix) in new[]
             {
                 (Fixture, Export, "StoredTuple_"),
-                (Root + "object-slot-ownership.json", Root + "object-slot-ownership-export.json", "ObjectSlot_"),
+                (Root + "object-slot-ownership.json", ObjectSlotExport, "ObjectSlot_"),
                 // SDK #556, #532 and #401: class values released or added after capture, as `neo test` stores them.
                 (Root + "class-value-release-parity-fixture.json", Root + "class-value-release-parity-export.json", "ClassValueRelease_"),
                 // neo-compose #2404: writable stored fields implement abstract settable properties.
@@ -147,6 +148,17 @@ namespace NeoCompose.Tests
                         yield return new TestCaseData(export, test.Name, test.Value, section == "refuses", section == "persists")
                             .SetName(prefix + test.Name);
             }
+        }
+
+        [TestCase("UntouchedNestedBoxesReplaced", 20, 1)]
+        [TestCase("GrowingDictionaryCountedThroughCasts", 10300, 4)]
+        public void LoopsDontPublishEachPass(string name, int expected, int expectedPublications)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(ObjectSlotExport), assumeCurrentSchema: false);
+            int publications = 0;
+            client.OnWritableValuesPublished += (_, _) => publications++;
+            Assert.That(InvokeProbe(client, name), Is.EqualTo(expected));
+            Assert.That(publications, Is.EqualTo(expectedPublications));
         }
 
         [TestCaseSource(nameof(Cases))]

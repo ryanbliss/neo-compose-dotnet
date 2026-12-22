@@ -41,6 +41,10 @@ namespace NeoCompose.Runtime
             // lapses leaves the rest, and nothing searches again. Only the
             // host's graphs at the start of an invocation can give it two.
             internal List<(string id, NeoValueOwnership ownership)> placed = new();
+            // The owner a write not yet committed gives the row. A read may or
+            // may not see that write, so each lookup checks it, and none drops
+            // a placed owner that would still stand if the write fails.
+            internal (string id, NeoValueOwnership ownership)? staged;
             // The owners the last search found. An owner that let go is
             // dropped when a lookup meets it, so each one costs one check
             // however many lookups follow. Owners added since the search are
@@ -71,6 +75,7 @@ namespace NeoCompose.Runtime
             {
                 shared.placedKnown = false;
                 shared.placed.Clear();
+                shared.staged = null;
             }
             PruneSharedValues();
         }
@@ -164,19 +169,27 @@ namespace NeoCompose.Runtime
             for (int i = 0; i < owners.Count;)
             {
                 var owner = owners[i];
-                if (!HoldsSharedRow(owner, ownership, id) || !IsPlacedValue(owner.ownership, owner.id, seen))
+                if (!Owns(owner))
                 {
-                    if (i < owners.Count && owners[i] == owner)
+                    if (shared.staged is not null)
+                        i++;
+                    else if (i < owners.Count && owners[i] == owner)
                         owners.RemoveAt(i);
                     continue;
                 }
-                // A slot being replaced still owns its graph until commit. Ignore
-                // that path for this check only, without evicting cached owners.
-                if (owner.id != except && (replacing is null || !ReleasedByReplacement(owner, replacing)))
+                if (Blocks(owner))
                     return owner;
                 i++;
             }
-            return null;
+            return shared.staged is { } staged && Owns(staged) && Blocks(staged) ? staged : null;
+
+            bool Owns((string id, NeoValueOwnership ownership) owner) =>
+                HoldsSharedRow(owner, ownership, id) && IsPlacedValue(owner.ownership, owner.id, seen);
+
+            // A slot being replaced still owns its graph until commit. Ignore
+            // that path for this check only, without evicting cached owners.
+            bool Blocks((string id, NeoValueOwnership ownership) owner) =>
+                owner.id != except && (replacing is null || !ReleasedByReplacement(owner, replacing));
         }
 
         private bool ReleasedByReplacement((string id, NeoValueOwnership ownership) owner, string replacing)
@@ -289,22 +302,32 @@ namespace NeoCompose.Runtime
         /// makes <paramref name="ownerId"/> its placed owner: the row whose
         /// slot takes it, or a binding when the caller doesn't name one
         /// (null). Until the write commits, reads may or may not see it, so
-        /// a lookup searches the row. Once it commits, the owner is recorded:
+        /// the owner is only staged. Once it commits, the owner is recorded:
         /// the write's own check found no other placed owner.
         /// </summary>
         private void NotePlacedOwner(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, string? ownerId)
         {
             if (sharedValueIds.Count == 0 || !sharedValueIds.TryGetValue(valueId, out SharedOwners? shared))
                 return;
-            shared.placedKnown = false;
-            shared.placed.Clear();
+            if (ownerId is not null && shared.placedKnown
+                && (shared.staged is not { } earlier || earlier.id == ownerId || !HoldsSharedRow(earlier, ownership, valueId)))
+                shared.staged = (ownerId, ownership);
+            else
+            {
+                shared.placedKnown = false;
+                shared.placed.Clear();
+                shared.staged = null;
+            }
             int invocation = invocationsEnded;
             plan.AfterCommit(() =>
             {
                 // The host holds what an ended invocation left, which can
                 // give the row more placed owners.
                 if (invocation == invocationsEnded && sharedValueIds.TryGetValue(valueId, out SharedOwners? current))
+                {
+                    current.staged = null;
                     RecordPlacedOwner(ownership, valueId, current, ownerId);
+                }
             });
         }
 
@@ -606,7 +629,9 @@ namespace NeoCompose.Runtime
             if (sharedValueIds.Count == 0)
                 return;
             var walk = new PlaceableGraphWalk(rootId, replacing);
-            if (rootMember is null)
+            if (rootMember is null && sharedValueIds.TryGetValue(rootId, out SharedOwners? sharedRoot))
+                rootMember = SharedMember(rootId, sharedRoot);
+            else if (rootMember is null)
                 TryInferMemberForValueId(rootId, out rootMember);
             walk.pending.Push((rootId, rootMember));
             while (walk.pending.Count != 0)

@@ -33,7 +33,12 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!ctx.client.TryGetMember(member.elementMemberIds[i], out Member? descriptor))
                     throw new NSGetterRuntimeError($"Tuple '{member.name}' element {i + 1} has no member descriptor.");
                 descriptor = NeoGenericResolution.SubstituteEntryMember(ctx.client, descriptor, env);
-                elements[i] = ResolveValueIfId(row.value[i], ctx, ownership, descriptor);
+                // An element read from the tuple follows its row, as in a
+                // tuple a local holds, so a pending one needs no commit here.
+                if (ctx.client.PendingScriptWrites is { HasCollections: true } batch
+                    && batch.Collection(ownership, row.value[i]) is { } pending)
+                    elements[i] = PendingView(pending, descriptor, ctx);
+                elements[i] ??= ResolveValueIfId(row.value[i], ctx, ownership, descriptor);
             }
             return new RuntimeTuple(elements, type, ctx);
         }

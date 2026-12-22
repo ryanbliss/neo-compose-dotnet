@@ -2843,7 +2843,10 @@ namespace NeoCompose.Runtime
                         scope.SetEvaluationValue(binding, attached, 0);
                         continue;
                     }
-                    object? value = EvaluateLocal(binding.pointer, binding.id, scope, ctx, out double number);
+                    double number = 0;
+                    object? value = client.PendingScriptWrites is { HasCollections: true } && !scope.MaterializesRoot && IsEntryReceiver(instruction, binding)
+                        ? NSGetterEvaluator.EvalEntryReceiver(binding.pointer, scope, ctx)
+                        : EvaluateLocal(binding.pointer, binding.id, scope, ctx, out number);
                     CoerceLocalNumeric(ref value, ref number, binding.typeInfo, ctx);
                     value = NSGetterEvaluator.DeclaredRuntimeSet(value, binding.typeInfo, ctx);
                     scope.SetEvaluationValue(binding, value, number);
@@ -2900,6 +2903,11 @@ namespace NeoCompose.Runtime
                 AssignTarget(client, instruction.target, assigned, scope, ctx, copiesConstructorArgument: true);
             return default;
         }
+
+        /// <summary>Whether <paramref name="binding"/> holds the collection an index assignment writes to.</summary>
+        private static bool IsEntryReceiver(AssignInstruction instruction, Variable binding) =>
+            instruction.target.pointer is KeyOfPointer { memberId: null, keyOf: { pointer: VariablePointer receiver } }
+            && receiver.variableId == binding.id;
 
         private static bool MovePosition(NeoClient client, WriteTarget writeTarget, KeyOfPointer keyOfPointer,
             NeoScriptScope scope, NSGetterEvaluator.Context ctx, (double x, double y, double z) vector) =>

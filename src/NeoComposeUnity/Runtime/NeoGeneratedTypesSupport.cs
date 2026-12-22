@@ -7257,7 +7257,8 @@ namespace NeoCompose.Runtime
                 && NeoScript.NSGetterEvaluator.FindRowReference(IsBoxedCollection(context.client, box) ? box.Payload : box, context) is { } held
                 && IsEntryOf(context.client, ownership, held.ownership, held.valueId, Replacing) ? held.valueId : null;
 
-            internal string? Existing(Member member, object? value, string? destinationId)
+            /// <param name="ownerId">The row that will hold the value; null when the caller doesn't name it.</param>
+            internal string? Existing(Member member, object? value, string? destinationId, string? ownerId)
             {
                 if (!Tracks(member) || value is null
                     || NeoScript.NSGetterEvaluator.FindRowReference(value, context) is not { } reference)
@@ -7277,7 +7278,8 @@ namespace NeoCompose.Runtime
                 }
                 else if (IsEntryOf(context.client, ownership, reference.ownership, reference.valueId, replacing))
                     return reference.valueId;
-                string imported = NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context);
+                string imported = NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context,
+                    destinationParentId: ownerId);
                 // Its row names the old owner until its new one is stored, so a
                 // later use of the value stores that row first.
                 Imported(value, movesRow: true);
@@ -7593,7 +7595,8 @@ namespace NeoCompose.Runtime
                 selections: plan is null ? null : new NeoScript.LocalCollectionSelections.Materialization(plan, ctx, ownership),
                 tupleAssignment: member is TupleMember && plan is not null && currentDestinationValueId is not null
                     ? new TupleAssignment(plan, ctx, ownership, currentDestinationValueId) : null,
-                initializerDefault: initializerDefault);
+                initializerDefault: initializerDefault,
+                ownerId: currentDestinationValueId);
             return CallSiteWritePayload(payload, rows);
         }
 
@@ -9031,10 +9034,11 @@ namespace NeoCompose.Runtime
             NeoScript.LocalCollectionSelections.Materialization? selections = null,
             TupleAssignment? tupleAssignment = null,
             string? destinationId = null,
-            bool initializerDefault = false)
+            bool initializerDefault = false,
+            string? ownerId = null)
         {
             destinationId ??= tupleAssignment?.DestinationId;
-            if (insertion?.Existing(member, runtimeValue, destinationId) is { } existing)
+            if (insertion?.Existing(member, runtimeValue, destinationId, ownerId) is { } existing)
                 return existing;
             if (runtimeValue is null)
             {
@@ -9137,7 +9141,8 @@ namespace NeoCompose.Runtime
                 scope,
                 insertion, selections, member is TupleMember ? tupleAssignment : null,
                 member is TupleMember ? destinationId : null,
-                initializerDefault);
+                initializerDefault,
+                ownerId: valueId);
             MemberValue row = MemberValueFactory.Create(
                 member,
                 payload,
@@ -9186,7 +9191,8 @@ namespace NeoCompose.Runtime
             NeoScript.LocalCollectionSelections.Materialization? selections = null,
             TupleAssignment? tupleAssignment = null,
             string? destinationId = null,
-            bool initializerDefault = false)
+            bool initializerDefault = false,
+            string? ownerId = null)
         {
             destinationId ??= tupleAssignment?.DestinationId;
             NeoValuePayload? wrappedPayload = runtimeValue
@@ -9252,7 +9258,8 @@ namespace NeoCompose.Runtime
                     ids[index] = MaterializeRuntimeConstructorValue(client, element, item, rows, nowIso, valueReference, genericEnv,
                         $"{path}.Item{index + 1}", scope, preserveOptionalNull: true, insertion, selections,
                         tupleAssignment?.Element(index),
-                        previous?.value is { } prior && index < prior.Length ? prior[index] : null)
+                        previous?.value is { } prior && index < prior.Length ? prior[index] : null,
+                        ownerId: ownerId)
                         ?? throw new InvalidOperationException($"Tuple field '{path}' did not materialize element {index + 1}.");
                 }
                 payload = ids;
@@ -9296,7 +9303,8 @@ namespace NeoCompose.Runtime
                             genericEnv,
                             $"{path}[{ids.Count}]",
                             scope,
-                            preserveOptionalNull: true, insertion, selections);
+                            preserveOptionalNull: true, insertion, selections,
+                            ownerId: ownerId);
                         if (id is null)
                         {
                             throw new InvalidOperationException(
@@ -9394,7 +9402,8 @@ namespace NeoCompose.Runtime
                         genericEnv,
                         $"{path}[{key}]",
                         scope,
-                        preserveOptionalNull: true, insertion, selections);
+                        preserveOptionalNull: true, insertion, selections,
+                        ownerId: ownerId);
                     if (id is null)
                     {
                         throw new InvalidOperationException(
