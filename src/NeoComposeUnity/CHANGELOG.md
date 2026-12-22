@@ -8,6 +8,8 @@
 - Replacing a list entry with a literal that holds the entry's own inner list no longer throws a type error.
 - A generic class can add tuples that hold collections, and a list inside a generic class value can be written after the value is removed from an object list.
 - Adding a list again after one literal stored it twice is refused, as it is in the CLI. Replacing the object that held both copies frees the list.
+- A script loop that writes a stored dictionary by a computed key, or edits an entry of a stored list in place, takes linear time. 2,000 writes to `Store.Counts[$"k{i}"]` take 5.5 ms instead of 240 ms.
+- A script loop that stores a collection, removes it and stores it elsewhere takes linear time. 2,000 moves take 51 ms instead of 5.4 s.
 
 ## [0.102.3] - 2026-12-21
 

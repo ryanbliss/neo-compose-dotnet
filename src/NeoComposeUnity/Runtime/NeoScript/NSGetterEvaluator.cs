@@ -6277,6 +6277,10 @@ namespace NeoCompose.Runtime.NeoScript
                 return Box((double)(float)(axis == "x" ? position.x : axis == "y" ? position.y : position.z));
             if (TryReadOwnLocal(keyOf.pointer, scope, ctx, out receiver))
             {
+                if (!declaredMember && receiver is NeoObjectRecord { reference: { classId: null } dictionary }
+                    && ctx.client.PendingScriptWrites is { HasCollections: true } batch
+                    && Answers(batch, dictionary.ownership, dictionary.valueId, PendingRead.Entry) is { } held)
+                    return ReadPendingEntry(held, keyOf.key, scope, ctx);
                 // A local's object in slots, with no held write to settle,
                 // is the receiver the general path reads. No other value
                 // there is an unread list: a list slot holds that.
@@ -6656,9 +6660,13 @@ namespace NeoCompose.Runtime.NeoScript
             object? entry = RawListEntry(list, keyPointer, scope, ctx, out int index);
             if (entry is not string)
                 return ReadNestedCollectionAlias(entry, ctx);
-            RowReference? listRef = FindRowReference(list, ctx);
-            if (listRef is null)
-                return HoldsValues(list) ? entry : ResolveValueIfId(entry, ctx, null, CollectionEntryMember(null, list, ctx));
+            if (FindRowReference(list, ctx) is { } listRef)
+                return ReadListEntry(list, listRef, index, entry, ctx);
+            return HoldsValues(list) ? entry : ResolveValueIfId(entry, ctx, null, CollectionEntryMember(null, list, ctx));
+        }
+
+        private static object? ReadListEntry(object?[] list, RowReference listRef, int index, object entry, Context ctx)
+        {
             NeoValueNode? node = listRef.EntryNode(index, entry);
             object? value = ResolveValueIfId(entry, ctx, listRef.ownership, CollectionEntryMember(listRef, list, ctx), ref node);
             listRef.RememberEntryNode(index, list.Length, entry, node);
@@ -6842,6 +6850,25 @@ namespace NeoCompose.Runtime.NeoScript
             FindPending(pointer, read, scope, ctx, evaluate: true, out value, out _, out _);
 
         /// <summary>
+        /// The receiver of an index assignment. A pending collection's cached
+        /// view names its row as well as a fresh read would, and doesn't
+        /// commit the held batch.
+        /// </summary>
+        internal static object? EvalEntryReceiver(Pointer pointer, NeoScriptScope scope, Context ctx)
+        {
+            if (EvalPendingCollection(pointer, PendingRead.Entry, scope, ctx, out object? value) is not { } pending)
+                return value;
+            return PendingView(pending, pending.CollectionMember, ctx)
+                ?? ResolveValueIfId(pending.Row.id, ctx, pending.Ownership, pending.CollectionMember);
+        }
+
+        private static object? PendingView(NeoWriteBatch.PendingCollection pending, Member? member, Context ctx) =>
+            ctx.rowUnwrapCache.TryGetValue(RowCacheRowKey(pending.Ownership, pending.Row.id), out var views)
+            && views.TryGet(member?.id, out object? view)
+                ? view
+                : null;
+
+        /// <summary>
         /// The pending collection a mutation of <paramref name="pointer"/>
         /// targets, found without reading it. Otherwise null, with
         /// <paramref name="receiver"/> the key's receiver, and, when the
@@ -6909,11 +6936,25 @@ namespace NeoCompose.Runtime.NeoScript
                     value = null;
                     return member;
                 }
+                // An entry of a stored list can be pending when the list isn't.
+                if (AsList(receiver) is { } list && !ctx.client.CommitRemovedScriptAlias(list, ctx)
+                    && ctx.CollectionRowReference(list) is { } listRef
+                    && RawListEntry(list, keyOf.keyOf.key, scope, ctx, out int index) is string id)
+                {
+                    owner = (listRef.ownership, id);
+                    if (ctx.client.PendingScriptWrites is { } held && Answers(held, listRef.ownership, id, read) is { } entry)
+                    {
+                        value = null;
+                        return entry;
+                    }
+                    value = ReadListEntry(list, listRef, index, id, ctx);
+                    return null;
+                }
                 value = evaluate ? EvaluateKeyOf(keyOf, receiver, scope, ctx) : null;
                 // A local collection's entry can view a pending dictionary, as a variable can.
-                if (value is NeoObjectRecord { reference: { classId: null } entry }
-                    && ctx.client.PendingScriptWrites is { } held
-                    && Answers(held, entry.ownership, entry.valueId, read) is { } viewed)
+                if (value is NeoObjectRecord { reference: { classId: null } dictionary }
+                    && ctx.client.PendingScriptWrites is { } writes
+                    && Answers(writes, dictionary.ownership, dictionary.valueId, read) is { } viewed)
                 {
                     value = null;
                     return viewed;
@@ -15080,8 +15121,12 @@ namespace NeoCompose.Runtime.NeoScript
             // Commit eviction removes provenance. Capture only this graph's
             // reverse-indexed aliases, and restore them after full success.
             var aliases = new List<(object alias, RowReference reference, string target)>();
+            var views = new List<(RowViews views, string target)>();
             NeoScriptObject? escapedAlias = null;
             foreach (var pair in remapped)
+            {
+                if (ctx.rowUnwrapCache.TryGetValue(RowCacheRowKey(pair.Key.scope, pair.Key.id), out var cached))
+                    views.Add((cached, pair.Value));
                 foreach (object alias in ctx.rowAliases.Get(pair.Key.scope, pair.Key.id))
                     if (ctx.TryRowReference(alias, out var reference)
                         && reference.ownership == pair.Key.scope && reference.valueId == pair.Key.id)
@@ -15090,6 +15135,7 @@ namespace NeoCompose.Runtime.NeoScript
                         if (escapedAlias is null && ExternallyHeldAlias(alias, out var escaped))
                             escapedAlias = escaped;
                     }
+            }
             var insertedAliases = new List<(NeoWriteBatch.Attachment attachment, string target)>();
             foreach (var pair in remapped)
                 if (batch.AttachmentForRow(pair.Key.scope, pair.Key.id) is { } attachment
@@ -15126,6 +15172,11 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 if (escapedAlias is not null)
                     batch.PreserveRetainedAlias(escapedAlias, ctx);
+                // The row keeps its views. A new one per move would leave
+                // every earlier one for the next move to rebind.
+                foreach (var kept in views)
+                    if (ctx.client.HasWritableValue(NeoValueOwnership.Session, kept.target))
+                        SetRowViews(ctx, RowCacheRowKey(NeoValueOwnership.Session, kept.target), kept.views);
                 foreach (var pair in remapped)
                     if (plan.Resolve(NeoValueOwnership.Session, pair.Value) is { } retainedRow)
                         RefreshCachedRowAfterWrite(retainedRow, ctx, NeoValueOwnership.Session);
@@ -15346,14 +15397,18 @@ namespace NeoCompose.Runtime.NeoScript
             UnwrapMemo.Forget(ctx, sourceId);
             if (!SameId(sourceId, targetId))
                 UnwrapMemo.Forget(ctx, targetId);
-            RowKey targetRowKey = RowCacheRowKey(targetOwnership, targetId);
-            ctx.rowUnwrapCache.TryGetValue(targetRowKey, out var targetKeys);
             // Locals of the moving graph keep the canonical unwrap.
-            for (int i = 0; i < sourceKeys.Count; i++)
-                targetKeys.Set(sourceKeys[i]);
-            ctx.client.MarkScriptViews(targetRowKey.rowId);
-            ctx.rowUnwrapCache[targetRowKey] = targetKeys;
+            SetRowViews(ctx, RowCacheRowKey(targetOwnership, targetId), sourceKeys);
             ctx.rowUnwrapCache.Remove(sourceRowKey);
+        }
+
+        private static void SetRowViews(Context ctx, RowKey row, in RowViews views)
+        {
+            ctx.rowUnwrapCache.TryGetValue(row, out var kept);
+            for (int i = 0; i < views.Count; i++)
+                kept.Set(views[i]);
+            ctx.client.MarkScriptViews(row.rowId);
+            ctx.rowUnwrapCache[row] = kept;
         }
 
         internal static void EvictCachedRows(
