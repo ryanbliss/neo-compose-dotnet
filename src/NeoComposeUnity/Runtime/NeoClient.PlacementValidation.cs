@@ -346,7 +346,7 @@ namespace NeoCompose.Runtime
                     IndexPlacementParent(NeoValueOwnership.User, row);
         }
 
-        private static bool HasPlacementParent(object? parents, string parent) =>
+        internal static bool HasPlacementParent(object? parents, string parent) =>
             parents is HashSet<string> set ? set.Contains(parent) : string.Equals(parents as string, parent, StringComparison.Ordinal);
 
         // Each level of a recursive walk borrows its own buffer. Keep

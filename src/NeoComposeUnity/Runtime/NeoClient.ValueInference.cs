@@ -83,6 +83,8 @@ namespace NeoCompose.Runtime
                     return HasPlacementParent(IndexedPlacementParents(NeoValueOwnership.User, child), id);
                 if (ReferenceEquals(array, data.values.GetValueOrDefault(id)))
                     return HasIndexedChildReference(id, array, ResolveAuthoredOwnership(id, array), child);
+                if (candidateReadPlan?.IndexesEntry(array, child) == true)
+                    return true;
             }
             return Array.IndexOf(entries, child) >= 0;
         }

@@ -50,6 +50,9 @@ namespace NeoCompose.Runtime
             // every slot that ever held the row, so it runs once per row.
             internal bool memberInferred;
             internal Member? member;
+            // The evaluation whose write moved the row into Save. Its locals
+            // follow the row back when that slot lets go.
+            internal NeoScript.NSGetterEvaluator.Context? movedBy;
         }
 
         // Counts ended invocations, so a commit callback can tell its
@@ -217,7 +220,7 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership,
             string id,
             SharedOwners shared,
-            System.Func<string, bool>? excluded)
+            System.Predicate<(string id, NeoValueOwnership ownership)>? excluded)
         {
             // A check below can look this row up again and reorder or replace
             // the list. Indexing tolerates that, and a holder it skips is
@@ -226,6 +229,11 @@ namespace NeoCompose.Runtime
             for (int i = 0; i < holders.Count;)
             {
                 var holder = holders[i];
+                if (excluded?.Invoke(holder) == true)
+                {
+                    i++;
+                    continue;
+                }
                 if (!HoldsSharedRow(holder, ownership, id))
                 {
                     if (i >= holders.Count)
@@ -235,15 +243,13 @@ namespace NeoCompose.Runtime
                     holders.RemoveAt(holders.Count - 1);
                     continue;
                 }
-                if (excluded is null || !excluded(holder.id))
-                    return holder;
-                i++;
+                return holder;
             }
             // A slot that took the row since the last search isn't listed.
             var found = CollectSharedOwners(ownership, id);
             shared.holders = found;
             foreach (var holder in found)
-                if (excluded is null || !excluded(holder.id))
+                if (excluded is null || !excluded(holder))
                     return holder;
             return null;
         }
@@ -317,8 +323,12 @@ namespace NeoCompose.Runtime
                 shared.placed.Clear();
                 shared.placedKnown = true;
             }
-            if (!shared.placed.Contains((ownerId, ownership)))
-                shared.placed.Add((ownerId, ownership));
+            if (shared.placed.Contains((ownerId, ownership)))
+                return;
+            shared.placed.Add((ownerId, ownership));
+            // It answers the lookups that follow without another search.
+            if (shared.holders.Count == 0 || shared.holders[^1] != (ownerId, ownership))
+                shared.holders.Add((ownerId, ownership));
         }
 
         /// <summary>
@@ -359,14 +369,15 @@ namespace NeoCompose.Runtime
                 var seen = new HashSet<string>(System.StringComparer.Ordinal);
                 while (seen.Add(id))
                 {
-                    if (id == released || id == alsoReleased)
+                    if (id == released || id == alsoReleased || replacedStatics?.Contains(id) == true)
                         return null;
                     if (IsBindingOwner(id))
                         return parentId;
                     if (!TryGetValue(parentOwnership, id, out MemberValue? held) || held.IsRemoved)
                         return null;
-                    if (!TryFindOwnedParent(parentOwnership, id, out string? next, out parentOwnership))
-                        return held is ArrayMemberValue ? null : parentId;
+                    NeoValueOwnership heldIn = parentOwnership;
+                    if (!TryFindOwnedParent(heldIn, id, out string? next, out parentOwnership))
+                        return IsClassRow(heldIn, id) ? parentId : null;
                     id = next;
                 }
                 return null;
@@ -415,10 +426,131 @@ namespace NeoCompose.Runtime
         /// P127 §8.1. A slot of a stored row takes a value an unplaced
         /// graph's slot holds, and the graph keeps referring to it.
         /// </summary>
-        private void ShareValue(string valueId)
+        private void ShareValue(string valueId, Member? member = null)
         {
-            if (!sharedValueIds.ContainsKey(valueId))
-                sharedValueIds.Add(valueId, new SharedOwners());
+            if (!sharedValueIds.TryGetValue(valueId, out SharedOwners? shared))
+                sharedValueIds.Add(valueId, shared = new SharedOwners());
+            if (member is null)
+                return;
+            shared.member = member;
+            shared.memberInferred = true;
+        }
+
+        /// <summary>
+        /// Whether a Save slot took <paramref name="valueId"/> from an unplaced
+        /// Session graph, whose slot names Session and still refers to it.
+        /// </summary>
+        private bool IsSharedIntoSave(string valueId) =>
+            IsSharedValue(valueId)
+            && !HasWritableValue(NeoValueOwnership.Session, valueId)
+            && HasWritableValue(PersistedOwnership, valueId);
+
+        /// <summary>
+        /// Finds a shared row <paramref name="ownership"/> doesn't have. It
+        /// moves to Save when a Save slot takes it, and back when that slot
+        /// lets go, which reading the row can commit.
+        /// </summary>
+        internal bool FollowSharedRow(string valueId, ref NeoValueOwnership ownership)
+        {
+            if (!IsSharedValue(valueId)
+                || ownership != NeoValueOwnership.Session && ownership != PersistedOwnership
+                || HasWritableValue(ownership, valueId))
+                return false;
+            NeoValueOwnership other = ownership == NeoValueOwnership.Session ? PersistedOwnership : NeoValueOwnership.Session;
+            if (!HasWritableValue(other, valueId))
+                return false;
+            ownership = other;
+            return true;
+        }
+
+        /// <summary>
+        /// Moves the rows <see cref="SharedRowsKept"/> found
+        /// <paramref name="returning"/> back into Session, under the same id.
+        /// </summary>
+        private void ReturnToUnplacedGraphs(NeoWritePlan plan, List<string> returning, Dictionary<string, Member?> kept)
+        {
+            HashSet<string>? moved = null;
+            NeoScript.NSGetterEvaluator.Context? movedBy = null;
+            foreach (string id in returning)
+            {
+                if (moved?.Contains(id) == true)
+                    continue;
+                movedBy ??= sharedValueIds[id].movedBy;
+                CaptureListenerMove(plan, PersistedOwnership, NeoValueOwnership.Session, id, kept[id]);
+                int localRows = -1;
+                PromoteValueGraph(plan, PersistedOwnership, NeoValueOwnership.Session, id,
+                    moved ??= new HashSet<string>(System.StringComparer.Ordinal), ref localRows, kept[id], null);
+            }
+            if (moved is null)
+                return;
+            plan.HeldBy?.MoveAttachments(moved, PersistedOwnership, NeoValueOwnership.Session);
+            if (movedBy is not null)
+                plan.AfterCommit(() => NeoScript.NSGetterEvaluator.RetargetCachedRowsAfterMove(
+                    movedBy, PersistedOwnership, NeoValueOwnership.Session, moved));
+        }
+
+        internal void NoteMovedBy(IEnumerable<string> valueIds, NeoScript.NSGetterEvaluator.Context context)
+        {
+            if (sharedValueIds.Count == 0)
+                return;
+            foreach (string id in valueIds)
+                if (sharedValueIds.TryGetValue(id, out SharedOwners? shared))
+                    shared.movedBy = context;
+        }
+
+        /// <summary>
+        /// The local collections the running script copied into several rows
+        /// with one assignment. Null until it does.
+        /// </summary>
+        private CopiedCollections? copiedCollections;
+
+        private sealed class CopiedCollections
+        {
+            // Each collection's last copy, which owns it.
+            internal readonly Dictionary<object, (NeoValueOwnership ownership, string id)> owners =
+                new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
+            // The owners whose contents no write replaced.
+            internal readonly HashSet<(NeoValueOwnership ownership, string id)> rows = new();
+        }
+
+        // The class values the running script's static assignments replaced. One
+        // can stay as its static's authored value, so it still reads as placed.
+        private HashSet<string>? replacedStatics;
+
+        internal void NoteReplacedStatic(string valueId)
+        {
+            if (InScriptWrites)
+                (replacedStatics ??= new(System.StringComparer.Ordinal)).Add(valueId);
+        }
+
+        internal void NoteCopiedCollection(object collection, NeoValueOwnership ownership, string valueId)
+        {
+            if (!InScriptWrites)
+                return;
+            copiedCollections ??= new CopiedCollections();
+            if (copiedCollections.owners.TryGetValue(collection, out var previous))
+                copiedCollections.rows.Remove(previous);
+            copiedCollections.owners[collection] = (ownership, valueId);
+            copiedCollections.rows.Add((ownership, valueId));
+        }
+
+        internal void ForgetCopiedCollection(NeoValueOwnership ownership, string valueId) =>
+            copiedCollections?.rows.Remove((ownership, valueId));
+
+        /// <summary>
+        /// The last row <paramref name="collection"/> was copied into, while a
+        /// placed slot holds it. That row owns the collection; null without one.
+        /// </summary>
+        internal (NeoValueOwnership ownership, string id)? CopiedCollectionOwner(NeoWritePlan plan, object collection)
+        {
+            if (copiedCollections is null
+                || !copiedCollections.owners.TryGetValue(collection, out var owner)
+                || !copiedCollections.rows.Contains(owner)
+                || plan.Resolve(owner.ownership, owner.id) is not { IsRemoved: false }
+                || plan.HeldBy?.RemovesReference(owner.ownership, owner.id) == true)
+                return null;
+            using (ReadCandidate(plan))
+                return PlacedOwnerOf(owner.ownership, owner.id, null, null) is not null ? owner : null;
         }
 
         internal bool IsSharedValue(string valueId) => sharedValueIds.Count != 0 && sharedValueIds.ContainsKey(valueId);
@@ -433,7 +565,10 @@ namespace NeoCompose.Runtime
         {
             if (sharedValueIds.Count == 0 || !sharedValueIds.TryGetValue(valueId, out SharedOwners? shared))
                 return false;
-            if (FindSharedHolder(ownership, valueId, shared, id => id == slotOwnerId) is not null)
+            // A Session slot can hold a row that a Save slot moved to Save.
+            NeoValueOwnership rowOwnership = ownership;
+            FollowSharedRow(valueId, ref rowOwnership);
+            if (FindSharedHolder(rowOwnership, valueId, shared, holder => holder.id == slotOwnerId) is not null)
                 return true;
             // Two slots of one row can hold it too.
             if (IsBindingOwner(slotOwnerId) || !TryGetValue(ownership, slotOwnerId, out MemberValue? owner))
@@ -465,13 +600,15 @@ namespace NeoCompose.Runtime
         /// refuses. Each shared row the graph reaches gets its slot here as
         /// its placed owner once the write commits.
         /// </summary>
-        private void AssertPlaceableGraph(NeoWritePlan plan, NeoValueOwnership ownership, string rootId, string? replacing)
+        private void AssertPlaceableGraph(NeoWritePlan plan, NeoValueOwnership ownership, string rootId, string? replacing, Member? rootMember = null)
         {
             // Only sharing gives a row a second owner.
             if (sharedValueIds.Count == 0)
                 return;
             var walk = new PlaceableGraphWalk(rootId, replacing);
-            walk.pending.Push((rootId, TryInferMemberForValueId(rootId, out Member? rootMember) ? rootMember : null));
+            if (rootMember is null)
+                TryInferMemberForValueId(rootId, out rootMember);
+            walk.pending.Push((rootId, rootMember));
             while (walk.pending.Count != 0)
             {
                 var (parentId, parentMember) = walk.pending.Pop();
@@ -524,6 +661,11 @@ namespace NeoCompose.Runtime
             string childId,
             Member? childMember)
         {
+            // A Save slot that took the row from this graph owns it.
+            NeoValueOwnership store = ownership;
+            if (FollowSharedRow(childId, ref store)
+                && PlacedOwner(store, childId, sharedValueIds[childId], parentId, replacing: walk.replacing) is { } saved)
+                throw new System.InvalidOperationException(OwnershipError(childId, saved.id, SlotName(parentId, childId)));
             MemberValue? row = PlanRow(plan, ownership, childId);
             if (row is null || !IsSharedAggregate(row))
                 return;
@@ -698,12 +840,18 @@ namespace NeoCompose.Runtime
         /// The rows of a graph about to be removed that another owner still
         /// holds, with what they hold. Removal skips them. The graph's
         /// <paramref name="members"/>, when known, spare inferring each kept
-        /// row's member again.
+        /// row's member again. Slots in <paramref name="removed"/> go in the
+        /// same removal. <paramref name="returning"/> gets the Save rows
+        /// that only unplaced Session graphs hold now, and
+        /// <paramref name="held"/> every row another owner still holds.
         /// </summary>
         private Dictionary<string, Member?>? SharedRowsKept(
             NeoValueOwnership ownership,
             ICollection<string> removals,
-            IReadOnlyDictionary<string, Member?>? members = null)
+            IReadOnlyDictionary<string, Member?>? members = null,
+            List<string>? returning = null,
+            List<string>? held = null,
+            HashSet<string>? removed = null)
         {
             if (sharedValueIds.Count == 0)
                 return null;
@@ -714,8 +862,15 @@ namespace NeoCompose.Runtime
                 if (!sharedValueIds.TryGetValue(id, out SharedOwners? shared))
                     continue;
                 removing ??= removals as HashSet<string> ?? new HashSet<string>(removals, System.StringComparer.Ordinal);
-                if (FindSharedHolder(ownership, id, shared, removing.Contains) is null)
-                    continue;
+                if (FindSharedHolder(ownership, id, shared, holder => LetsGo(holder.id)
+                    || ownership == PersistedOwnership && holder.ownership == NeoValueOwnership.Session) is null)
+                {
+                    // The search just listed every slot that holds the row.
+                    if (shared.holders.TrueForAll(holder => LetsGo(holder.id)))
+                        continue;
+                    returning?.Add(id);
+                }
+                held?.Add(id);
                 CollectOwnedGraph(
                     ownership,
                     id,
@@ -723,21 +878,25 @@ namespace NeoCompose.Runtime
                     kept ??= new Dictionary<string, Member?>(System.StringComparer.Ordinal));
             }
             return kept;
+
+            bool LetsGo(string holderId) => removing!.Contains(holderId) || removed?.Contains(holderId) == true;
         }
 
         private static readonly IReadOnlyDictionary<string, Member?> NoKeptRows = new Dictionary<string, Member?>();
 
         /// <summary>
         /// P127 §8.1. The rows of the graph a slot let go of, rooted at
-        /// <paramref name="rootId"/>, that a slot outside it still holds, with
-        /// what they hold. The graph's retained copy refers to them, as the
-        /// let-go object's C# reference does. Null when no row is shared.
+        /// <paramref name="rootId"/>, that a slot outside it and
+        /// <paramref name="removed"/> still holds, with what they hold. The
+        /// graph's retained copy refers to them, as the let-go object's C#
+        /// reference does. Null when no row is shared.
         /// </summary>
         private IReadOnlyDictionary<string, Member?>? RetainedSharedRows(
             NeoWritePlan plan,
             NeoValueOwnership ownership,
             string rootId,
-            Member? rootMember)
+            Member? rootMember,
+            HashSet<string>? removed)
         {
             if (sharedValueIds.Count == 0)
                 return null;
@@ -745,7 +904,7 @@ namespace NeoCompose.Runtime
             {
                 var graph = new Dictionary<string, Member?>(System.StringComparer.Ordinal);
                 CollectOwnedGraph(ownership, rootId, rootMember, graph);
-                return SharedRowsKept(ownership, graph.Keys, graph) ?? NoKeptRows;
+                return SharedRowsKept(ownership, graph.Keys, graph, removed: removed) ?? NoKeptRows;
             }
         }
 
@@ -790,9 +949,9 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// The member that holds shared row <paramref name="valueId"/>. Every
-        /// slot that shares the row holds it as the same type, so the first
-        /// answer stands while the row is shared.
+        /// The member that holds shared row <paramref name="valueId"/>. Its
+        /// row stores what that member leaves open of its type, so the answer
+        /// stands until another slot places the row.
         /// </summary>
         private Member? SharedMember(string valueId, SharedOwners shared)
         {
@@ -802,6 +961,12 @@ namespace NeoCompose.Runtime
                 shared.memberInferred = true;
             }
             return shared.member;
+        }
+
+        internal void ForgetSharedMember(string valueId)
+        {
+            if (sharedValueIds.Count != 0 && sharedValueIds.TryGetValue(valueId, out SharedOwners? shared))
+                shared.memberInferred = false;
         }
 
         /// <summary>

@@ -307,10 +307,34 @@ namespace NeoCompose.Runtime
                     DropValueNode(node);
         }
 
-        internal void RegisterRetainedRootContract(string id, Member member)
+        internal void RegisterRetainedRootContract(string id, Member member, bool slotLetGo = true)
         {
             if (ValueNode(id) is { live: true, session: { IsRemoved: false } row } node)
-                node.retainedRoot = new NeoValueNode.RetainedRootContract(member, SchemaResolution, row, ReadRow);
+                node.retainedRoot = new NeoValueNode.RetainedRootContract(member, SchemaResolution, row, ReadRow, slotLetGo);
+        }
+
+        /// <summary>
+        /// Makes a collection a slot let go of an ordinary row once a slot
+        /// takes it: its new slot types it. Returns whether it was one.
+        /// </summary>
+        internal bool ForgetRetainedRoot(NeoWritePlan plan, string id)
+        {
+            if (ExistingValueNode(id) is not { retainedRoot: { } contract } node)
+                return false;
+            void Forget()
+            {
+                if (ReferenceEquals(node.retainedRoot, contract))
+                    node.retainedRoot = null;
+            }
+            // A held write can type the row by its new slot before it commits.
+            if (plan.HeldBy is { } batch)
+            {
+                Forget();
+                batch.OnRollback(() => node.retainedRoot = contract);
+            }
+            else
+                plan.AfterCommit(Forget);
+            return true;
         }
 
         // Counts every root ever marked, so none marked skips the walk.
@@ -326,6 +350,26 @@ namespace NeoCompose.Runtime
         }
 
         internal bool IsReleasedRoot(string id) => ExistingValueNode(id)?.releasedRoot == true;
+
+        /// <summary>
+        /// Whether a slot in <paramref name="target"/> takes the row of a
+        /// collection another slot let go of. The probe only reads.
+        /// </summary>
+        internal bool TakesRetainedRoot(NeoValueOwnership source, string id, NeoValueOwnership target)
+        {
+            if (source != NeoValueOwnership.Session || ExistingValueNode(id)?.retainedRoot is not { slotLetGo: true }
+                || (target != NeoValueOwnership.Session && target != PersistedOwnership))
+                return false;
+            commitsUnderScriptBatch++;
+            try
+            {
+                return !TryFindOwnedParent(source, id, out _);
+            }
+            finally
+            {
+                commitsUnderScriptBatch--;
+            }
+        }
 
         /// <summary>
         /// P127: true when the collections above <paramref name="parentValueId"/>
@@ -360,6 +404,12 @@ namespace NeoCompose.Runtime
 
         private bool TryRetainedRootMember(string id, NeoValueOwnership? ownership, out Member? member)
         {
+            // A release the script batch holds can hide the slots that share a row.
+            if (sharedValueIds.TryGetValue(id, out SharedOwners? shared) && shared.member is { } held)
+            {
+                member = held;
+                return true;
+            }
             member = null;
             if (ownership is not null && ownership != NeoValueOwnership.Session)
                 return false;

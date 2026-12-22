@@ -1949,6 +1949,10 @@ namespace NeoCompose.Runtime
                 return OwnerlessPosition(rowId);
             if (!HasTypeBinding(client, placement))
                 return null;
+            // A slot whose type names no param placed this shared row. Read
+            // through one that does, the reader's member types it (P127 §8.1).
+            if (client.IsSharedValue(rowId) && Declared(client, placement).namesParam && !Declared(client, member).namesParam)
+                placement = member;
             TypeBinding type = PlacedRowType(client, rowId, row, placement, lookup);
             return new NeoTypeSourcePosition(rowId, placement, type, type, null, DeclaredMemberType(client, placement), null);
         }
@@ -2065,11 +2069,13 @@ namespace NeoCompose.Runtime
             string parentId,
             MemberValueBase parent,
             Member parentMember,
-            string childId)
+            string childId,
+            bool placed = false)
         {
             MemberValue? child = plan.Resolve(childId);
             if (child is not (ObjectMemberValue or ArrayMemberValue))
                 return;
+            client.ForgetSharedMember(childId);
             var graph = new PlanGraph(client, plan);
             var position = ChildPosition(client, childId, parentId, parent, parentMember, graph.Row);
             if (position is null)
@@ -2091,6 +2097,14 @@ namespace NeoCompose.Runtime
                     Walk(client, graph, position, VerifyUnchangedPlacement);
                 return;
             }
+            if (placed)
+            {
+                bool changes = false;
+                Place(client, child, position, root => changes = Changes(root), (_, _) => { },
+                    _ => Array.Empty<string>(), _ => null, false);
+                if (!changes)
+                    return;
+            }
             Walk(client, graph, position, graph.Apply);
         }
 
@@ -2100,7 +2114,8 @@ namespace NeoCompose.Runtime
         /// one hop away: a member or static root's declarations close its
         /// type, and a row no owner holds is ownerless.
         /// </summary>
-        internal static void PlaceCreated(NeoClient client, NeoWritePlan plan, NeoValueOwnership ownership, string childId)
+        /// <param name="placed">Whether the row had a placement, which its new one can leave as it is.</param>
+        internal static void PlaceCreated(NeoClient client, NeoWritePlan plan, NeoValueOwnership ownership, string childId, bool placed = false)
         {
             if (plan.Resolve(ownership, childId) is not (ObjectMemberValue or ArrayMemberValue))
                 return;
@@ -2128,15 +2143,17 @@ namespace NeoCompose.Runtime
                     : parent.classId is string classId ? NeoGeneratedTypesSupport.UnplacedClassMember(client, classId, null, parent) : null;
                 if (parentMember is null)
                     throw new InvalidOperationException($"Created row \"{childId}\" sits under \"{parentId}\", whose member is unknown.");
-                PlaceCreatedUnder(client, plan, parentId, parent, parentMember, childId);
+                PlaceCreatedUnder(client, plan, parentId, parent, parentMember, childId, placed);
             }
         }
 
         // An in-place replacement retains its slot's typeSource even when a sparse
-        // parent omits that field. Place its new descendants from the retained type.
+        // parent omits that field. Place its new descendants from the retained
+        // type, or from the slot's declared type where that names no param.
         internal static void PlaceReplaced(NeoClient client, NeoWritePlan plan, NeoValueOwnership ownership, MemberValue row, Member? member)
         {
-            if (row.typeSource is null || member is null)
+            if (member is null || row.typeSource is null && (row is not ArrayMemberValue and not ObjectMemberValue { classId: null }
+                || Declared(client, SchemaMember(client, member)).namesParam))
             {
                 PlaceCreated(client, plan, ownership, row.id);
                 return;
@@ -2153,17 +2170,31 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Places a row its slot let go of. An entry of a box names the box,
-        /// which goes with it, but its <paramref name="member"/> closes its
-        /// type. A member that names a param still reads the row's source.
+        /// Places shared row <paramref name="rowId"/> from the slot that still
+        /// holds it once another let go. What it holds reads its type through
+        /// it, so an unchanged row ends the walk.
+        /// </summary>
+        internal static void PlaceHeld(NeoClient client, NeoWritePlan plan, string rowId)
+        {
+            if (plan.TryGetOwnership(rowId, out NeoValueOwnership ownership))
+                PlaceCreated(client, plan, ownership, rowId, placed: true);
+        }
+
+        /// <summary>
+        /// Places a row its slot let go of. The box or object its source named
+        /// can go with it, so the row stores its closed type instead: its
+        /// <paramref name="member"/>'s, or the source's where that names a param.
         /// </summary>
         internal static void PlaceRetained(NeoClient client, NeoWritePlan plan, string rowId, Member member)
         {
             Member placement = SchemaMember(client, member);
-            if (Declared(client, placement).namesParam)
-                return;
+            DeclaredType declared = Declared(client, placement);
             var graph = new PlanGraph(client, plan);
-            Walk(client, graph, RootPosition(client, rowId, placement), graph.Apply);
+            TypeBinding? type = !declared.namesParam ? declared.type
+                : graph.Row(rowId)?.typeSource is { } source ? TryTypeSourceType(source, graph.Row) : null;
+            if (type is null)
+                return;
+            Walk(client, graph, new NeoTypeSourcePosition(rowId, placement, type, type, null, declared.type, null), graph.Apply);
         }
 
         /// <summary>
@@ -2568,6 +2599,8 @@ namespace NeoCompose.Runtime
                 {
                     row = client.CloneRowForWrite(row);
                     plan.Set(ownership, row, silent: true);
+                    if (plan.HeldBy is { HasAttachments: true } batch)
+                        batch.MoveAttachments(new[] { row.id }, ownership, ownership);
                 }
                 NeoTypeSources.Apply(placed.Of(row));
             }

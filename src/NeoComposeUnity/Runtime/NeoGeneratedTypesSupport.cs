@@ -7153,7 +7153,7 @@ namespace NeoCompose.Runtime
         // Other field and constructor writes retain their existing semantics.
         internal sealed class CollectionInsertion
         {
-            private readonly NeoWritePlan? plan;
+            internal readonly NeoWritePlan? plan;
             internal readonly NeoScript.NSGetterEvaluator.Context context;
             internal readonly string? boxedRefusal;
             private readonly List<Action> pending = new();
@@ -7183,8 +7183,8 @@ namespace NeoCompose.Runtime
                     throw new NeoScript.NSGetterRuntimeError("Class value is already owned by another entry. Use .Clone() to attach a separate value.");
             }
 
-            internal CollectionInsertion(NeoWritePlan? plan, NeoScript.NSGetterEvaluator.Context context, NeoValueOwnership ownership, string? boxedRefusal = null, bool trackCollections = true)
-                : this(plan, context, ownership, boxedRefusal, trackCollections, false, null)
+            internal CollectionInsertion(NeoWritePlan? plan, NeoScript.NSGetterEvaluator.Context context, NeoValueOwnership ownership, string? boxedRefusal = null, bool trackCollections = true, string? replacing = null)
+                : this(plan, context, ownership, boxedRefusal, trackCollections, false, replacing)
             {
             }
 
@@ -7218,10 +7218,10 @@ namespace NeoCompose.Runtime
             internal bool ReplacesCollection => root.assignment;
             internal string? Replacing => root.replacing;
 
-            /// <summary>Tracks the collections a whole assignment to a List or Dictionary slot holds.</summary>
-            internal static CollectionInsertion Assignment(NeoWritePlan plan, NeoScript.NSGetterEvaluator.Context context,
+            /// <summary>Tracks the collections a whole assignment to a List or Dictionary slot holds; null for any other slot.</summary>
+            internal static CollectionInsertion? Assignment(Member member, NeoWritePlan plan, NeoScript.NSGetterEvaluator.Context context,
                 NeoValueOwnership ownership, string? replacing) =>
-                new(plan, context, ownership, null, true, true, replacing);
+                member is ListMember or DictionaryMember ? new(plan, context, ownership, null, true, true, replacing) : null;
 
             internal CollectionInsertion ForBox(string refusal) => boxedRefusal is not null ? this : new CollectionInsertion(this, refusal);
 
@@ -7240,6 +7240,23 @@ namespace NeoCompose.Runtime
                 return context.client.TryGetValue(ownership, id, out MemberValue? row) ? row : null;
             }
 
+            /// <summary>
+            /// Whether <paramref name="value"/> is written into box row
+            /// <paramref name="id"/>: it's the collection the row holds, or a
+            /// tuple of the type it holds, whose elements are written in place.
+            /// </summary>
+            internal bool KeepsBoxRow(string id, object? value) =>
+                value is NeoScript.NeoBox { Payload: { } contents } box
+                && (NeoScript.NSGetterEvaluator.FindRowReference(contents, context) is { } held
+                    ? held.valueId == id && held.ownership == ownership
+                    : contents is NeoScript.RuntimeTuple && Equals(Destination(id)?.valueType, box.ValueType));
+
+            /// <summary>The row a boxed collection or tuple keeps when the assignment replaces the collection that holds it.</summary>
+            internal string? KeptBoxRow(object value) =>
+                Replacing is not null && boxedRefusal is null && value is NeoScript.NeoBox box
+                && NeoScript.NSGetterEvaluator.FindRowReference(IsBoxedCollection(context.client, box) ? box.Payload : box, context) is { } held
+                && IsEntryOf(context.client, ownership, held.ownership, held.valueId, Replacing) ? held.valueId : null;
+
             internal string? Existing(Member member, object? value, string? destinationId)
             {
                 if (!Tracks(member) || value is null
@@ -7247,11 +7264,18 @@ namespace NeoCompose.Runtime
                     return null;
                 if (boxedRefusal is not null)
                 {
-                    if (reference.valueId == destinationId && reference.ownership == ownership)
+                    if (reference.ownership == ownership
+                        && (reference.valueId == destinationId || IsHeldByReplaced(reference.valueId)))
+                    {
+                        if (Replacing is not null && !fresh.Add(NeoScript.NSGetterEvaluator.SequenceCollectionIdentity(value)))
+                            throw new NeoScript.NSGetterRuntimeError(boxedRefusal);
                         return reference.valueId;
-                    throw new NeoScript.NSGetterRuntimeError(boxedRefusal);
+                    }
+                    // A box takes a collection another slot let go of, as a typed slot does.
+                    if (plan is null || !context.client.TakesRetainedRoot(reference.ownership, reference.valueId, ownership))
+                        throw new NeoScript.NSGetterRuntimeError(boxedRefusal);
                 }
-                if (IsEntryOf(context.client, ownership, reference.ownership, reference.valueId, replacing))
+                else if (IsEntryOf(context.client, ownership, reference.ownership, reference.valueId, replacing))
                     return reference.valueId;
                 string imported = NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context);
                 // Its row names the old owner until its new one is stored, so a
@@ -7260,9 +7284,24 @@ namespace NeoCompose.Runtime
                 return imported;
             }
 
+            /// <summary>Whether the assignment lets go of row <paramref name="id"/>: the collection it replaces holds it at some depth.</summary>
+            private bool IsHeldByReplaced(string id)
+            {
+                if (Replacing is not { } replaced)
+                    return false;
+                NeoValueOwnership store = ownership;
+                while (context.client.TryFindOwnedParent(store, id, out string? parent, out store) && store == ownership)
+                {
+                    if (parent == replaced)
+                        return true;
+                    id = parent;
+                }
+                return false;
+            }
+
             // A boxed or List/Dictionary whole assignment copies a repeated local
             // collection into each position. No single row can back that local
-            // after the copy.
+            // after the copy, but the last copy owns it while its slot holds it.
             internal bool Reserve(Member member, object? value)
             {
                 if (!Tracks(member) || value is null)
@@ -7270,7 +7309,8 @@ namespace NeoCompose.Runtime
                 object identity = NeoScript.NSGetterEvaluator.SequenceCollectionIdentity(value);
                 if (!fresh.Add(identity))
                 {
-                    if (boxedRefusal is not null || root.assignment)
+                    // A box an entry write inserts copies nothing.
+                    if (boxedRefusal is null ? root.assignment : root.boxedRefusal is not null)
                     {
                         if ((root.copiedToMultipleRows ??= new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance)).Add(identity))
                             plan?.HeldBy?.DiscardCopiedCollectionAlias(identity);
@@ -7278,9 +7318,21 @@ namespace NeoCompose.Runtime
                     }
                     throw new NeoScript.NSGetterRuntimeError("Collection value is already owned by another entry. Use .Clone() to attach a separate value.");
                 }
-                if (plan?.HeldBy?.HasPendingAttachment(identity) == true)
+                if (plan?.HeldBy?.HasPendingAttachment(identity) == true
+                    || plan is not null && context.client.CopiedCollectionOwner(plan, identity) is { } copy
+                        && !IsEntryOf(context.client, ownership, copy.ownership, copy.id, replacing))
                     throw new NeoScript.NSGetterRuntimeError(boxedRefusal ?? "Collection value is already owned by another entry. Use .Clone() to attach a separate value.");
                 return true;
+            }
+
+            /// <summary>Records that <paramref name="value"/> was copied into row <paramref name="id"/>, if it was.</summary>
+            internal void Copied(object? value, string id)
+            {
+                if (plan is null || value is null || root.copiedToMultipleRows is not { } copied)
+                    return;
+                object identity = NeoScript.NSGetterEvaluator.SequenceCollectionIdentity(value);
+                if (copied.Contains(identity))
+                    context.client.NoteCopiedCollection(identity, ownership, id);
             }
 
             internal void Imported(object value, bool movesRow = false)
@@ -7308,17 +7360,18 @@ namespace NeoCompose.Runtime
                     member = held;
                     identity = contents;
                 }
-                void Bind()
+                // A later write in the batch can move the row to another store.
+                void Bind(NeoValueOwnership store)
                 {
                     if (root.copiedToMultipleRows is null || !root.copiedToMultipleRows.Contains(NeoScript.NSGetterEvaluator.SequenceCollectionIdentity(identity)))
-                        BindAliases(value, member, row.id, ownership, context);
+                        BindAliases(value, member, row.id, store, context);
                 }
                 if (plan?.HeldBy is { } batch)
                     batch.TrackCollectionAttachment(value, row, member, ownership, context, Bind, identity);
                 else if (plan is not null)
-                    plan.AfterCommit(Bind);
+                    plan.AfterCommit(() => Bind(ownership));
                 else
-                    pending.Add(Bind);
+                    pending.Add(() => Bind(ownership));
             }
 
             internal static void BindAliases(object value, Member member, string id, NeoValueOwnership ownership,
@@ -7406,6 +7459,36 @@ namespace NeoCompose.Runtime
             && parent == collectionId;
 
         /// <summary>
+        /// Whether a write over row <paramref name="replacedId"/> lets go of row
+        /// <paramref name="valueId"/>: it's an entry of that row, or of a tuple it holds.
+        /// </summary>
+        private static bool IsReleasedBy(NeoClient client, NeoValueOwnership ownership, NeoValueOwnership? valueOwnership, string valueId, string? replacedId)
+        {
+            if (replacedId is null || valueOwnership != ownership)
+                return false;
+            string id = valueId;
+            while (client.TryFindOwnedParent(ownership, id, out string? parent, out NeoValueOwnership parentOwnership)
+                && parentOwnership == ownership)
+            {
+                if (parent == replacedId)
+                    return true;
+                if (!IsTupleRow(client, ownership, parent))
+                    return false;
+                id = parent;
+            }
+            return false;
+        }
+
+        private static bool IsTupleRow(NeoClient client, NeoValueOwnership ownership, string id)
+        {
+            if (!client.TryGetValue(ownership, id, out MemberValue? row) || row is not ArrayMemberValue)
+                return false;
+            if (row.valueType is { } held)
+                return held.Head?.Type == MemberKind.Tuple;
+            return client.TryInferMemberForValueId(id, out Member? member) && member is TupleMember;
+        }
+
+        /// <summary>
         /// The reference a collection entry stores for <paramref name="item"/>:
         /// a class value is imported as a field assignment imports it, adopted,
         /// copied or refused when another slot owns it.
@@ -7435,10 +7518,10 @@ namespace NeoCompose.Runtime
                 if (client.IsReferenceOwnedByReplayingVirtualInstance(entryStore, reference.Value.valueId))
                     return new NeoConstructorValueReference(reference.Value.valueId, entryStore);
             }
-            // A Class entry of the collection this assignment replaces
-            // in place stays its entry, as when a constructor stores
-            // its collection argument twice.
-            if (IsEntryOf(client, ownership, reference.Value.ownership, reference.Value.valueId, currentDestinationValueId))
+            // A Class value the collection this assignment replaces in place
+            // holds stays under it, as when a constructor stores its
+            // collection argument twice.
+            if (IsReleasedBy(client, ownership, reference.Value.ownership, reference.Value.valueId, currentDestinationValueId))
                 return reference;
             // A replayed class value returns to the slot the replay rebuilds (P75).
             string? destination = replayed ? reference.Value.valueId : null;
@@ -7520,15 +7603,17 @@ namespace NeoCompose.Runtime
         /// The rows the write releases keep their collections: the tuple
         /// <paramref name="tupleId"/> it rewrites and the collection
         /// <paramref name="replacedId"/> it replaces. An unplaced
-        /// <paramref name="holderId"/> only refers to the collection.
+        /// <paramref name="holderId"/> only refers to the collection. A slot reads
+        /// back the <paramref name="boxed"/> tuple it stores, so that one is
+        /// refused where an unboxed tuple is copied.
         /// </summary>
         internal static void RefuseOwnedTupleCollections(NeoClient client, NeoScript.RuntimeTuple tuple,
             NeoScript.NSGetterEvaluator.Context ctx, NeoValueOwnership ownership, string? tupleId,
-            string? holderId, string? replacedId = null)
+            string? holderId, string? replacedId = null, bool boxed = false)
         {
-            if (!tuple.Literal || ((tupleId ?? holderId) is { } destination && !IsPlacedDestination(client, ownership, destination, ctx)))
+            if (!boxed && (!tuple.Literal || ((tupleId ?? holderId) is { } destination && !IsPlacedDestination(client, ownership, destination, ctx))))
                 return;
-            RefuseOwnedCollections(client, tuple, ctx, tupleId, replacedId);
+            RefuseOwnedCollections(client, tuple, ctx, tupleId, replacedId, boxed);
         }
 
         // The object a constructor builds is placed only once the constructor returns.
@@ -7552,13 +7637,13 @@ namespace NeoCompose.Runtime
         }
 
         private static void RefuseOwnedCollections(NeoClient client, NeoScript.RuntimeTuple tuple,
-            NeoScript.NSGetterEvaluator.Context ctx, string? tupleId, string? replacedId)
+            NeoScript.NSGetterEvaluator.Context ctx, string? tupleId, string? replacedId, bool boxed)
         {
             for (int index = 0; index < tuple.Count; index++)
             {
                 object? element = tuple[index];
-                if (element is NeoScript.RuntimeTuple { Literal: true } nested)
-                    RefuseOwnedCollections(client, nested, ctx, tupleId, replacedId);
+                if (element is NeoScript.RuntimeTuple nested && (boxed || nested.Literal))
+                    RefuseOwnedCollections(client, nested, ctx, tupleId, replacedId, boxed);
                 // A stored Dictionary reads as a record of its entries.
                 else if (element is object?[] or NeoScript.RuntimeSet or IDictionary<string, object?>
                     && NeoScript.NSGetterEvaluator.FindRowReference(element, ctx, observe: false) is { } row
@@ -8965,9 +9050,10 @@ namespace NeoCompose.Runtime
 
             // An object slot boxes a value, and holds a class value by
             // reference as a class field does (P127 §1.2).
-            // A box written over a class value takes a new row: the old row stays that value's.
-            string? boxId = insertion?.Destination(destinationId) is ObjectMemberValue { valueType: null } classRow
-                && !string.IsNullOrEmpty(classRow.classId) ? null : destinationId;
+            // A box written over a value that owns rows takes a new row, so
+            // the old one is let go with what it owned.
+            string? boxId = insertion?.Destination(destinationId) is ObjectMemberValue or ArrayMemberValue
+                && !insertion.KeepsBoxRow(destinationId!, runtimeValue) ? null : destinationId;
             if (member is ObjectMember objectSlot && runtimeValue is not null)
             {
                 // A tuple element imports its class value below, where a rewrite may keep it.
@@ -9065,6 +9151,8 @@ namespace NeoCompose.Runtime
                 occurrence.Row = (ArrayMemberValue)row;
             if (bindAlias)
                 insertion!.Publish(member, runtimeValue, row);
+            else
+                insertion?.Copied(runtimeValue, valueId);
             return valueId;
         }
 
@@ -9129,12 +9217,14 @@ namespace NeoCompose.Runtime
             else if (member is TupleMember tupleMember)
             {
                 // A whole assignment copies the lists of a tuple read from a slot. A
-                // literal's lists move only out of the collection it replaces.
+                // literal's lists move only out of the collection it replaces, and
+                // a slot reads a boxed tuple back as the box, so its lists move too.
                 if (insertion is { ReplacesCollection: true } && suppliedValue is NeoScript.RuntimeTuple entry)
                 {
                     RefuseOwnedTupleCollections(client, entry, insertion.context, insertion.ownership, null,
-                        insertion.Replacing, insertion.Replacing);
-                    suppliedValue = NeoScript.NSGetterEvaluator.ResolveStoredCollection(entry, insertion.context);
+                        insertion.Replacing, insertion.Replacing, boxed: insertion.boxedRefusal is not null);
+                    if (insertion.boxedRefusal is null)
+                        suppliedValue = NeoScript.NSGetterEvaluator.ResolveStoredCollection(entry, insertion.context);
                 }
                 int count = suppliedValue switch
                 {
