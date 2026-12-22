@@ -1,15 +1,21 @@
 # Changelog
 
-## [Unreleased]
+## [0.102.4] - 2026-12-22
 
 - A boxed list, dictionary, set or tuple stays usable after its slot is removed or replaced. Scripts can write to it, narrow it with `is`, and store it again.
 - A list, dictionary or class value that a script takes out of one owner and adds to a Save field moves there instead of being copied. Later writes through the local reach the stored value, and a second Save owner is refused. A Session field given the same value still gets its own copy.
 - A dictionary removed from a list and assigned to a field, and a list entry assigned back to its own index, keep the writes made afterwards.
 - Replacing a list entry with a literal that holds the entry's own inner list no longer throws a type error.
 - A generic class can add tuples that hold collections, and a list inside a generic class value can be written after the value is removed from an object list.
+- Writing a tuple to the same `object` list entry twice in one script no longer throws "An item with the same key has already been added".
+- A tuple that holds a class value or a list can be replaced by one that holds the same value, as in `Rows = [(item, 2)]`.
+- An edit made through a local to a boxed list or tuple is kept when a later write in the same script replaces its entry.
+- A boxed list or tuple that a write replaced can be stored again later in the same script, and its locals keep following it. A list assigned to an `object` list entry or dictionary key is stored as that list, not as a copy.
 - Adding a list again after one literal stored it twice is refused, as it is in the CLI. Replacing the object that held both copies frees the list.
+- An `object` local that holds a list another slot owns can't be stored in an `object` field. Neither can an unstored object whose inner value another slot has taken. Both used to leave two slots sharing one value, and the CLI already refused them.
 - A script loop that writes a stored dictionary by a computed key, or edits an entry of a stored list in place, takes linear time. 2,000 writes to `Store.Counts[$"k{i}"]` take 5.5 ms instead of 240 ms.
 - A script loop that stores a collection, removes it and stores it elsewhere takes linear time. 2,000 moves take 51 ms instead of 5.4 s.
+- Instances that share a templated string's row, such as its member's default, each have their own wrapper. A wrapper C# code holds no longer switches to another instance's text, and its `OnChanged` hears its own instance's changes.
 
 ## [0.102.3] - 2026-12-21
 

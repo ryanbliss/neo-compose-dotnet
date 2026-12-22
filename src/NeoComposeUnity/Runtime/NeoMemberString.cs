@@ -71,6 +71,12 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>Whether each owner of this row has its own wrapper.</summary>
+        internal virtual bool OwnedByOne => false;
+
+        /// <summary>The wrapper another owner of this row reads: this one, unless it has variables that read its owner.</summary>
+        internal virtual NeoMemberString ForAnotherOwner() => this;
+
         /// <summary>Whether the committed row's text fills the member's variables.</summary>
         internal bool FillsText =>
             member.textVariables is not null
@@ -173,6 +179,11 @@ namespace NeoCompose.Runtime
             get => keptText;
             set => keptText = value;
         }
+
+        internal override bool OwnedByOne => true;
+
+        internal override NeoMemberString ForAnotherOwner() =>
+            new NeoMemberTemplatedString(client, member, overrideValueId);
     }
 
     /// <summary>
@@ -260,5 +271,10 @@ namespace NeoCompose.Runtime
             get => keptText;
             set => keptText = value;
         }
+
+        internal override bool OwnedByOne => true;
+
+        internal override NeoMemberString ForAnotherOwner() =>
+            new NeoMemberTemplatedStringWritable(client, member, overrideValueId, ownership);
     }
 }

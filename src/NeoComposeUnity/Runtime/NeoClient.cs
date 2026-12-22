@@ -9490,21 +9490,22 @@ namespace NeoCompose.Runtime
         /// construction; callers shouldn't need to call directly.
         /// Last-write-wins — direct <c>new NeoMemberXyz(…)</c>
         /// construction overrides any previously-cached instance for
-        /// the same key.
+        /// the same key. Another owner's text joins the first one instead.
         /// </summary>
         internal void RegisterNode(NeoMember node)
         {
             for (var scope = replayAllocationScope; scope is not null; scope = scope.Parent)
                 scope.Nodes.Add(node);
             NeoNodeKey key = node.RegistryKey;
+            var nodes = candidateReplay?.Nodes ?? nodesInternal;
+            bool taken = nodes.TryGetValue(key, out var previous);
+            bool beside = taken && node is NeoMemberString { OwnedByOne: true } && previous!.GetType() == node.GetType();
+            if (!beside)
+                nodes[key] = node;
             if (candidateReplay is not null)
-            {
-                candidateReplay.Nodes[key] = node;
                 return;
-            }
-            if (nodesInternal.TryGetValue(key, out var previous))
-                UnindexNode(previous);
-            nodesInternal[key] = node;
+            if (taken && !beside)
+                UnindexNode(previous!);
             IndexNode(node);
         }
 
@@ -9528,10 +9529,9 @@ namespace NeoCompose.Runtime
             // instance that was already replaced in the registry by a
             // newer ctor call for the same key" race.
             if (nodesInternal.TryGetValue(key, out var existing) && existing == node)
-            {
                 nodesInternal.Remove(key);
+            if (node.IsRegisteredWithClient)
                 UnindexNode(node);
-            }
         }
 
         internal bool TryGetGeneratedClassValue(string declarationId, string valueId,

@@ -838,6 +838,45 @@ namespace NeoCompose.Tests
             Assert.AreEqual("Label Bud", leaf.Text);
         }
 
+        /// <summary>SDK #758: instances bound through one member share Label's row, and each text reads its own instance.</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MemberTextVariables_InstancesOfOneMemberKeepTheirOwnText(bool writable)
+        {
+            using var client = MemberTemplateClient(out _);
+            NeoMemberString Label(string valueId)
+            {
+                var tree = (ClassMember)client.members["m-template-tree"];
+                var node = writable
+                    ? NeoMember.CreateWritable(client, tree, valueId, NeoValueOwnership.Save)
+                    : NeoMember.Create(client, tree, valueId);
+                return ((NeoMemberClass)node).Get<NeoMemberString>("Label");
+            }
+            var leaf = Label("v-node-leaf");
+            int leafChanges = 0;
+            leaf.OnChanged += _ => leafChanges++;
+            var middle = Label("v-node-middle");
+            int middleChanges = 0;
+            middle.OnChanged += _ => middleChanges++;
+
+            Assert.AreEqual(("Label Leaf", "Label Middle"), (leaf.Text, middle.Text));
+            Assert.AreSame(leaf, Label("v-node-leaf"), "an instance keeps its wrapper");
+            Assert.AreSame(middle, Label("v-node-middle"));
+
+            ((StringMemberValue)client.values["v-node-name-leaf"]).value = "Bud";
+            client.InvalidateGetterMemoForRow("v-node-name-leaf");
+            Assert.AreEqual((1, 0), (leafChanges, middleChanges));
+            Assert.AreEqual(("Label Bud", "Label Middle"), (leaf.Text, middle.Text));
+
+            // The second owner's wrapper outlives the first's.
+            leaf.parent!.Dispose();
+            Assert.IsTrue(leaf.isDisposed);
+            Assert.IsFalse(middle.isDisposed);
+            Assert.AreEqual("Label Bud", Label("v-node-leaf").Text);
+            client.DisposeWrappersTouchingRows(new[] { "v-node-label-shared" });
+            Assert.IsTrue(middle.isDisposed, "the client finds every owner's wrapper by row");
+        }
+
         [Test]
         public void MemberTextVariables_AListenerHearsAFailedTextRecover()
         {

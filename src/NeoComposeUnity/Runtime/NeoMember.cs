@@ -464,6 +464,9 @@ namespace NeoCompose.Runtime
                         overrideValueId,
                         client.ChildValueOwnership(childMember, ownership, overrideValueId),
                         bindsOnRead);
+            // A text fills from its owner, so each owner of a shared row has its own.
+            if (child.parent is { } owner && owner != this && child is NeoMemberString text)
+                child = text.ForAnotherOwner();
             child.parent = this;
             if (!bindsOnRead && child is NeoMemberClass { BindsOnRead: true } onRead)
                 onRead.BindAllChildren();
