@@ -291,21 +291,6 @@ namespace NeoCompose.Runtime
 
         internal string? KeyForChild(string memberId) => classNode?.KeyForChild(memberId);
 
-        /// <summary>The templated string field that fills its text from the row <paramref name="rowId"/>.</summary>
-        internal NeoMemberString? TemplatedChild(string rowId, out string? key)
-        {
-            if (classNode is not null)
-                foreach (string field in classNode.TemplatedKeys)
-                    if (childMembers.TryGetValue(field, out NeoMember? child)
-                        && child is NeoMemberString text && text.FillsRow(rowId))
-                    {
-                        key = field;
-                        return text;
-                    }
-            key = null;
-            return null;
-        }
-
         /// <summary>
         /// Whether <paramref name="child"/> is the child bound at
         /// <paramref name="key"/>: <see cref="TryGetSchemaKeyForChild"/> for a

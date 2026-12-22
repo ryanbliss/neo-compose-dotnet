@@ -2033,20 +2033,27 @@ namespace NeoCompose.Runtime
         // Each node already fans one change out to all its subscribed handlers.
         private sealed class GetterWatch
         {
-            // A view's node, or the templated string wrapper listened to itself.
-            internal readonly NeoMemberClass? Node;
-            internal readonly NeoMemberString? Text;
+            internal readonly NeoMemberClass Node;
             internal int Count;
             internal int AllFields;
             internal string? LastField;
-            internal NeoMemberNSProperty? LastGetter;
+            // A computed property, or a string that declares text variables.
+            internal NeoMember? LastGetter;
 
             internal GetterWatch(NeoMemberClass node) => Node = node;
-
-            internal GetterWatch(NeoMemberString text) => Text = text;
         }
 
-        private readonly Dictionary<string, List<GetterWatch>> getterWatchersByRow = new(StringComparer.Ordinal);
+        // What hears the getters memoized on one row.
+        private sealed class GetterWatchers
+        {
+            internal readonly List<GetterWatch> Views = new(1);
+            // The listened wrappers of the row's texts, by member id.
+            internal Dictionary<string, List<NeoMemberString>>? Texts;
+        }
+
+        private readonly Dictionary<string, GetterWatchers> getterWatchersByRow = new(StringComparer.Ordinal);
+        // The row each listened text is watched on.
+        private readonly Dictionary<NeoMemberString, string> watchedTexts = new();
         private List<(NeoMember node, NeoMember getter)> pendingGetterChanges = new();
         private List<(NeoMember node, NeoMember getter)>? spareGetterChanges;
         private readonly HashSet<(NeoMember node, NeoMember getter)> pendingGetterChangeSet = new();
@@ -2061,16 +2068,16 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal IDisposable WatchGetters(string rowId, NeoMemberClass node, IReadOnlyList<string>? readKeys = null, bool allFields = false)
         {
-            var nodes = GetterWatchers(rowId);
+            GetterWatchers watchers = GetterWatchersOf(rowId);
             GetterWatch? watch = null;
-            foreach (var candidate in nodes)
+            foreach (var candidate in watchers.Views)
                 if (ReferenceEquals(candidate.Node, node))
                 {
                     watch = candidate;
                     break;
                 }
             if (watch is null)
-                nodes.Add(watch = new GetterWatch(node));
+                watchers.Views.Add(watch = new GetterWatch(node));
             watch.Count++;
             if (allFields || readKeys is null)
                 watch.AllFields++;
@@ -2081,48 +2088,62 @@ namespace NeoCompose.Runtime
                 watch.LastGetter = null;
                 if (allFields || readKeys is null)
                     watch.AllFields--;
-                if (--watch.Count == 0)
-                    RemoveGetterWatch(rowId, nodes, watch);
+                if (--watch.Count != 0)
+                    return;
+                watchers.Views.Remove(watch);
+                DropUnusedGetterWatchers(rowId, watchers);
             });
         }
 
-        private List<GetterWatch> GetterWatchers(string rowId)
+        private GetterWatchers GetterWatchersOf(string rowId)
         {
-            if (!getterWatchersByRow.TryGetValue(rowId, out var nodes))
+            if (!getterWatchersByRow.TryGetValue(rowId, out GetterWatchers? watchers))
             {
                 // The first subscriber should only hear about reads made after it subscribed.
                 RetireUnwatchedSequenceRow(rowId);
-                getterWatchersByRow[rowId] = nodes = new List<GetterWatch>(1);
+                getterWatchersByRow[rowId] = watchers = new GetterWatchers();
             }
-            return nodes;
+            return watchers;
         }
 
-        private void RemoveGetterWatch(string rowId, List<GetterWatch> nodes, GetterWatch watch)
+        private void DropUnusedGetterWatchers(string rowId, GetterWatchers watchers)
         {
-            nodes.Remove(watch);
-            if (nodes.Count == 0)
+            if (watchers.Views.Count == 0 && watchers.Texts is null)
                 getterWatchersByRow.Remove(rowId);
             RetireUnwatchedSequenceRow(rowId);
         }
 
         /// <summary>
-        /// Raises a templated string wrapper's own OnChanged while it has
-        /// handlers, whenever the memo drops its text because something a
-        /// variable read changed. As a getter's, it is heard once per read.
+        /// Raises a string wrapper's own OnChanged whenever the memo drops
+        /// its text because something a variable read changed.
         /// </summary>
-        internal void WatchText(NeoMemberString text, bool listened, ref IDisposable? watch)
+        internal void WatchText(NeoMemberString text)
         {
-            watch?.Dispose();
-            watch = null;
             // The memo keeps the text under its owner, or its own row without one.
-            if (!listened || text.isDisposed
+            if (text.isDisposed
                 || (NeoTextOwner.Of(text).MemoOwnerId(out _) ?? text.CommittedRow?.id) is not string rowId)
                 return;
-            var nodes = GetterWatchers(rowId);
-            var added = new GetterWatch(text);
-            nodes.Add(added);
-            watch = new NeoDisposableSubscription(() => RemoveGetterWatch(rowId, nodes, added));
+            watchedTexts.Add(text, rowId);
+            var texts = GetterWatchersOf(rowId).Texts ??= new(StringComparer.Ordinal);
+            if (!texts.TryGetValue(text.member.id, out List<NeoMemberString>? listened))
+                texts[text.member.id] = listened = new(1);
+            listened.Add(text);
             text.ReadForWatch();
+        }
+
+        internal void UnwatchText(NeoMemberString text)
+        {
+            if (!watchedTexts.Remove(text, out string? rowId)
+                || !getterWatchersByRow.TryGetValue(rowId, out GetterWatchers? watchers)
+                || watchers.Texts is not { } texts
+                || !texts.TryGetValue(text.member.id, out List<NeoMemberString>? listened))
+                return;
+            listened.Remove(text);
+            if (listened.Count == 0)
+                texts.Remove(text.member.id);
+            if (texts.Count == 0)
+                watchers.Texts = null;
+            DropUnusedGetterWatchers(rowId, watchers);
         }
 
         /// <summary>Whether a view or a NeoScript subscription watches the getters on <paramref name="rowId"/>.</summary>
@@ -2137,53 +2158,52 @@ namespace NeoCompose.Runtime
         private bool QueueGetterChange(GetterMemoKey key)
         {
             QueueGetterSubscription(key);
-            if (!getterWatchersByRow.TryGetValue(key.rowId, out var nodes))
+            if (!getterWatchersByRow.TryGetValue(key.rowId, out GetterWatchers? watchers))
                 return false;
             bool queued = false;
-            for (int i = 0; i < nodes.Count; i++)
+            List<GetterWatch> views = watchers.Views;
+            for (int i = 0; i < views.Count; i++)
             {
-                GetterWatch watch = nodes[i];
-                if (watch.Node is not { } node)
-                {
-                    // A text without an owner is keyed by its own row and its text id.
-                    NeoMemberString text = watch.Text!;
-                    if (text.FillsRow(key.memberId) || text.FillsRow(key.rowId))
-                        queued |= QueueGetterChange(text, text, key);
-                    continue;
-                }
+                GetterWatch watch = views[i];
+                NeoMemberClass node = watch.Node;
                 // Repeated writes often invalidate the same getter. A rebuilt node
                 // can replace the child, and disposing a listener clears the match.
-                var getter = watch.LastGetter;
+                NeoMember? getter = watch.LastGetter;
                 if (getter is null || getter.member.id != key.memberId || !node.HoldsChildAt(watch.LastField!, getter))
                 {
-                    if (node.KeyForChild(key.memberId) is not string field)
-                    {
-                        // A templated text is keyed by its row, not its member.
-                        if (node.TemplatedChild(key.memberId, out string? textField) is { } text
-                            && (watch.AllFields != 0 || RereadsGetter(node, textField!)))
-                            queued |= QueueGetterChange(node, text, key);
-                        continue;
-                    }
-                    if ((watch.AllFields == 0 && !RereadsGetter(node, field))
-                        || !node.TryGet<NeoMemberNSProperty>(field, out getter)
+                    if (node.KeyForChild(key.memberId) is not string field
+                        || (watch.AllFields == 0 && !RereadsGetter(node, field))
+                        || !node.TryGet(field, out getter)
+                        || getter is not (NeoMemberNSProperty or NeoMemberString)
                         || getter.member.id != key.memberId)
                         continue;
                     watch.LastField = field;
                     watch.LastGetter = getter;
                 }
-                queued |= QueueGetterChange(node, getter, key);
+                if (getter is NeoMemberString { FillsText: false })
+                    continue;
+                QueueGetterChange(node, getter, key);
+                queued = true;
+            }
+            if (watchers.Texts is { } texts && texts.TryGetValue(key.memberId, out List<NeoMemberString>? listened))
+            {
+                foreach (NeoMemberString text in listened)
+                {
+                    if (!text.FillsText)
+                        continue;
+                    QueueGetterChange(text, text, key);
+                    queued = true;
+                }
             }
             return queued;
         }
 
-        private bool QueueGetterChange(NeoMember node, NeoMember getter, GetterMemoKey key)
+        private void QueueGetterChange(NeoMember node, NeoMember getter, GetterMemoKey key)
         {
-            if (pendingGetterChangeSet.Add((node, getter)))
-            {
-                pendingGetterChanges.Add((node, getter));
-                pendingGetterChangeKeys[(node, getter)] = key;
-            }
-            return true;
+            if (!pendingGetterChangeSet.Add((node, getter)))
+                return;
+            pendingGetterChanges.Add((node, getter));
+            pendingGetterChangeKeys[(node, getter)] = key;
         }
 
         /// <summary>

@@ -888,6 +888,117 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { "Hi Lotus, score 8.", "Hello", "Hi Lotus, score 9.", "Hi Lotus, score 10." }, heard);
         }
 
+        [Test]
+        public void MemberTextVariables_ARejectedCommitTellsNoListenerOfAnUnchangedText()
+        {
+            using var client = MemberTemplateClient(out _);
+            Assert.IsTrue(client.TryGetMember("m-template-session", out Member? session));
+            var node = (NeoMemberClassWritable)NeoMember.CreateWritable(client, session!, "v-template-root", NeoValueOwnership.Session);
+            var greeting = node.Get<NeoMemberStringWritable>("Greeting");
+            var score = node.Get<NeoMemberIntWritable>("Score");
+            score.Set(8);
+            var heard = new List<string?>();
+            greeting.OnChanged += _ => heard.Add(greeting.Text);
+
+            client.EnterScriptWrites();
+            try
+            {
+                score.Set(9);
+                client.PendingScriptWrites!.Plan.Set(NeoValueOwnership.Session, new ObjectMemberValue
+                {
+                    id = "v-template-rejected",
+                    classId = "class-template",
+                    value = new(),
+                    instanceVariantId = "missing-variant",
+                });
+                Assert.Catch<Exception>(() => client.CommitScriptWrites());
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+
+            Assert.AreEqual("Hi Lotus, score 8.", greeting.Text);
+            Assert.IsEmpty(heard, "the commit was rejected, so the text never changed");
+            score.Set(10);
+            CollectionAssert.AreEqual(new[] { "Hi Lotus, score 10." }, heard);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MemberTextVariables_AListenerOfAWrapperBuiltDirectlyHearsItsText(bool writable)
+        {
+            using var client = MemberTemplateClient(out _);
+            Assert.IsTrue(client.TryGetMember("m-template-motto", out StringMember? member));
+            var motto = writable ? new NeoMemberStringWritable(client, member!, null) : new NeoMemberString(client, member!, null);
+            string rowId = motto.value!.id;
+            var heard = new List<string?>();
+            void Hear(NeoMember _) => heard.Add(motto.Text);
+
+            motto.OnChanged += Hear;
+            SetScore(8);
+            SetScore(9);
+            CollectionAssert.AreEqual(new[] { "Motto 8", "Motto 9" }, heard);
+
+            motto.OnChanged -= Hear;
+            Assert.IsFalse(client.WatchesGetters(rowId), "no listener, no watch");
+            motto.OnChanged += Hear;
+            Assert.IsTrue(client.WatchesGetters(rowId));
+            motto.Dispose();
+            Assert.IsFalse(client.WatchesGetters(rowId), "a disposed text is not watched");
+
+            void SetScore(double score)
+            {
+                ((NumberMemberValue)client.values["v-template-score"]).value = score;
+                client.InvalidateGetterMemoForRow("v-template-score");
+            }
+        }
+
+        [Test]
+        public void MemberTextVariables_TextsThatShareARowEachTellTheirListener()
+        {
+            // Two fields hold one row, and each fills it from variables of its own.
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var nickname = StringMember("m-template-nickname", "Nickname");
+                nickname.textVariables = TextVariables(CompiledVariable("v-tag", KeyOf(ThisPointer(), "Nick"), StringType));
+                var title = StringMember("m-template-scored", "Scored");
+                title.textVariables = TextVariables(CompiledVariable("v-tag", KeyOf(ThisPointer(), "Name"), StringType));
+                data.values["v-template-tag"] = StringValue("v-template-tag", "text-tag");
+                foreach (var field in new[] { nickname, title })
+                {
+                    data.members[field.id] = field;
+                    data.classes["class-template"].schema[field.name] = field.id;
+                    ((ObjectMemberValue)data.values["v-template-root"]).value![field.name] = "v-template-tag";
+                }
+            });
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            var byNick = node.Get<NeoMemberString>("Nickname");
+            var byName = node.Get<NeoMemberString>("Scored");
+            using var view = new TemplateView(client, node);
+            var texts = new List<string?>();
+            var fields = new List<string?>();
+            byNick.OnChanged += _ => texts.Add("nick " + byNick.Text);
+            byName.OnChanged += _ => texts.Add("name " + byName.Text);
+            using IDisposable first = view.Watch("Nickname", text => fields.Add("nick " + text));
+            using IDisposable second = view.Watch("Scored", text => fields.Add("name " + text));
+
+            SetText("v-template-nick", "Nico");
+            CollectionAssert.AreEqual(new[] { "nick Tag Nico" }, texts);
+            CollectionAssert.AreEqual(new[] { "nick Tag Nico" }, fields);
+            SetText("v-template-name", "Rose");
+            CollectionAssert.AreEqual(new[] { "nick Tag Nico", "name Tag Rose" }, texts);
+            CollectionAssert.AreEqual(new[] { "nick Tag Nico", "name Tag Rose" }, fields);
+
+            void SetText(string id, string text)
+            {
+                var row = (StringMemberValue)client.values[id];
+                row.neoLocalizationMode = NeoStringLocalizationMode.Literal;
+                row.value = text;
+                client.InvalidateGetterMemoForRow(id);
+            }
+        }
+
         private sealed class TemplateView : NeoGeneratedClassValue
         {
             internal TemplateView(NeoClient client, NeoMemberClass node) : base(client, node, "class-template", false, node.ownership) { }

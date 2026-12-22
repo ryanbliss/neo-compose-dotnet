@@ -102,7 +102,7 @@ namespace NeoCompose.Runtime
             if (memo.template.variables.Length == 0)
                 return memo.template.source;
             if (keeps)
-                return InterpolateMemoized(client, row, memo, owner, ownerId, ownerOwnership, revision, member.name, kept);
+                return InterpolateMemoized(client, member, row, memo, owner, ownerId, ownerOwnership, revision, kept);
             return owner.Reader is { } reader
                 ? FillInReader(client, memo, owner, reader, member.name)
                 : FillRented(client, memo, owner, member.name);
@@ -135,17 +135,19 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static string InterpolateMemoized(
             NeoClient client,
+            StringMember member,
             StringMemberValue row,
             NeoTextMemo memo,
             in NeoTextOwner owner,
             string? ownerId,
             NeoValueOwnership ownerOwnership,
             long revision,
-            string memberName,
             NeoKeptText? kept)
         {
-            // Built once: the key hashes both its ids.
-            NeoClient.GetterMemoKey key = memo.Key(row.id, owner, ownerId, ownerOwnership);
+            // An owner keys its text as it keys its getters, by the member. A
+            // row that fixes its owner stands in for it. Built once: the key
+            // hashes both its ids.
+            var key = new NeoClient.GetterMemoKey(ownerOwnership, ownerId ?? row.id, member.id, owner.readOwnership);
             if (memo.TryRead(client, key, row.id, revision, owner, out string? read))
                 return read;
             NeoClient.GetterCaptureFrame enclosing = client.BeginGetterReadCapture();
@@ -153,8 +155,8 @@ namespace NeoCompose.Runtime
             try
             {
                 result = owner.Reader is { } reader
-                    ? FillInReader(client, memo, owner, reader, memberName)
-                    : FillRented(client, memo, owner, memberName);
+                    ? FillInReader(client, memo, owner, reader, member.name)
+                    : FillRented(client, memo, owner, member.name);
             }
             finally
             {
@@ -992,14 +994,6 @@ namespace NeoCompose.Runtime
                 owner.KeepText(rowId, text);
             }
         }
-
-        // An owner keys its text as it keys its getters: by its id under
-        // its ownership, the row's id, and the ownership the read is under.
-        // A row that fixes its owner keys it by the text.
-        internal NeoClient.GetterMemoKey Key(string rowId, in NeoTextOwner owner, string? ownerId, NeoValueOwnership ownerOwnership) =>
-            ownerId is not null
-                ? new NeoClient.GetterMemoKey(ownerOwnership, ownerId, rowId, owner.readOwnership)
-                : new NeoClient.GetterMemoKey(owner.ownership, rowId, textId, owner.readOwnership);
     }
 
     /// <summary>
@@ -1007,7 +1001,7 @@ namespace NeoCompose.Runtime
     /// localized text, so the text holds only for the locale it was filled in.
     /// </summary>
     /// <remarks>
-    /// One memo key's text: its owners keep it, and filling the key again
+    /// One row's text for one owner, which keeps it: filling it again
     /// refills it once no memo entry holds it. The memo forgets an entry's
     /// result with the entry, and only <see cref="entry"/> can hold it, so
     /// nothing reads a text while it is refilled.
@@ -1020,7 +1014,7 @@ namespace NeoCompose.Runtime
         // shares its base's table, and so its parses.
         private NeoTextMemo parse;
         private long revision;
-        // The memo key's ids, so a wrapper can tell its own kept text.
+        // The row and owner it was filled for, so a wrapper can tell its own kept text.
         private readonly string rowId;
         private readonly string? ownerId;
         private readonly NeoValueOwnership ownerOwnership;

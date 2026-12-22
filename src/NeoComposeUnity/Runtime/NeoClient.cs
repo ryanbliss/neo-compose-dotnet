@@ -1282,6 +1282,7 @@ namespace NeoCompose.Runtime
             pendingGetterSubscriptions.Clear();
             pendingGetterArms.Clear();
             getterWatchersByRow.Clear();
+            watchedTexts.Clear();
             fieldReadWatches.Clear();
             anyChangeWatches.Clear();
             ClearGetterBaselines();

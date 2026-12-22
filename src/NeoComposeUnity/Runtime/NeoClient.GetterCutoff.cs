@@ -125,12 +125,17 @@ namespace NeoCompose.Runtime
         internal bool RereadsGetter(NeoMemberClass node, string key) =>
             fieldReadWatches.ContainsKey((node, key));
 
-        private bool EveryListenerRereads(NeoMember listened, NeoMember getter) =>
-            listened is NeoMemberClass node
-            && !anyChangeWatches.ContainsKey(node)
-            && node.TryGetSchemaKeyForChild(getter, out string? key)
-            && key is not null
-            && RereadsGetter(node, key);
+        private bool EveryListenerRereads(NeoMember listened, NeoMember getter)
+        {
+            // A text's own listeners hear only its text.
+            if (ReferenceEquals(listened, getter))
+                return true;
+            return listened is NeoMemberClass node
+                && !anyChangeWatches.ContainsKey(node)
+                && node.TryGetSchemaKeyForChild(getter, out string? key)
+                && key is not null
+                && RereadsGetter(node, key);
+        }
 
         /// <summary>
         /// Whether a queued view change can be dropped: the getter, read

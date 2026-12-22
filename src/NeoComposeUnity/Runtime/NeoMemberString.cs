@@ -71,12 +71,28 @@ namespace NeoCompose.Runtime
             }
         }
 
-        /// <summary>Whether this wrapper fills its text's variables from the row <paramref name="rowId"/>.</summary>
-        internal bool FillsRow(string rowId) =>
+        /// <summary>Whether the committed row's text fills the member's variables.</summary>
+        internal bool FillsText =>
             member.textVariables is not null
             && CommittedRow is StringMemberValue { value: not null } row
-            && row.id == rowId
             && (IsLocalized(member, row) || FillsPlain(member, row));
+
+        private protected override void OnListened(bool listened)
+        {
+            if (member.textVariables is null)
+                return;
+            if (listened)
+                client.WatchText(this);
+            else
+                client.UnwatchText(this);
+        }
+
+        public override void Dispose()
+        {
+            if (member.textVariables is not null)
+                client.UnwatchText(this);
+            base.Dispose();
+        }
 
         /// <summary>
         /// Fills the text, so that the client knows what its variables read
@@ -148,7 +164,6 @@ namespace NeoCompose.Runtime
     internal sealed class NeoMemberTemplatedString : NeoMemberString
     {
         private NeoKeptText? keptText;
-        private System.IDisposable? watch;
 
         internal NeoMemberTemplatedString(NeoClient client, StringMember member, string? overrideValueId)
             : base(client, member, overrideValueId) { }
@@ -157,14 +172,6 @@ namespace NeoCompose.Runtime
         {
             get => keptText;
             set => keptText = value;
-        }
-
-        private protected override void OnListened(bool listened) => client.WatchText(this, listened, ref watch);
-
-        public override void Dispose()
-        {
-            client.WatchText(this, false, ref watch);
-            base.Dispose();
         }
     }
 
@@ -244,7 +251,6 @@ namespace NeoCompose.Runtime
     internal sealed class NeoMemberTemplatedStringWritable : NeoMemberStringWritable
     {
         private NeoKeptText? keptText;
-        private System.IDisposable? watch;
 
         internal NeoMemberTemplatedStringWritable(NeoClient client, StringMember member, string? overrideValueId, NeoValueOwnership ownership)
             : base(client, member, overrideValueId, ownership) { }
@@ -253,14 +259,6 @@ namespace NeoCompose.Runtime
         {
             get => keptText;
             set => keptText = value;
-        }
-
-        private protected override void OnListened(bool listened) => client.WatchText(this, listened, ref watch);
-
-        public override void Dispose()
-        {
-            client.WatchText(this, false, ref watch);
-            base.Dispose();
         }
     }
 }
