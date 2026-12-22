@@ -1,0 +1,62 @@
+{
+  "source": [
+    "@storage(allowed: .Save) class Rank { public int Level = 1; }",
+    "@storage(allowed: .Save) class Perk { public int Key = 0; public int Status = 0; public Rank Best = new(); public List<Rank> Ranks = [new(), new() { Level = 2 }]; }",
+    "@storage(allowed: .Save) class Skill { public List<Perk> Perks = []; }",
+    "@storage(allowed: .Save) class Player { public List<Skill> Skills = [new() { Perks = [new() { Key = 1 }, new() { Key = 2 }] }]; }",
+    "@storage(allowed: .Save) class Team { public List<Perk> Active = [new() { Key = 1 }, new() { Key = 2 }]; public List<Perk> Bench = []; public Perk Lead = new() { Key = 3 }; public Perk Deputy = new() { Key = 4 }; public Player Mentor = new(); }",
+    "class Probe {",
+    " @storage(allowed: .Save) public static Player Hero = new();",
+    " @storage(allowed: .Save) public static Team Crew = new();",
+    " @storage(allowed: .Save) public static int LastHeard = 0;",
+    " public static void Heard(int level) { LastHeard = level; }",
+    " static string Show(Perk perk) => $\"{perk.Key}:{perk.Status}:{perk.Best.Level}:{perk.Ranks[1].Level} \";",
+    " static string ShowAll(List<Perk> perks) { string text = \"\"; foreach (Perk perk in perks) { text += Show(perk); } return text; }",
+    " public static string Learned() => ShowAll(Hero.Skills[0].Perks);",
+    " public static void LearnWrite() { Perk perk = Hero.Skills[0].Perks[1]; perk.Status = 7; perk.Best.Level = 8; perk.Ranks[1].Level = 9; }",
+    " public static string Learn() => Learned();",
+    " public static void Practice() { List<Perk> perks = Crew.Mentor.Skills[0].Perks; perks[perks.Count - 1].Ranks[1].Level += 1; }",
+    " public static int LastLevel() => LastHeard;",
+    " public static void ReorderWrite() { Perk perk = Crew.Active[0]; Crew.Active.RemoveAt(0); Crew.Active.Add(perk); perk.Status = 3; }",
+    " public static string Reorder() => ShowAll(Crew.Active);",
+    " public static void BenchWrite() { Perk perk = Crew.Active[1]; perk.Best.Level = 8; Crew.Active.RemoveAt(1); perk.Ranks[1].Level = 9; Crew.Bench.Add(perk); }",
+    " public static string Bench() => ShowAll(Crew.Active) + \"| \" + ShowAll(Crew.Bench);",
+    " public static void PromoteWrite() { Perk lead = Crew.Lead; Crew.Lead = new(); Crew.Deputy = lead; lead.Status = 6; }",
+    " public static string Promote() => Show(Crew.Lead) + Show(Crew.Deputy);",
+    " public static void ReadActive() { foreach (Perk perk in Crew.Active) { LastHeard += perk.Best.Level; } }",
+    " public static void ClearActive() { Crew.Active = []; }",
+    "}"
+  ],
+  "returns": {
+    "Learned": "1:0:1:2 2:0:1:2 "
+  },
+  "persists": {
+    "Learn": "1:0:1:2 2:7:8:9 ",
+    "Reorder": "2:0:1:2 1:3:1:2 ",
+    "Bench": "1:0:1:2 | 2:0:8:9 ",
+    "Promote": "0:0:1:2 3:6:1:2 "
+  },
+  "afterInsert": "1:0:1:2 0:0:1:2 2:7:8:9 ",
+  "perkIds": {
+    "first": "6b3772ce-9229-43f4-bbb4-074de9f70715",
+    "second": "5fcf81bd-c9b1-415c-831a-0b045c67c791",
+    "inserted": "0d8ae5a5-6a4c-4f0e-9d0b-5f6a7c1e2b30"
+  },
+  "learnedIds": [
+    "ce3fc475-cc86-55c7-8097-cba38690c61d",
+    "475824a0-591e-5ef7-a133-e96933dfb6f6",
+    "87f9645e-d29d-5734-9c49-2a9cd52bdc0e"
+  ],
+  "listener": {
+    "member": "fb179430-3e1b-40df-b72b-aebb8f4b9799",
+    "owner": "bef305b1-6cce-5258-9637-91d0b6ad4698",
+    "field": "4a6f32d6-a808-4791-824d-7baa6119f3a1",
+    "handler": "6b180d43-079e-4232-8ebc-37e7f96e5499",
+    "endpoint": {
+      "pathKey": "$/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":1}",
+      "memberId": "acfefc3e-8e6c-5286-a8c0-d4276a69c9fe",
+      "sourceValueId": "0d27dfbf-f47e-4664-a98e-3805941a496f",
+      "anchorValueId": "5fcf81bd-c9b1-415c-831a-0b045c67c791"
+    }
+  }
+}

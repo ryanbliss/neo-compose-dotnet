@@ -103,6 +103,32 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void SlicingASpritesFileProducesTheSharedSpriteRecord()
+        {
+            var ctx = new NSGetterEvaluator.Context(BuildClient(), null, null);
+            foreach (JToken testCase in EvaluateCases())
+            {
+                if (testCase["expected"] is not JObject expected)
+                    continue;
+                string name = Text(testCase, "name");
+                // `sprite.File` reads the key the compiler emits for it.
+                var file = new KeyOfPointer
+                {
+                    type = PointerKind.KeyOf,
+                    keyOf = new KeyOf
+                    {
+                        pointer = SlicePointer(StringLiteral(Text(testCase, "fileId")), SeededSliceCount - 1),
+                        key = StringLiteral("fileId"),
+                    },
+                };
+                AssertMatchesExpected(
+                    expected,
+                    RequireRecord(Evaluate(ctx, file, testCase["sliceIndex"]!.Value<double>()), name),
+                    name);
+            }
+        }
+
+        [Test]
         public void ResolvingTheRecordThroughTheAssetDatabaseDoesNotChangeIt()
         {
             WithSeededDatabase((database, client) =>
@@ -140,6 +166,26 @@ namespace NeoCompose.Tests
         private static object? Evaluate(
             NSGetterEvaluator.Context ctx,
             string fileId,
+            double sliceIndex) =>
+            Evaluate(ctx, StringLiteral(fileId), sliceIndex);
+
+        private static FunctionPointer SlicePointer(Pointer file, double sliceIndex) => new()
+        {
+            type = PointerKind.Function,
+            function = new ImageSliceFunction
+            {
+                type = FunctionKind.ImageSlice,
+                info = new FunctionImageSliceInfo
+                {
+                    filePointer = file,
+                    sliceIndexPointer = NumberLiteral(sliceIndex),
+                },
+            },
+        };
+
+        private static object? Evaluate(
+            NSGetterEvaluator.Context ctx,
+            Pointer file,
             double sliceIndex)
         {
             return NSGetterEvaluator.Evaluate(
@@ -152,19 +198,7 @@ namespace NeoCompose.Tests
                         new ReturnInstruction
                         {
                             type = InstructionKind.Return,
-                            pointer = new FunctionPointer
-                            {
-                                type = PointerKind.Function,
-                                function = new ImageSliceFunction
-                                {
-                                    type = FunctionKind.ImageSlice,
-                                    info = new FunctionImageSliceInfo
-                                    {
-                                        filePointer = StringLiteral(fileId),
-                                        sliceIndexPointer = NumberLiteral(sliceIndex),
-                                    },
-                                },
-                            },
+                            pointer = SlicePointer(file, sliceIndex),
                         },
                     },
                     typeInfo = new PrimitiveTypeInfo

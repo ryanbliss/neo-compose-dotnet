@@ -49,6 +49,13 @@ namespace NeoCompose.Runtime
                     if (data.values.ContainsKey(id)
                         || !plan.TryGetWritable(sourceOwnership, id, out row))
                         continue;
+                    // A saved field still holds this input. A Session copy
+                    // would hide it, so the recipe reads it in place.
+                    if (argument is not null && targetOwnership == NeoValueOwnership.Session && HeldByStoredField(row, visited))
+                    {
+                        visited.Remove(id);
+                        continue;
+                    }
                     copies.Add(CloneValueRow(row));
                 }
                 // Inferring a constructor input's member can walk all of its parents.
@@ -71,6 +78,27 @@ namespace NeoCompose.Runtime
 
             foreach (var row in copies)
                 plan.Set(targetOwnership, row, silent: true);
+        }
+
+        /// <summary>Whether a saved row outside <paramref name="copied"/> owns <paramref name="row"/>.</summary>
+        private bool HeldByStoredField(MemberValue row, HashSet<string> copied)
+        {
+            if (row.containerId is not null || TryResolveVirtualPlacement(row.id, out _))
+                return true;
+            object? parents = IndexedPlacementParents(PersistedOwnership, row.id);
+            if (parents is string single)
+                return Holds(single);
+            if (parents is HashSet<string> several)
+                foreach (string parent in several)
+                    if (Holds(parent))
+                        return true;
+            return false;
+
+            // The index also lists the recipes that name the row as an argument.
+            bool Holds(string parentId) =>
+                !copied.Contains(parentId)
+                && PersistedData.values.TryGetValue(parentId, out MemberValue? parent)
+                && (parent is not ObjectMemberValue recipe || recipe.value?.ContainsValue(row.id) == true);
         }
 
         // Most captures contain only attached recipes. Check their indexed
@@ -330,7 +358,7 @@ namespace NeoCompose.Runtime
                 ? member : NeoTypeBindingViews.View(NeoTypeBindings.ArgumentOf(NeoTypeRules.Declared(type)));
 
         private IEnumerable<(string id, TypeInfo type)> EnumerateTypedConstructorReferences(
-            MemberValue value, NeoValueOwnership ownership, NeoWritePlan? plan = null)
+            MemberValue value, NeoValueOwnership ownership, NeoWritePlan? plan = null, MemberInferenceWalk? ancestors = null)
         {
             if (value is not ObjectMemberValue { constructorArgs: { Count: > 0 } } row
                 || row.instanceConstructorId is not string constructorId
@@ -359,7 +387,7 @@ namespace NeoCompose.Runtime
                 env ??= row.typeSource is not null
                     ? NeoTypeSources.TypeSourcedClassRowEnv(this, row, constructor.classId)
                     : NeoGenericResolution.SlotRowEnv(this,
-                        TryInferMemberForValueId(row.id, out Member? inferred) ? inferred as ClassMember : null,
+                        InferConstructedRow(row.id, ancestors) as ClassMember,
                         null, row.genericBindings, constructor.classId);
                 var parameter = NeoNSFunctionRuntime.ResolveInvocationTypeInfo(this, constructor.argumentTypes[index], env);
                 if (token is JObject)
@@ -435,16 +463,31 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private bool TryResolveConstructorReferenceMember(ObjectMemberValue row, string valueId, out ClassMember member)
+        // An inference that reached this row passes its walk: an argument can hold
+        // the row it was passed to, as a list its constructor adds `this` to does.
+        private Member? InferConstructedRow(string valueId, MemberInferenceWalk? ancestors)
+        {
+            Member? member;
+            if (ancestors is null)
+                TryInferMemberForValueId(valueId, out member);
+            else
+                TryInferMemberForValueId(valueId, ancestors, out member, ownership: null);
+            return member;
+        }
+
+        private bool TryResolveConstructorReferenceMember(
+            ObjectMemberValue row, string valueId, MemberInferenceWalk ancestors, out ClassMember member)
         {
             member = null!;
             if (row.constructorArgs is null || row.instanceConstructorId is not string constructorId
                 || !data.constructors.TryGetValue(constructorId, out var constructor))
                 return false;
-            foreach (var (id, type) in EnumerateTypedConstructorReferences(row, NeoValueOwnership.Session))
+            foreach (var (id, type) in EnumerateTypedConstructorReferences(row, NeoValueOwnership.Session, ancestors: ancestors))
             {
-                if (id != valueId || type.type is not (MemberKind.Class or MemberKind.Interface or MemberKind.Object))
+                if (id != valueId)
                     continue;
+                if (type.type is not (MemberKind.Class or MemberKind.Interface or MemberKind.Object))
+                    return false;
                 string? classId = type is ClassTypeInfo classType ? classType.classId
                     : type is FunctionArgumentTypeInfo argument ? argument.classId : null;
                 if (type.type is MemberKind.Interface or MemberKind.Object && TryGetValue(valueId, out ObjectMemberValue? value))
@@ -467,7 +510,7 @@ namespace NeoCompose.Runtime
         // Collection inputs have no schema field to provide entry placement.
         // Walk their raw containers to the recipe, then use its declared type;
         // this does not turn replay references into ownership relationships.
-        private bool TryResolveConstructorCollectionEntry(string valueId, out ClassMember member)
+        private bool TryResolveConstructorCollectionEntry(string valueId, MemberInferenceWalk ancestors, out ClassMember member)
         {
             var pending = new Queue<string>();
             var visited = new HashSet<string>();
@@ -482,7 +525,7 @@ namespace NeoCompose.Runtime
                 foreach (var parent in ReplayInferenceParents(id))
                 {
                     if (parent.Value is ObjectMemberValue obj
-                        && TryResolveConstructorReferenceMember(obj, valueId, out member))
+                        && TryResolveConstructorReferenceMember(obj, valueId, ancestors, out member))
                         return true;
                     if (parent.Value is ArrayMemberValue
                         || parent.Value is ObjectMemberValue { classId: null })

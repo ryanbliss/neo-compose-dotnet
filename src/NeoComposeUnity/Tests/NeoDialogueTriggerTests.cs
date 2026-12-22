@@ -1627,6 +1627,66 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void DialogueEvaluationsReuseContextsWithoutSharingThem()
+        {
+            var client = CreateClient();
+            NeoDialogueContext outer = PrimaryContext("outer", 1);
+            NeoDialogueContext inner = PrimaryContext("inner", 2);
+            var memory = new TestMemoryStore();
+
+            NSGetterEvaluator.Context running = NeoDialogueConditionEvaluator.RentContext(client, outer, memory);
+            NSGetterEvaluator.Context nested = NeoDialogueConditionEvaluator.RentContext(client, inner, null);
+            Assert.AreNotSame(running, nested);
+            Assert.AreSame(outer.CurrentPrimary, running.thisValue);
+            Assert.AreSame(outer.ScriptValue, running.contextValue);
+            Assert.AreSame(memory, running.memoryStore);
+            Assert.AreSame(inner.CurrentPrimary, nested.thisValue);
+
+            client.ReturnDirectFunctionContext(nested, null);
+            client.ReturnDirectFunctionContext(running, null);
+            NSGetterEvaluator.Context next = NeoDialogueConditionEvaluator.RentContext(client, inner, null);
+            Assert.That(next, Is.SameAs(running).Or.SameAs(nested));
+            Assert.AreSame(inner.CurrentPrimary, next.thisValue);
+            Assert.AreSame(inner.ScriptValue, next.contextValue);
+            Assert.IsNull(next.memoryStore);
+        }
+
+        [Test]
+        public void PausedActionKeepsItsContextWhileOthersRun()
+        {
+            var client = CreateClient();
+            client.SetSaveValue(new NumberMemberValue { id = "score-value", createdAt = Now, updatedAt = Now, value = 1 });
+            NeoDeferredFunction<int>? pending = null;
+            client.RegisterDeferredNativeFunctionInvokers(
+                new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
+                {
+                    ["member-deferred-score"] = (_, _, _, _, deferred) => pending = NeoDeferredFunction<int>.From(deferred),
+                });
+            // Score = await DeferredScore() + this.Level;
+            FunctionWithReturnType action = DeferredScoreAction();
+            var assign = (AssignInstruction)action.instructions[1];
+            assign.pointer = ArithmeticPointer(ArithmeticOpKind.Addition, assign.pointer, KeyOfPointer(ThisPointer(), "Level"));
+
+            NeoScriptExecutionResult result = NeoDialogueActionEvaluator.Execute(client, action, PrimaryContext("paused", 5));
+            Assert.IsTrue(result.IsPaused);
+            NeoDialogueActionEvaluator.Execute(client, ActionFunction(new Instruction[0]), PrimaryContext("other", 100));
+            Assert.IsTrue(NeoDialogueConditionEvaluator.EvaluateAll(client, new[] { Condition(BoolGetter(true)) }, PrimaryContext("other", 100)));
+
+            Exception? failure = null;
+            result.WhenDeferredSettled(_ => { }, error => failure = error);
+            pending!.Complete(10);
+            Assert.IsNull(failure);
+            Assert.IsTrue(client.TryGetValue("score-value", out NumberMemberValue? score));
+            Assert.AreEqual(15, score!.value);
+        }
+
+        private static NeoDialogueContext PrimaryContext(string dialogueId, int level) =>
+            new(dialogueId, null, trigger: null, primary: null, linkedValues: new Dictionary<string, object?>())
+            {
+                CurrentPrimary = new Dictionary<string, object?> { ["Level"] = level },
+            };
+
+        [Test]
         public void ActionsNode_DeferredFunction_SynchronousCompleteContinuesAfterHandlerReturns()
         {
             var client = CreateClient();

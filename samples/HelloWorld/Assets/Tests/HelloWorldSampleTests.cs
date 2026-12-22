@@ -940,9 +940,7 @@ namespace HelloWorld.Assets.Tests
         {
             var (store, client) = await LoadSampleStack(EnglishLocalizationOptions());
             var blockerCell = new Vector2Int(0, 1);
-            var saveContent = OldConsoleLandingGridContent.ResolveForSave(
-                client.Client,
-                client.Assets.Worlds.OldConsoleLanding.valueId!);
+            var saveContent = client.Assets.Worlds.OldConsoleLanding.SaveContent;
 
             var blocker = client.Assets.Worlds.OldConsoleLanding.Content.Collisions.GetTiles<NeoTile>()
                 .Single(tile => tile.Cell == blockerCell);
@@ -1119,7 +1117,7 @@ namespace HelloWorld.Assets.Tests
             object tile = Call("system_593e6208-e2ca-505e-9933-04b17102b6d2", true, MemberKind.Class);
             Assert.IsNotNull(tile);
             var cellForConversion = new Vector2Int(20, 20);
-            var content = OldConsoleLandingGridContent.ResolveForSave(client, sample.Assets.Worlds.OldConsoleLanding.valueId!);
+            var content = sample.Assets.Worlds.OldConsoleLanding.SaveContent;
             AssertPlacementOk(content.Background.TrySet<GlassFloorTile>(cellForConversion));
             AssertPlacementOk(content.Objects.TrySpawn(cellForConversion, new VaultPlaqueObject()));
             var placed = content.Objects.GetObject<NeoObject>(cellForConversion)!;
@@ -1147,9 +1145,7 @@ namespace HelloWorld.Assets.Tests
         {
             var (store, client) = await LoadSampleStack(EnglishLocalizationOptions());
             var cell = new Vector2Int(20, 20);
-            var saveContent = OldConsoleLandingGridContent.ResolveForSave(
-                client.Client,
-                client.Assets.Worlds.OldConsoleLanding.valueId!);
+            var saveContent = client.Assets.Worlds.OldConsoleLanding.SaveContent;
 
             Assert.IsNull(client.Assets.Worlds.OldConsoleLanding.Content.Background.GetTile(cell));
             AssertPlacementOk(
@@ -1194,9 +1190,7 @@ namespace HelloWorld.Assets.Tests
         {
             var (store, client) = await LoadSampleStack(EnglishLocalizationOptions());
             var cell = new Vector2Int(21, 20);
-            var saveContent = OldConsoleLandingGridContent.ResolveForSave(
-                client.Client,
-                client.Assets.Worlds.OldConsoleLanding.valueId!);
+            var saveContent = client.Assets.Worlds.OldConsoleLanding.SaveContent;
 
             Assert.IsNull(client.Assets.Worlds.OldConsoleLanding.Content.Objects.GetObject(cell));
             AssertPlacementOk(saveContent.Objects.TrySpawn(cell, new VaultPlaqueObject()));
@@ -1216,9 +1210,7 @@ namespace HelloWorld.Assets.Tests
             Assert.AreEqual(placed.valueId, reopenedInstance.valueId);
             Assert.IsInstanceOf<VaultPlaqueObject>(reopenedInstance);
 
-            var reopenedSaveContent = OldConsoleLandingGridContent.ResolveForSave(
-                reopened.Client,
-                reopened.Assets.Worlds.OldConsoleLanding.valueId!);
+            var reopenedSaveContent = reopened.Assets.Worlds.OldConsoleLanding.SaveContent;
             AssertPlacementOk(reopenedSaveContent.Objects.TryDespawn(reopenedInstance.valueId));
             Assert.IsNull(reopened.Assets.Worlds.OldConsoleLanding.Content.Objects.GetObject(cell));
             await reopened.CommitAsync();
@@ -1233,8 +1225,7 @@ namespace HelloWorld.Assets.Tests
         {
             var (store, client) = await LoadSampleStack(EnglishLocalizationOptions());
             var cell = new Vector2Int(21, 20);
-            var content = OldConsoleLandingGridContent.ResolveForSave(
-                client.Client, client.Assets.Worlds.OldConsoleLanding.valueId!);
+            var content = client.Assets.Worlds.OldConsoleLanding.SaveContent;
             var player = new PlayerSpawnObject();
             AssertPlacementOk(content.Objects.TrySpawn(cell, player));
             string id = player.valueId!;

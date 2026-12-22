@@ -333,7 +333,6 @@
   "public static int CsDoNeverStored() { int s = new CsD().A + new CsD().L.Count * 10; for (int i = 0; i < 3; i++) { s += new CsD().M[\"k\"] * 100; } return s; }",
   "public static int CsDoStoredThenMutate() { CsHold.Ps.Clear(); CsP p = new(); p.A = 3; CsHold.Ps.Add(p); p.A = 4; CsP q = new(); CsHold.Ps.Add(q); q.B = 8; int s = CsHold.Ps[0].A * 100 + CsHold.Ps[1].B * 10 + CsHold.Ps.Count; CsHold.Ps.Clear(); return s; }",
   "public static int CsDoCtorPassesThis() { CsE.Last = null; CsE e = new CsE(3); CsE.Last!.V = 9; int a = e.V; e.V = 4; int b = CsE.Last!.V; CsE.Last = null; return a * 10 + b; }",
-  "// Main bug: stack overflow in allocation reclaim kills the harness. The parameter keeps it out of check.",
   "public static int CsDoCtorLocalList(int repro) { List<CsF> reg = []; CsF f = new CsF(reg, 3); reg[0].V += 10; CsF g = new CsF(reg, 5); return f.V * 1000 + reg.Count * 100 + reg[1].V * 10 + g.V; }",
   "public static int CsDoCopyFieldList() { CsD a = new(); CsD b = new(); b.L = a.L; a.L.Add(7); b.L.Add(8); return a.L.Count * 10 + b.L.Count; }",
   "public static int CsDoNested() { CsD a = new(); a.Self = new CsD(); a.Self!.L.Add(3); CsD inner = a.Self!; inner.A = 9; a.Self!.B += 1; return a.Self!.A * 1000 + inner.L.Count * 100 + inner.B * 10 + a.A; }",

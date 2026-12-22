@@ -232,9 +232,38 @@ namespace NeoCompose.Runtime
 
     public sealed class NeoDialogueContext
     {
+        private readonly Dictionary<(string? nodeId, string? optionId), Dictionary<string, object?>> scriptValues = new();
+
         internal object? CurrentPrimary
         {
             get; set;
+        }
+
+        /// <summary>
+        /// This context as NeoScript reads it at the current node and option.
+        /// Every read there shares one value, and a paused body keeps the one
+        /// it started with when the dialogue moves on.
+        /// </summary>
+        internal object ScriptValue
+        {
+            get
+            {
+                var position = (NodeId, OptionId);
+                if (!scriptValues.TryGetValue(position, out Dictionary<string, object?>? value))
+                {
+                    scriptValues[position] = value = new Dictionary<string, object?>(7)
+                    {
+                        ["dialogueId"] = DialogueId,
+                        ["groupId"] = GroupId,
+                        ["nodeId"] = NodeId,
+                        ["optionId"] = OptionId,
+                        ["primary"] = Primary,
+                        ["trigger"] = Trigger,
+                        ["linkedValues"] = LinkedValues,
+                    };
+                }
+                return value;
+            }
         }
 
         public string DialogueId

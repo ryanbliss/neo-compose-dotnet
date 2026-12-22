@@ -27,7 +27,7 @@ namespace NeoCompose.Runtime
             INeoDialogueMemoryStore? memoryStore = null,
             INeoDialogueLogger? logger = null)
         {
-            var ctx = NeoDialogueConditionEvaluator.BuildContext(
+            NSGetterEvaluator.Context ctx = NeoDialogueConditionEvaluator.RentContext(
                 client,
                 dialogueContext,
                 memoryStore);
@@ -37,7 +37,7 @@ namespace NeoCompose.Runtime
                 ["__root__"] = ctx.rootValue,
                 ["__context__"] = ctx.contextValue,
             };
-            return NeoScriptExecutor.Execute(
+            NeoScriptExecutionResult result = NeoScriptExecutor.Execute(
                 client,
                 action,
                 scope,
@@ -46,6 +46,10 @@ namespace NeoCompose.Runtime
                 (terminal, _) => NeoScriptExecutor.ValidateStatementTerminal(
                     terminal,
                     "Dialogue action"));
+            // A paused action resumes on its context, so it keeps it.
+            if (!result.IsPaused)
+                client.ReturnDirectFunctionContext(ctx, result.ReturnValue);
+            return result;
         }
     }
 
@@ -3049,6 +3053,18 @@ namespace NeoCompose.Runtime
                 int index = ToInt(Eval(keyOfPointer.keyOf.key, scope, ctx), "List assignment index");
                 if (index < 0)
                     throw new NSGetterRuntimeError($"List assignment index {index} must be non-negative.");
+                if (NSGetterEvaluator.RunsCode(keyOfPointer.keyOf.key))
+                {
+                    // The index's own code can grow the list, replace it or store it in a row.
+                    object? current = NSGetterEvaluator.CurrentList(local, ctx);
+                    if (NSGetterEvaluator.FindRowReference(current, ctx) is { } row)
+                    {
+                        new NeoListIndexWriteTarget(row.valueId, index, writeTarget.typeInfo, row.ownership)
+                            .Write(client, assigned, ctx);
+                        return;
+                    }
+                    local = NSGetterEvaluator.AsList(current)!;
+                }
                 if (index >= local.Length)
                     throw new NSGetterRuntimeError($"List assignment index {index} exceeds list length {local.Length}.");
                 if (NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(local, out var origin)
@@ -3097,6 +3113,15 @@ namespace NeoCompose.Runtime
                 if (writeTarget.writability is WritabilityKind.ReadOnly or WritabilityKind.Immutable)
                     throw new NSGetterRuntimeError("Cannot assign an entry of a read-only collection.");
                 object? dictionaryKey = Eval(keyOfPointer.keyOf.key, scope, ctx);
+                // The key's own code can store the dictionary in a row.
+                if (NSGetterEvaluator.RunsCode(keyOfPointer.keyOf.key)
+                    && NSGetterEvaluator.FindRowReference(NSGetterEvaluator.RuntimeCollection(receiver, ctx), ctx) is { } row)
+                {
+                    new NeoDictionaryEntryWriteTarget(row.valueId, dictionaryKey, writeTarget.typeInfo,
+                        row.EntryMember(client), row.ownership, row.CollectionMember(client) as DictionaryMember)
+                        .Write(client, assigned, ctx);
+                    return;
+                }
                 if (writeTarget.typeInfo.type == MemberKind.List && assigned is object?[] list)
                     NSGetterEvaluator.CaptureRuntimeList(list);
                 if (dictionary is RuntimeDictionary typed)
@@ -3121,6 +3146,8 @@ namespace NeoCompose.Runtime
                 assigned = NSGetterEvaluator.OwnedConstructorArgument(assigned, writeTarget, ctx);
             if (PrepareReferenceAssignment(client, writeTarget, keyOfPointer, receiver, ref assigned, scope, ctx))
                 return;
+            if (writeTarget.typeInfo.type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary)
+                NSGetterEvaluator.ObserveReleasedOwner(receiver, ctx);
             NeoResolvedWriteTarget target = ResolveKeyOfWriteTarget(client, writeTarget, keyOfPointer, receiver, scope, ctx, rent: true);
             if (target is NeoClassMemberWriteTarget rented)
             {
@@ -3658,6 +3685,14 @@ namespace NeoCompose.Runtime
                     expressionState.StoreValue(receiverKey, mutate);
                 }
             }
+            // An argument's own code can assign the slot another collection. The
+            // call still changes the one its receiver named.
+            NeoClient.CollectionCallTarget? call = mutate.Stored is { } stored && NSGetterEvaluator.RunsCode(instruction.args)
+                ? client.BeginCollectionCall(stored.ownership, stored.rowId)
+                : null;
+            bool detachedCall = mutate.DetachedOwner is not null && NSGetterEvaluator.RunsCode(instruction.args);
+            if (detachedCall)
+                client.BeginDetachedListCall(mutate.DetachedOwner!, mutate.slotIndex);
             // Every mutation reads its arguments without keeping the array.
             object?[] args = NeoArgumentArrays.Rent(instruction.args.Length);
             try
@@ -3680,6 +3715,14 @@ namespace NeoCompose.Runtime
                     && instruction.mutation is CollectionMutationKind.Add or CollectionMutationKind.Remove
                     && args[0] is object?[] { Length: 1 } option)
                     args[0] = option[0];
+                if (call?.replaced is { } replaced)
+                    mutate = CollectionMutation.Local(replaced);
+                if (detachedCall)
+                {
+                    detachedCall = false;
+                    if (client.EndDetachedListCall() is { } released)
+                        mutate = CollectionMutation.Local(released);
+                }
                 // Statement calls, unlike the boolean Add expression, have
                 // not probed the set yet. A duplicate needs no write batch.
                 if (instruction.mutation == CollectionMutationKind.Add && mutate.TrySkipDuplicateAdd(client, args[0]))
@@ -3688,6 +3731,10 @@ namespace NeoCompose.Runtime
             }
             finally
             {
+                if (call is not null)
+                    client.EndCollectionCall(call);
+                if (detachedCall)
+                    client.EndDetachedListCall();
                 NeoArgumentArrays.Return(args);
             }
         }
@@ -3759,7 +3806,7 @@ namespace NeoCompose.Runtime
 
             private readonly Kind kind;
             private readonly object? subject;
-            private readonly int slotIndex;
+            internal readonly int slotIndex;
 
             private CollectionMutation(Kind kind, object? subject, int slotIndex = -1)
             {
@@ -3778,6 +3825,12 @@ namespace NeoCompose.Runtime
             internal static CollectionMutation Target(NeoResolvedCollectionTarget target) => new(Kind.Target, target);
 
             internal static CollectionMutation UnboundStatic() => new(Kind.UnboundStatic, null);
+
+            /// <summary>The stored collection this mutates, when it is one.</summary>
+            internal NeoResolvedCollectionTarget? Stored => subject as NeoResolvedCollectionTarget;
+
+            /// <summary>The object with no row yet whose List slot this mutates, when it is one.</summary>
+            internal NeoScriptObject? DetachedOwner => kind == Kind.DetachedList ? (NeoScriptObject)subject! : null;
 
             internal bool TrySkipDuplicateAdd(NeoClient client, object? value) =>
                 kind == Kind.Target && subject is NeoListWriteTarget list && list.TrySkipDuplicateAdd(client, value);
@@ -3824,6 +3877,12 @@ namespace NeoCompose.Runtime
                                 return;
                             // Arguments may mutate this same list after receiver resolution.
                             object? local = NSGetterEvaluator.RuntimeCollection(subject, ctx);
+                            if (FindValueId(local, ctx) is not null)
+                            {
+                                // An argument stored the list in a slot, which writes through its row.
+                                ResolveCollectionValueMutation(client, instruction, scope, ctx, local).Apply(client, instruction, scope, ctx, args);
+                                return;
+                            }
                             NSGetterEvaluator.InvalidateCollectionOrdering(local);
                             if (local is object?[] list && IsLocalListAdd(instruction))
                             {
@@ -3943,6 +4002,9 @@ namespace NeoCompose.Runtime
                             typeInfo = instruction.target.typeInfo,
                             writability = owner.Ownership == NeoValueOwnership.Save ? WritabilityKind.Save : WritabilityKind.Session,
                         }, scope, ctx, evaluatedTarget: entry, targetEvaluated: true, pendingEntry: owner));
+                    // The key's own code replaced the collection the entry was in.
+                    if (entry is object?[] or RuntimeSet or IDictionary<string, object?>)
+                        return ResolveCollectionValueMutation(client, instruction, scope, ctx, entry);
                 }
                 else
                 {
@@ -4050,7 +4112,8 @@ namespace NeoCompose.Runtime
                 return CollectionMutation.Target(ResolveDetachedCollectionTarget(
                     client, owner, origin.index, instruction.target.typeInfo, ctx));
             }
-            if (FindValueId(receiver, ctx) is null)
+            // A set or map its field let go of no longer resolves through the field's owner.
+            if (FindValueId(receiver, ctx) is null || NSGetterEvaluator.IsDetachedCollectionAlias(value))
             {
                 if (FindValueId(value, ctx) is not string valueId)
                     return CollectionMutation.Local(value);
@@ -5095,6 +5158,20 @@ namespace NeoCompose.Runtime
             var heldBy = NSGetterEvaluator.FindRowOwnershipByReference(receiver, ctx, out var receiverRef);
             string? receiverRowId = receiver is INeoValueReference { valueId: { Length: > 0 } id } ? id
                 : receiverRef?.valueId is { Length: > 0 } storedId ? storedId : FindValueId(receiver, ctx);
+            // The key's own code can assign the receiver's slot another collection.
+            if (receiverRowId is null || NSGetterEvaluator.IsReleasedDictionary(receiver))
+            {
+                object? current = NSGetterEvaluator.RuntimeCollection(receiver, ctx);
+                heldBy = NSGetterEvaluator.FindRowOwnershipByReference(current, ctx, out receiverRef);
+                // It can also have stored the released collection in a row again.
+                if (receiverRef is not null)
+                {
+                    receiver = current;
+                    receiverRowId = receiverRef.valueId;
+                }
+                else if (current is object?[] or RuntimeDictionary or Dictionary<string, object?>)
+                    return new NeoLocalEntryWriteTarget(receiver!, key);
+            }
             if (receiverRowId == null)
             {
                 throw new NSGetterRuntimeError("Assignment receiver is not backed by a Neo value row.");
@@ -6399,6 +6476,53 @@ namespace NeoCompose.Runtime
                 NeoClient client,
                 object? value,
                 NSGetterEvaluator.Context ctx);
+        }
+
+        /// <summary>An entry of a collection its slot let go of.</summary>
+        private sealed class NeoLocalEntryWriteTarget : NeoResolvedWriteTarget
+        {
+            private readonly object collection;
+            private readonly object? key;
+
+            internal NeoLocalEntryWriteTarget(object collection, object? key)
+            {
+                this.collection = collection;
+                this.key = key;
+            }
+
+            public override object? ReadCurrentValue(NeoClient client, NSGetterEvaluator.Context ctx) =>
+                NSGetterEvaluator.RuntimeCollection(collection, ctx) switch
+                {
+                    object?[] list => list[ListIndex(list)],
+                    RuntimeDictionary typed => typed.TryGetKeyValue(key, out object? value) ? value : null,
+                    IDictionary<string, object?> dictionary => dictionary.TryGetValue(ToStringKey(key, "Dictionary key"), out object? value) ? value : null,
+                    _ => null,
+                };
+
+            public override void Write(NeoClient client, object? value, NSGetterEvaluator.Context ctx)
+            {
+                object? current = NSGetterEvaluator.RuntimeCollection(collection, ctx);
+                if (current is object?[] list)
+                {
+                    list[ListIndex(list)] = value;
+                    NSGetterEvaluator.InvalidateCollectionEnumeration(list, ctx);
+                }
+                else if (current is RuntimeDictionary typed)
+                    typed.SetKey(key, value);
+                else
+                {
+                    ((Dictionary<string, object?>)current!)[ToStringKey(key, "Dictionary assignment key")] = value;
+                    NSGetterEvaluator.InvalidateCollectionEnumeration(current, ctx);
+                }
+            }
+
+            private int ListIndex(object?[] list)
+            {
+                if (key is string)
+                    throw new NSGetterRuntimeError(ListIdAssignmentError);
+                int index = ToInt(key, "List assignment index");
+                return index >= 0 && index < list.Length ? index : throw NeoCollectionErrors.ListIndexRange();
+            }
         }
 
         private static void PrepareWrite(NeoClient client, Action<NeoWritePlan> prepare, NeoWritePlan? preparedPlan = null)
@@ -8228,9 +8352,17 @@ namespace NeoCompose.Runtime
 
         private abstract class NeoResolvedCollectionTarget
         {
-            /// <param name="reference">Entries compare by identity (Class and collection values).</param>
+            internal readonly string rowId;
+            internal readonly NeoValueOwnership ownership;
             internal JsonMember? Declaration;
 
+            protected NeoResolvedCollectionTarget(string rowId, NeoValueOwnership ownership)
+            {
+                this.rowId = rowId;
+                this.ownership = ownership;
+            }
+
+            /// <param name="reference">Entries compare by identity (Class and collection values).</param>
             public abstract void Mutate(
                 NeoClient client,
                 string mutation,
@@ -8242,16 +8374,13 @@ namespace NeoCompose.Runtime
         private sealed class NeoUnorderedListWriteTarget : NeoResolvedCollectionTarget
         {
             private readonly NeoWritePlan? preparedPlan;
-            private readonly string rowId;
             private readonly ListMember member;
-            private readonly NeoValueOwnership ownership;
 
             public NeoUnorderedListWriteTarget(string rowId, ListMember member, NeoValueOwnership ownership, NeoWritePlan? preparedPlan = null)
+                : base(rowId, ownership)
             {
                 this.preparedPlan = preparedPlan;
-                this.rowId = rowId;
                 this.member = member;
-                this.ownership = ownership;
             }
 
             public override void Mutate(NeoClient client, string mutation, object?[] args,
@@ -8373,10 +8502,8 @@ namespace NeoCompose.Runtime
         private sealed class NeoListWriteTarget : NeoResolvedCollectionTarget
         {
             private readonly NeoWritePlan? preparedPlan;
-            private readonly string rowId;
             private readonly TypeInfo entryTypeInfo;
             private readonly JsonMember? entryMember;
-            private readonly NeoValueOwnership ownership;
             // A Set skips an Add whose key it holds and removes by key.
             private readonly bool isSet;
 
@@ -8387,12 +8514,11 @@ namespace NeoCompose.Runtime
                 NeoValueOwnership ownership,
                 NeoWritePlan? preparedPlan = null,
                 bool isSet = false)
+                : base(rowId, ownership)
             {
                 this.preparedPlan = preparedPlan;
-                this.rowId = rowId;
                 this.entryTypeInfo = entryTypeInfo;
                 this.entryMember = entryMember;
-                this.ownership = ownership;
                 this.isSet = isSet;
             }
 
@@ -8597,9 +8723,7 @@ namespace NeoCompose.Runtime
         private sealed class NeoLookupSetWriteTarget : NeoResolvedCollectionTarget, INeoPlanCallback
         {
             private readonly NeoWritePlan? preparedPlan;
-            private readonly string rowId;
             private readonly LookupTypeInfo typeInfo;
-            private readonly NeoValueOwnership ownership;
             // The stored member when it is an Enum: its array holds option ids, no rows.
             private readonly EnumMember? optionMember;
             // The row a leaf commit stored and the context that wrote it, for Run.
@@ -8608,11 +8732,10 @@ namespace NeoCompose.Runtime
 
             public NeoLookupSetWriteTarget(string rowId, LookupTypeInfo typeInfo, NeoValueOwnership ownership, NeoWritePlan? preparedPlan = null,
                 EnumMember? optionMember = null)
+                : base(rowId, ownership)
             {
                 this.preparedPlan = preparedPlan;
-                this.rowId = rowId;
                 this.typeInfo = typeInfo;
-                this.ownership = ownership;
                 this.optionMember = optionMember;
             }
 
@@ -8794,18 +8917,15 @@ namespace NeoCompose.Runtime
         private sealed class NeoDictionaryWriteTarget : NeoResolvedCollectionTarget
         {
             private readonly NeoWritePlan? preparedPlan;
-            private readonly string rowId;
             private readonly TypeInfo entryTypeInfo;
             private readonly JsonMember? entryMember;
-            private readonly NeoValueOwnership ownership;
 
             public NeoDictionaryWriteTarget(string rowId, TypeInfo entryTypeInfo, JsonMember? entryMember, NeoValueOwnership ownership, NeoWritePlan? preparedPlan = null)
+                : base(rowId, ownership)
             {
                 this.preparedPlan = preparedPlan;
-                this.rowId = rowId;
                 this.entryTypeInfo = entryTypeInfo;
                 this.entryMember = entryMember;
-                this.ownership = ownership;
             }
 
             public override void Mutate(

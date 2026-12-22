@@ -77,6 +77,36 @@ namespace NeoCompose.Runtime.NeoScript
                 value.plan.classId, value.plan.runtimePlan.factoryMember));
         }
 
+        /// <summary>
+        /// Binds each collection a script read from <paramref name="value"/>
+        /// while it was detached to its field's new row, so a later
+        /// replacement lets the script keep the old contents.
+        /// </summary>
+        internal static void BindExposedCollections(NeoScriptObject value, Context ctx)
+        {
+            for (int index = 0; index < value.SlotCount; index++)
+            {
+                if (value.plan.slots[index].kind is not (DetachedSlotKind.List or DetachedSlotKind.HashCollection)
+                    || value.Slot(index) is not { } held
+                    || (held is object?[] list
+                        ? NeoGeneratedTypesSupport.HeldListOrigin(value, index, list)
+                        : NeoGeneratedTypesSupport.HashCollectionOrigin(held)) is not { } origin
+                    || ReadDetachedCollectionAlias(origin, ctx) is not { } stored
+                    || FindRowReference(stored, ctx) is not { member: { } member } row)
+                    continue;
+                if (held is object?[] entries)
+                {
+                    SetRowReference(ctx, NeoGeneratedTypesSupport.ReleaseDetachedOrigin(ctx.client, origin, entries), row);
+                    continue;
+                }
+                if (held is RuntimeSet set)
+                    set.origin = null;
+                else if (held is RuntimeDictionary map)
+                    map.origin = null;
+                BindInsertedCollection(held, member, row.valueId, row.ownership, ctx);
+            }
+        }
+
         private static NeoScriptObject? HostObject(object? value) => value switch
         {
             NeoScriptObject detached => detached,
@@ -150,7 +180,7 @@ namespace NeoCompose.Runtime.NeoScript
                     ctx,
                     evaluateFieldValues);
             ctx.allocationTracker.RegisterSessionRoot(ctx.client, constructed.value.id);
-            return TrackAndUnwrap(constructed.value, ctx, NeoValueOwnership.Session, constructed.member);
+            return TrackAndUnwrap(constructed.value, ctx, constructed.ownership, constructed.member);
         }
 
         /// <summary>
@@ -675,6 +705,14 @@ namespace NeoCompose.Runtime.NeoScript
                 owner.plan.slots[origin.index].schemaKey,
                 ctx));
         }
+
+        /// <summary>The list <paramref name="entries"/> stands for now, after code that may have changed it ran.</summary>
+        internal static object? CurrentList(object?[] entries, Context ctx) =>
+            RuntimeCollection(
+                NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(entries, out var origin)
+                    ? ReadDetachedCollectionAlias(origin!, ctx)
+                    : entries,
+                ctx);
 
         /// <summary>
         /// Assigns a detached object's stored member when the value can stay

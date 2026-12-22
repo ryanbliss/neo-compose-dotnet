@@ -439,6 +439,10 @@ namespace NeoCompose.Runtime.NeoScript
             return true;
         }
 
+        /// <summary>Whether a read may have handed out the slot's current array.</summary>
+        internal bool IsArrayExposed(int index) =>
+            index >= 64 || (slots!.exposedArraySlots & (1UL << index)) != 0;
+
         internal void ClearArrayExposed(int index)
         {
             if (index < 64)

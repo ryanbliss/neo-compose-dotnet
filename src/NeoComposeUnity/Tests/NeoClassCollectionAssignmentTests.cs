@@ -24,10 +24,6 @@ namespace NeoCompose.Tests
             var fixture = JObject.Parse(File.ReadAllText(Root + "source.json"));
             foreach (var result in ((JObject)fixture["returns"]!).Properties())
                 yield return new TestCaseData(result.Name, result.Value.ToObject<object>(), false).SetName(result.Name);
-            // Existing SDK field handles follow their row; an assigned local
-            // retains its original contents on replacement (P112).
-            foreach (var result in ((JObject)fixture["sdkReturns"]!).Properties())
-                yield return new TestCaseData(result.Name, result.Value.ToObject<object>(), false).SetName(result.Name);
             foreach (var refusal in ((JObject)fixture["refuses"]!).Properties())
                 yield return new TestCaseData(refusal.Name, refusal.Value.ToObject<object>(), true).SetName(refusal.Name);
         }
@@ -102,7 +98,7 @@ namespace NeoCompose.Tests
 
         [TestCase(16)]
         [TestCase(128)]
-        public void SeparatelyCapturedFieldSnapshotsKeepTheirDestination(int count)
+        public void ReplacedFieldLeavesItsSnapshotsOneList(int count)
         {
             using var client = Client();
             var list = Stored(client, "Filled").Get<NeoMemberList>("Rings");
@@ -121,12 +117,12 @@ namespace NeoCompose.Tests
             NSGetterEvaluator.PrepareAssignedListAlias(plan, context, NeoValueOwnership.Session,
                 row.id, (ListMember)list.member, null);
             plan.Commit();
+            object kept = NSGetterEvaluator.RuntimeCollection(aliases[0], context)!;
+            Assert.AreEqual(1, ((object?[])kept).Length);
             foreach (object?[] alias in aliases)
             {
-                var reference = NSGetterEvaluator.FindRowReference(alias, context);
-                Assert.IsNotNull(reference);
-                Assert.AreEqual(row.id, reference!.valueId);
-                Assert.AreEqual(NeoValueOwnership.Session, reference.ownership);
+                Assert.IsNull(NSGetterEvaluator.FindRowReference(alias, context));
+                Assert.AreSame(kept, NSGetterEvaluator.RuntimeCollection(alias, context));
             }
         }
 

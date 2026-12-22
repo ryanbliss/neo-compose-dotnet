@@ -296,6 +296,25 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ANewDebugSinkHearsAFunctionThatAlreadyRan()
+        {
+            var body = Action(IntType(), Array.Empty<FunctionArgumentTypeInfo>(),
+                VariableDeclaration("answer", Number(1), IntType()),
+                new DebugInstruction { severity = NeoScriptDebugSeverity.Log, message = Variable("answer"), messageType = IntType() },
+                Return(Variable("answer")));
+            var log = ScriptFunction("sink-log", "Log", false, IntType(), Array.Empty<FunctionArgumentTypeInfo>(), body);
+            using var client = BuildClient(new JsonMember[] { log }, ReceiverClass(("Log", log.id)));
+            var node = new NeoMemberNSFunction(client, log, null);
+            int first = 0;
+            int second = 0;
+            client.ScriptDebugSink = _ => first++;
+            node.Invoke("receiver-value", Array.Empty<object?>());
+            client.ScriptDebugSink = _ => second++;
+            node.Invoke("receiver-value", Array.Empty<object?>());
+            Assert.AreEqual((1, 1), (first, second));
+        }
+
+        [Test]
         public void DebugTraceSurvivesNestedDeferredCallsAndOverlappingInvocations()
         {
             var native = NativeFunction("trace-fetch", "Fetch", true);

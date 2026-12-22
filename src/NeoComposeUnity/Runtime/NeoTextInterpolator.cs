@@ -42,8 +42,10 @@ namespace NeoCompose.Runtime
             if (template.variables.Length == 0)
                 return text;
             // One context serves every variable of this read.
-            var ctx = NeoDialogueConditionEvaluator.BuildContext(client, dialogueContext, memoryStore);
-            return Fill(client, template, textId, null, ctx, ownerKind, ownerId);
+            NSGetterEvaluator.Context ctx = NeoDialogueConditionEvaluator.RentContext(client, dialogueContext, memoryStore);
+            string result = Fill(client, template, textId, null, ctx, ownerKind, ownerId);
+            client.ReturnDirectFunctionContext(ctx, result);
+            return result;
         }
 
         /// <summary>

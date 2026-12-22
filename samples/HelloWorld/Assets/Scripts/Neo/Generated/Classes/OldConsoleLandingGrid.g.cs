@@ -23,6 +23,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         ReadOnlyOldConsoleLandingGridContent Content { get; }
 
+        OldConsoleLandingGridContent SaveContent { get; }
+
         string DisplayName { get; }
     }
 
@@ -105,13 +107,14 @@ namespace HelloWorld.Assets.Scripts.Neo
             return TryWritable<OldConsoleLandingGrid>(out writable);
         }
 
-        public OldConsoleLandingGridContent Content
+        public OldConsoleLandingGridContent Content => SaveContent;
+
+        public OldConsoleLandingGridContent SaveContent
         {
             get
             {
-                ThrowIfReadOnly("OldConsoleLandingGrid.Content");
                 if (valueId is null) throw new InvalidOperationException("TileGrid value has no backing value id.");
-                return OldConsoleLandingGridContent.Resolve(client, valueId);
+                return OldConsoleLandingGridContent.ResolveForSave(client, valueId);
             }
         }
 

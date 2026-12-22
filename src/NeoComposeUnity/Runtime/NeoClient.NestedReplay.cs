@@ -257,6 +257,7 @@ namespace NeoCompose.Runtime
             internal IncomingDeclarativeAnswers? IncomingAnswers;
             internal NeoValueOwnership Ownership;
             internal string Path = null!;
+            internal IdentityScope IdentityScope;
             internal readonly Dictionary<string, NestedCallSiteField> Fields = new();
             internal readonly Dictionary<string, string> Ids = new();
         }
@@ -329,6 +330,7 @@ namespace NeoCompose.Runtime
                         NamespaceRoot = instanceRoot,
                         OwnerRootId = instanceRoot.id,
                         Path = node.path,
+                        IdentityScope = node.childScope,
                         Ownership = expansion.Ownership[effectiveId]
                     };
                     foreach (var child in node.classChildren.Values)

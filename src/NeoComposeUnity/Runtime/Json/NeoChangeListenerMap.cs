@@ -36,6 +36,7 @@ namespace NeoCompose.Runtime.Json
                     pathKey = pair.Value.pathKey,
                     memberId = pair.Value.memberId,
                     sourceValueId = pair.Value.sourceValueId,
+                    anchorValueId = pair.Value.anchorValueId,
                     rootId = pair.Value.rootId
                 });
             return copy;
@@ -50,7 +51,7 @@ namespace NeoCompose.Runtime.Json
             foreach (var pair in left)
                 if (!right.TryGetValue(pair.Key, out var other) || pair.Value.pathKey != other.pathKey
                     || pair.Value.memberId != other.memberId || pair.Value.sourceValueId != other.sourceValueId
-                    || pair.Value.rootId != other.rootId)
+                    || pair.Value.anchorValueId != other.anchorValueId || pair.Value.rootId != other.rootId)
                     return false;
             return true;
         }
@@ -62,6 +63,9 @@ namespace NeoCompose.Runtime.Json
         public string memberId = null!;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string? sourceValueId;
+        /// <summary>The source of the list element <see cref="pathKey"/> starts at, when it doesn't start at the frame.</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? anchorValueId;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string? rootId;
 
@@ -73,6 +77,8 @@ namespace NeoCompose.Runtime.Json
                 throw new JsonSerializationException("Listener endpoint requires a declaring member id.");
             if (sourceValueId is { Length: 0 })
                 throw new JsonSerializationException("Listener endpoint source id cannot be empty.");
+            if (anchorValueId is { Length: 0 })
+                throw new JsonSerializationException("Listener endpoint anchor id cannot be empty.");
             if (rootId is { Length: 0 })
                 throw new JsonSerializationException("Listener endpoint frame id cannot be empty.");
         }

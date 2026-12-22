@@ -49,15 +49,6 @@ namespace NeoCompose.Tests
             ["CsQyMutSourceFirst"] = Issues + "693",
             ["CsLsForeachAddViaCall"] = Issues + "693",
 
-            // A variable holding a field's list follows the field after the field is replaced.
-            ["CsSdHeldAcrossReplace"] = Issues + "694",
-            ["TrSlotTupleReplace"] = Issues + "694",
-            ["TrSlotLocalReplace"] = Issues + "694",
-            ["TrSlotListOfReplace"] = Issues + "694",
-            // A local list stored into a static field becomes a copy.
-            ["rvopusAddKeepsSelf"] = Issues + "694",
-            ["rvopus2StaticSwap"] = Issues + "694",
-
             // An index write to a local list filled from a stored enum set reverts when the list grows.
             ["EsListSlotWriteAfterForeach"] = Issues + "695",
 
@@ -73,9 +64,8 @@ namespace NeoCompose.Tests
             ["BkMgStoreStaticListRemoveItem"] = Issues + "697",
         };
 
-        // CsDoCtorLocalList takes a parameter, so the source pins no return for
-        // it and it never runs here: it overflows the stack (issue 698). The
-        // DisposeMidRun functions take one too and run only in their own test.
+        // CsDoCtorLocalList and the DisposeMidRun functions take a parameter, so
+        // the source pins no return for them and each runs in its own test.
         public static IEnumerable<TestCaseData> Cases()
         {
             JObject source = NeoScriptProbeFixture.Source(Path.Combine(PackageRoot, "evaluator-parity-source.json"));
@@ -241,6 +231,17 @@ namespace NeoCompose.Tests
             second.ScriptDebugSink = null;
             first = null;
             return closed;
+        }
+
+        [Test]
+        public void ConstructorAddsItselfToALocalList()
+        {
+            using NeoClient client = NeoScriptProbeFixture.Client(
+                Path.Combine(PackageRoot, "evaluator-parity-export.json"),
+                Path.Combine(PackageRoot, "evaluator-parity-export.locale.json"));
+            NeoMemberNSFunction function = NeoScriptProbeFixture.Function(client, "CsDoCtorLocalList");
+            for (int run = 1; run <= Runs; run++)
+                Assert.AreEqual(14266, function.InvokeStatic(0), $"run {run} of {Runs}");
         }
 
         [TestCaseSource(nameof(Cases))]

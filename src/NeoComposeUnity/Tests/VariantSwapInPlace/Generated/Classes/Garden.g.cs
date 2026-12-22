@@ -22,6 +22,8 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         bool TryWritable(out Garden writable);
 
         ReadOnlyGardenContent Content { get; }
+
+        GardenContent SaveContent { get; }
     }
 
     public partial class Garden : NeoTileGrid, IReadOnlyGarden
@@ -102,13 +104,14 @@ namespace NeoCompose.Tests.VariantSwapInPlace
             return TryWritable<Garden>(out writable);
         }
 
-        public GardenContent Content
+        public GardenContent Content => SaveContent;
+
+        public GardenContent SaveContent
         {
             get
             {
-                ThrowIfReadOnly("Garden.Content");
                 if (valueId is null) throw new InvalidOperationException("TileGrid value has no backing value id.");
-                return GardenContent.Resolve(client, valueId);
+                return GardenContent.ResolveForSave(client, valueId);
             }
         }
 

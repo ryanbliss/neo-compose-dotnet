@@ -7336,15 +7336,10 @@ namespace NeoCompose.Tests
         // -------------------------------------------------------------------
 
         [Test]
-        public void UnorderedListEntryIdsFollowTheDeclaredDefaultOrder()
+        public void UnorderedListEntryIdsFollowTheAuthoredEntries()
         {
-            // The parity risk: C# indexes unordered entries in wrapper
-            // enumeration order and TypeScript in resolver visit order. A
-            // replayed entry carries no authored-child provenance, so the id
-            // falls back to the POSITIONAL identity and the two runtimes agree
-            // only while both walk the declared default in its own order. The
-            // literals below pin that walk; the entry VALUE ids the fixture
-            // declares deliberately do not appear in them.
+            // An entry takes its id from the authored row it was copied from, so
+            // neither runtime's walk order can move it (neo-compose#2572).
             using NeoClient client = NeoTestSaveStack.ClientFromSchema(
                 BuildUnorderedListProjectData("entry-a", "entry-b", "entry-c"));
             NeoMemberList items = client.save
@@ -7359,12 +7354,12 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    // path:thing-item:$/{class Items}/{list 1}
-                    "3e2e712d-a6f4-596c-9add-a0f2457f78c0",
-                    // path:thing-item:$/{class Items}/{list 2}
-                    "4b374fc6-bee8-5552-a484-70e70e67c4e5",
-                    // path:thing-item:$/{class Items}/{list 0}
-                    "631ac656-2e46-555b-8664-420a080fc2a0",
+                    // thing-instance:entry-a
+                    "62584080-d131-5964-afac-093e59c171ed",
+                    // thing-instance:entry-c
+                    "92c7b428-b14a-587d-8052-333c7f71cdd9",
+                    // thing-instance:entry-b
+                    "967154d4-5b6c-56e5-8566-371b2eaa9de6",
                 },
                 entryIds);
         }

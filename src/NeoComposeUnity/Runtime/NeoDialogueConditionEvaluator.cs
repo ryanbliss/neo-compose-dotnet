@@ -44,62 +44,30 @@ namespace NeoCompose.Runtime
                 throw new NSGetterRuntimeError("Dialogue condition has no compiled getter.");
             }
 
-            var ctx = BuildContext(client, dialogueContext, memoryStore);
+            NSGetterEvaluator.Context ctx = RentContext(client, dialogueContext, memoryStore);
             // The context is this evaluation's own, so the body binds its
             // handlers there instead of on a fork.
             var result = NSGetterEvaluator.Evaluate(getter, ctx, System.Array.Empty<object?>(), handlerFrame: -1);
+            client.ReturnDirectFunctionContext(ctx, result);
             if (result is bool b)
                 return b;
             throw new NSGetterRuntimeError(
                 $"Dialogue condition returned {ResultTypeName(result)}; expected bool.");
         }
 
-        internal static NSGetterEvaluator.Context BuildContext(
+        /// <summary>
+        /// A pooled context bound to one dialogue evaluation. The caller hands
+        /// it back through <see cref="NeoClient.ReturnDirectFunctionContext"/>
+        /// once the evaluation completes. A nested evaluation rents another.
+        /// </summary>
+        internal static NSGetterEvaluator.Context RentContext(
             NeoClient client,
             NeoDialogueContext dialogueContext,
-            INeoDialogueMemoryStore? memoryStore = null)
+            INeoDialogueMemoryStore? memoryStore)
         {
-            var ctx = new NSGetterEvaluator.Context(
-                client,
-                thisValue: null,
-                rootValue: null,
-                memoryStore: memoryStore);
-            object? rootValue = ResolveRootValue(client, ctx);
-            object contextValue = new Dictionary<string, object?>
-            {
-                ["dialogueId"] = dialogueContext.DialogueId,
-                ["groupId"] = dialogueContext.GroupId,
-                ["nodeId"] = dialogueContext.NodeId,
-                ["optionId"] = dialogueContext.OptionId,
-                ["primary"] = dialogueContext.Primary,
-                ["trigger"] = dialogueContext.Trigger,
-                ["linkedValues"] = dialogueContext.LinkedValues,
-            };
-            return ctx
-                .WithRoot(rootValue)
-                .WithThis(dialogueContext.CurrentPrimary)
-                .WithContext(contextValue);
-        }
-
-        private static object? ResolveRootValue(
-            NeoClient client,
-            NSGetterEvaluator.Context ctx)
-        {
-            var root = new Dictionary<string, object?>(4)
-            {
-                ["Assets"] = client.assets.value is ObjectMemberValue assets
-                    ? NSGetterEvaluator.UnwrapRow(assets, ctx, NeoValueOwnership.Asset)
-                    : null,
-                ["Save"] = client.save.value is ObjectMemberValue save
-                    ? NSGetterEvaluator.UnwrapRow(save, ctx, NeoValueOwnership.Save)
-                    : null,
-                ["Session"] = client.session.value is ObjectMemberValue session
-                    ? NSGetterEvaluator.UnwrapRow(session, ctx, NeoValueOwnership.Session)
-                    : null,
-            };
-            if (client.user.value is ObjectMemberValue user)
-                root["User"] = NSGetterEvaluator.UnwrapRow(user, ctx, NeoValueOwnership.User);
-            return root;
+            NSGetterEvaluator.Context ctx = client.RentDirectFunctionContext(NeoValueOwnership.Save);
+            ctx.BindDialogue(dialogueContext.CurrentPrimary, dialogueContext.ScriptValue, memoryStore);
+            return ctx;
         }
 
         private static string ResultTypeName(object? value)
