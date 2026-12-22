@@ -42,6 +42,9 @@ namespace NeoCompose.Runtime.NeoScript
             : value is not null && (NeoGeneratedTypesSupport.HashCollectionOrigin(value) is not null
                 || detachedCollectionAliases.Find(value) is not null);
 
+        /// <summary>Whether a stored dictionary's view outlived its slot's contents.</summary>
+        internal static bool IsReleasedDictionary(object? value) => value is NeoObjectRecord { detachedTo: not null };
+
         internal static void ForgetEnumOptions() => Array.Clear(optionsById, 0, optionsById.Length);
 
         // Every expression's value passes through here, and most are not
@@ -141,6 +144,9 @@ namespace NeoCompose.Runtime.NeoScript
                 return value;
             if (runtimeSets.Find(array) is { } set)
                 return set;
+            // Finding a released slot's origin joins the array to the list its aliases kept.
+            if (client.ReleasedDetachedLists)
+                ctx.ArrayDetachedOrigin(array);
             if (runtimeLists.Find(array) is not { } list)
                 return array;
             if (ReferenceEquals(list.referenceIndex, ctx.rowReverseIndex) && list.reference is { } reference
@@ -229,26 +235,34 @@ namespace NeoCompose.Runtime.NeoScript
             RowReference? outgoingReference = null;
             foreach (object alias in aliases)
             {
-                if (!ReferenceEquals(alias, incoming)
-                    && assignedCollections.TryGetValue(alias, out var index)
-                    && ReferenceEquals(index, ctx.rowReverseIndex)
-                    && FindRowReference(alias, ctx) is { } reference
-                    && reference.valueId == valueId && reference.ownership == ownership)
+                if (ReferenceEquals(alias, incoming)
+                    || FindRowReference(alias, ctx) is not { } reference
+                    || reference.valueId != valueId || reference.ownership != ownership)
+                    continue;
+                outgoingReference = reference;
+                if (assignedCollections.TryGetValue(alias, out var index) && ReferenceEquals(index, ctx.rowReverseIndex))
                 {
                     outgoing = alias;
-                    outgoingReference = reference;
                     break;
                 }
             }
+            bool called = ctx.client.HasCollectionCall(ownership, valueId);
+            if (called)
+                outgoingReference ??= new RowReference(valueId, ownership, null, member);
             // A locally assigned set or map already detaches to a snapshot below.
             // Only a stored handle needs a released row of its own.
             if (retain && outgoing is null)
                 RetainOwnedAliases(plan, ctx, ownership, valueId, member, null, entryReplacement);
-            if (outgoing is not null && outgoingReference is { } previous
-                && ctx.client.ReadValue(ownership, valueId, ref previous.node) is { } previousRow)
+            if (outgoingReference is { } previous && (outgoing is not null || !retain)
+                && ctx.client.ReadValue(ownership, valueId, ref previous.node) is { } previousRow
+                && previousRow is ArrayMemberValue { value: not null } or ObjectMemberValue { value: not null })
             {
                 // The local keeps its entries, as a replaced list's local does (neo-compose#3244).
                 object snapshot = CopiedCollectionContents(TrackAndUnwrap(previousRow, ctx, ownership, member, previous.node)!, ctx, shallow: true);
+                // Stored handles alone have no local to refill, so the copy is theirs.
+                bool refill = outgoing is not null;
+                outgoing ??= snapshot is object?[] stored ? StoredSetCopy(stored, previousRow, (SetMember)member, ownership, ctx) : snapshot;
+                SequenceType(outgoing, ctx.client, previous.HeldType(ctx.client));
                 void Detach()
                 {
                     foreach (object alias in aliases)
@@ -269,6 +283,13 @@ namespace NeoCompose.Runtime.NeoScript
                     detachedCollectionAliases.AddOrUpdate(outgoing, outgoing);
                     assignedCollections.Remove(outgoing);
                     InvalidateCachedCollection(valueId, ownership, ctx);
+                    if (called)
+                        ctx.client.KeepCalledCollection(ownership, valueId, outgoing);
+                    if (!refill)
+                    {
+                        NoteCollectionAlias();
+                        return;
+                    }
                     if (outgoing is IDictionary<string, object?> dictionary
                         && snapshot is IDictionary<string, object?> values)
                     {
@@ -323,66 +344,7 @@ namespace NeoCompose.Runtime.NeoScript
             IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null)
         {
             RuntimeListIdentity? incoming = AssignedListIdentity(assigned, member, ctx, targetEnv);
-            HashSet<RuntimeListIdentity>? retained = null;
-            List<object?[]>? backedAliases = null;
-            foreach (object alias in ctx.rowAliases.Get(ownership, valueId))
-            {
-                RuntimeListIdentity? previous = alias as RuntimeListIdentity;
-                if (previous is null && alias is object?[] array)
-                    previous = runtimeLists.Find(array);
-                if (previous is null || !previous.captured
-                    || !ReferenceEquals(previous.referenceIndex, ctx.rowReverseIndex)
-                    || previous.reference is not { } assignedReference
-                    || assignedReference.valueId != valueId || assignedReference.ownership != ownership)
-                {
-                    if (alias is object?[] held)
-                        (backedAliases ??= new()).Add(held);
-                    continue;
-                }
-                if (ReferenceEquals(previous, incoming) || !(retained ??= new()).Add(previous))
-                    continue;
-                var reference = new RowReference(valueId, ownership, null, member);
-                if (ctx.client.ReadValue(ownership, valueId, ref reference.node) is not ArrayMemberValue { value: not null } row)
-                    continue;
-                // The local keeps its entries: a held inner list stays the one
-                // its own handles name, which keeps its contents when released.
-                object? snapshot = CopiedCollectionContents(TrackAndUnwrap(row, ctx, ownership, member, reference.node)!, ctx, shallow: true);
-                if (ctx.allocationTracker.LocalSelections?.Find(previous.origin) is { } outgoingSelection)
-                {
-                    (plan.LocalSelections ??= new LocalCollectionSelections.Publication(plan))
-                        .Transition(outgoingSelection, null, NeoValueOwnership.Session, snapshot);
-                    continue;
-                }
-                plan.AfterCommit(() =>
-                {
-                    ctx.rowAliases.DetachRuntimeList(ctx, ownership, valueId, previous);
-                    InvalidateCachedCollection(valueId, ownership, ctx);
-                    ReplaceRuntimeList(previous.origin, snapshot);
-                    NoteCollectionAlias();
-                });
-            }
-            // Replaying a sparse owner can evict a still-live field row's
-            // evaluator provenance during commit. Field handles follow that
-            // same destination; captured local lists above retain their old contents.
-            if (backedAliases is not null)
-            {
-                plan.AfterCommit(() =>
-                {
-                    var reference = new RowReference(valueId, ownership, null, member);
-                    if (ctx.client.ReadValue(ownership, valueId, ref reference.node) is not ArrayMemberValue current)
-                        return;
-                    bool restored = false;
-                    foreach (object?[] held in backedAliases)
-                    {
-                        if (FindRowReference(held, ctx) is not null)
-                            continue;
-                        SetRowReference(ctx, held, reference);
-                        restored = true;
-                    }
-                    if (restored)
-                        RefreshCachedRowAfterWrite(current, ctx, ownership);
-                });
-            }
+            DetachListAliases(plan, ctx, ownership, valueId, member, incoming);
             if (incoming is not null)
             {
                 plan.HeldBy?.TrackAttachment(incoming.origin);
@@ -403,6 +365,84 @@ namespace NeoCompose.Runtime.NeoScript
                     }
                 });
             }
+        }
+
+        // The aliases of a replaced list keep its contents as one local list,
+        // which they go on sharing.
+        private static void DetachListAliases(
+            NeoWritePlan plan, Context ctx, NeoValueOwnership ownership,
+            string valueId, ListMember member, RuntimeListIdentity? incoming)
+        {
+            var aliases = new List<object>();
+            ctx.rowAliases.GetInto(ownership, valueId, aliases);
+            RuntimeListIdentity? kept = null;
+            for (int i = aliases.Count - 1; i >= 0; i--)
+            {
+                RuntimeListIdentity? identity = aliases[i] as RuntimeListIdentity
+                    ?? (aliases[i] is object?[] array ? runtimeLists.GetValue(array, origin => new RuntimeListIdentity(origin)) : null);
+                if (identity is null || ReferenceEquals(identity, incoming))
+                    aliases.RemoveAt(i);
+                else
+                    kept ??= identity;
+            }
+            bool called = ctx.client.HasCollectionCall(ownership, valueId);
+            if (kept is null && !called)
+                return;
+            var reference = new RowReference(valueId, ownership, null, member);
+            if (ctx.client.ReadValue(ownership, valueId, ref reference.node) is not ArrayMemberValue { value: not null } row)
+                return;
+            // The local keeps its entries: a held inner list stays the one
+            // its own handles name, which keeps its contents when released.
+            object snapshot = CopiedCollectionContents(TrackAndUnwrap(row, ctx, ownership, member, reference.node)!, ctx, shallow: true);
+            kept ??= new RuntimeListIdentity((object?[])snapshot);
+            var selection = ctx.allocationTracker.LocalSelections?.Find(kept.origin);
+            if (selection is not null)
+                (plan.LocalSelections ??= new LocalCollectionSelections.Publication(plan))
+                    .Transition(selection, null, NeoValueOwnership.Session, snapshot);
+            plan.AfterCommit(() =>
+            {
+                // A script names the list, so assigning it back binds it again.
+                kept.captured = true;
+                SequenceType(kept, ctx.client, reference.HeldType(ctx.client));
+                if (called)
+                    ctx.client.KeepCalledCollection(ownership, valueId, kept.origin);
+                foreach (object alias in aliases)
+                {
+                    // The commit can have evicted the alias already.
+                    if (ctx.TryRowReference(alias, out var held))
+                    {
+                        if (held.valueId != valueId || held.ownership != ownership)
+                            continue;
+                        ctx.rowAliases.Remove(alias, held);
+                        RemoveRowReference(ctx, alias);
+                    }
+                    if (alias is RuntimeListIdentity identity)
+                    {
+                        runtimeLists.AddOrUpdate(identity.origin, kept);
+                        runtimeLists.AddOrUpdate(identity.current, kept);
+                    }
+                    else
+                        runtimeLists.AddOrUpdate((object?[])alias, kept);
+                }
+                InvalidateCachedCollection(valueId, ownership, ctx);
+                if (selection is null)
+                {
+                    runtimeLists.AddOrUpdate(kept.origin, kept);
+                    ReplaceRuntimeList(kept.origin, snapshot);
+                }
+                NoteCollectionAlias();
+            });
+        }
+
+        private static RuntimeSet StoredSetCopy(object?[] entries, MemberValue row, SetMember member, NeoValueOwnership ownership, Context ctx)
+        {
+            Member entryMember = ctx.client.TryResolveCollectionEntryMember(member, row)
+                ?? throw new NSGetterRuntimeError($"Set member '{member.name}' has no entry member.");
+            var equality = StoredEquality(row, CollectionKeyBinding(entryMember, ctx.client), ownership, ctx);
+            var table = new NeoHashTable<object?, object?>(equality, NeoHashTableKind.Set, entries.Length);
+            foreach (object? entry in entries)
+                table.Add(entry, entry, NeoInsertBehavior.None);
+            return KeepDerived(new RuntimeSet(table, equality), entryMember, true);
         }
 
         internal static void BindInsertedCollection(object value, Member member, string id, NeoValueOwnership ownership, Context ctx)
@@ -459,6 +499,17 @@ namespace NeoCompose.Runtime.NeoScript
                     SetRowReference(ctx, identity, reference);
             }
         }
+
+        /// <summary>The local list a replaced slot's aliases go on sharing.</summary>
+        internal static RuntimeListIdentity ReleasedRuntimeList(object?[] entries)
+        {
+            var identity = new RuntimeListIdentity(entries) { captured = true };
+            JoinRuntimeList(entries, identity);
+            return identity;
+        }
+
+        internal static void JoinRuntimeList(object?[] entries, RuntimeListIdentity identity) =>
+            runtimeLists.AddOrUpdate(entries, identity);
 
         internal static void AdvanceRuntimeList(object?[] previous, LocalList growing)
         {

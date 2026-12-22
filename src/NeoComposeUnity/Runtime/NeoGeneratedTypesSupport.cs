@@ -747,10 +747,18 @@ namespace NeoCompose.Runtime
         {
             internal RuntimeConstructedClassValue(
                 ObjectMemberValue value,
-                ClassMember member)
+                ClassMember member,
+                NeoValueOwnership ownership = NeoValueOwnership.Session)
             {
                 this.value = value;
                 this.member = member;
+                this.ownership = ownership;
+            }
+
+            /// <summary>The store that holds the finished row: Session, unless the constructor placed <c>this</c> elsewhere.</summary>
+            internal NeoValueOwnership ownership
+            {
+                get;
             }
 
             internal ObjectMemberValue value
@@ -837,6 +845,8 @@ namespace NeoCompose.Runtime
             private HashSet<string>? innerClasses;
             private Dictionary<string, NeoValueOwnership>? referenceOwnership;
             internal Dictionary<string, InitializedListenerOccurrence>? listenerInitializers;
+            // The authored row behind each attached initializer product, by dotted path.
+            internal Dictionary<string, string>? initializerSources;
             private Func<object?, NeoConstructorValueReference?>? valueReference;
             private static readonly IReadOnlyDictionary<string, NeoValueOwnership> NoReferenceOwnership =
                 new Dictionary<string, NeoValueOwnership>();
@@ -868,8 +878,12 @@ namespace NeoCompose.Runtime
                 innerClasses?.Clear();
                 referenceOwnership?.Clear();
                 listenerInitializers?.Clear();
+                initializerSources?.Clear();
                 initializedRows?.Clear();
             }
+
+            internal void RecordInitializerSource(string path, string sourceId) =>
+                (initializerSources ??= new(StringComparer.Ordinal))[path] = sourceId;
 
             internal void RecordInitializedRow(object value, string id) =>
                 (initializedRows ??= new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance))[value] = id;
@@ -3862,6 +3876,9 @@ namespace NeoCompose.Runtime
                                 listenerInitializer?.ClonedIds);
                     if (listenerInitializer is not null)
                         listenerInitializer.ValueId = importedValueId;
+                    if (scope.initializerSources?.TryGetValue(reference.path, out string? authoredId) == true
+                        && client.TryGetWritableValue(NeoValueOwnership.Session, importedValueId, out MemberValue? initialized))
+                        initialized.sourceValueId = authoredId;
                     if (importedValueId != reference.sourceValueId)
                         parentByChildId.Remove(reference.sourceValueId);
                     parentByChildId[importedValueId] = reference.parentValueId;
@@ -3933,6 +3950,7 @@ namespace NeoCompose.Runtime
                             scratch.LocalConstruction = false;
                             break;
                         }
+                scope.initializerSources?.Clear();
                 if (scope.listenerInitializers is { Count: > 0 } initializers)
                 {
                     foreach (var occurrence in initializers.Values)
@@ -5727,7 +5745,7 @@ namespace NeoCompose.Runtime
             {
                 using var wrapperReads = client.SuppressValueReads();
                 return new NeoMemberClassWritable(client, constructed.member,
-                    constructed.value.id, NeoValueOwnership.Session, bindsOnRead);
+                    constructed.value.id, constructed.ownership, bindsOnRead);
             }
             catch
             {
@@ -5857,12 +5875,15 @@ namespace NeoCompose.Runtime
                     ReclaimFailedConstruction(client, root.id, ctx);
                     throw;
                 }
-                if (!client.TryGetValue(NeoValueOwnership.Session, root.id, out ObjectMemberValue? current))
+                if (!client.TryGetConstructedRow(
+                        root.id,
+                        out ObjectMemberValue? current,
+                        out NeoValueOwnership ownership))
                     throw new InvalidOperationException($"Declared constructor lost root '{root.id}'.");
                 replayCapture?.Complete(current, fields);
                 listenerCapture?.Complete(current.id);
                 NeoOutArgument.Complete(hostOut, ctx);
-                return new RuntimeConstructedClassValue(current, constructed.member);
+                return new RuntimeConstructedClassValue(current, constructed.member, ownership);
             }
             finally
             {
@@ -5888,16 +5909,17 @@ namespace NeoCompose.Runtime
             NeoConstructionScope scope,
             IReadOnlyDictionary<string, JToken?>? replayedArguments)
         {
-            if (!client.TryGetValue(
-                    NeoValueOwnership.Session,
+            if (!client.TryGetConstructedRow(
                     rootValueId,
-                    out ObjectMemberValue? live))
+                    out ObjectMemberValue? live,
+                    out NeoValueOwnership ownership))
             {
                 throw new InvalidOperationException(
                     $"Declared constructor for '{resolved.classTypeInfo.classId}' lost its root row '{rootValueId}' before creation provenance could be recorded.");
             }
             client.StampLiveConstructionProvenance(
                 live,
+                ownership,
                 resolved.link.record?.id,
                 SerializeConstructionProvenanceArgs(
                     client,
@@ -6188,12 +6210,14 @@ namespace NeoCompose.Runtime
                 return;
             if (root.classId is not null && !ClassMayOwnImmutable(client, root.classId))
                 return;
-            IReadOnlyCollection<string> removed = client.ReplayImmutableMembers(root.id);
+            if (!client.TryGetConstructedRow<ObjectMemberValue>(root.id, out _, out NeoValueOwnership ownership))
+                return;
+            IReadOnlyCollection<string> removed = client.ReplayImmutableMembers(ownership, root.id);
             if (removed.Count == 0)
                 return;
             client.DisposeWrappersTouchingRows(removed);
             if (ctx is not null)
-                NeoScript.NSGetterEvaluator.EvictCachedRows(ctx, NeoValueOwnership.Session, removed);
+                NeoScript.NSGetterEvaluator.EvictCachedRows(ctx, ownership, removed);
         }
 
         /// <summary>
@@ -6672,10 +6696,17 @@ namespace NeoCompose.Runtime
             {
                 RuntimeConstructorField field = fields[fieldIndex];
                 Member member = resolved.membersBySchemaKey[field.schemaKey];
+                if (!client.TryGetConstructedRow(
+                        rootValueId,
+                        out ObjectMemberValue? root,
+                        out NeoValueOwnership ownership))
+                {
+                    throw new InvalidOperationException(
+                        $"Constructor field '{field.schemaKey}' on '{resolved.schemaClass.name}' has no root row '{rootValueId}' to write.");
+                }
                 if (NeoInterfaceDispatch.Of(client).ClassAccessor(resolved.schemaClass.id, field.memberId, "set") is NSPropertyMember property)
                 {
-                    client.TryGetValue(NeoValueOwnership.Session, rootValueId, out MemberValue? root);
-                    var receiver = NeoScript.NSGetterEvaluator.UnwrapRow(root!, ctx, NeoValueOwnership.Session);
+                    var receiver = NeoScript.NSGetterEvaluator.UnwrapRow(root, ctx, ownership);
                     NeoScript.NSGetterEvaluator.WriteClassProperty(property, receiver!, field.value, ctx);
                     continue;
                 }
@@ -6690,7 +6721,7 @@ namespace NeoCompose.Runtime
                     rootValueId,
                     field.schemaKey,
                     member,
-                    NeoValueOwnership.Session,
+                    ownership,
                     field.value,
                     ctx);
                 NeoClient.ChargeNextWrite(false);
@@ -6726,11 +6757,11 @@ namespace NeoCompose.Runtime
             NeoResolvedDeclaredConstructor resolved,
             string rootValueId)
         {
-            if (!client.TryGetValue(
-                    NeoValueOwnership.Session,
+            if (!client.TryGetConstructedRow(
                     rootValueId,
-                    out ObjectMemberValue? root)
-                || root!.value is null)
+                    out ObjectMemberValue? root,
+                    out _)
+                || root.value is null)
             {
                 throw new InvalidOperationException(
                     $"Declared constructor for '{resolved.classTypeInfo.classId}' left no readable root row.");
@@ -6748,7 +6779,7 @@ namespace NeoCompose.Runtime
                     continue;
                 if (root.value.TryGetValue(entry.schemaKey, out var fieldId))
                 {
-                    if (!client.TryGetValue(NeoValueOwnership.Session, fieldId, out MemberValue? field))
+                    if (!client.TryGetConstructedRow(fieldId, out MemberValue? field, out _))
                     {
                         throw new InvalidOperationException(
                             $"Declared constructor for '{resolved.schemaClass.name}' left required member '{entry.schemaKey}'/'{entry.memberId}' pointing at missing value '{fieldId}'.");
@@ -8965,6 +8996,15 @@ namespace NeoCompose.Runtime
             string? Capture(string? id)
             {
                 client.ExitReadFrame(initializerFrame, id);
+                if (id is not null && authored is MemberValue source)
+                {
+                    // As a literal copy does, the row names the authored one.
+                    string sourceId = source.sourceValueId ?? source.id;
+                    if (rows.Count > 0 && rows[rows.Count - 1].id == id)
+                        rows[rows.Count - 1].sourceValueId = sourceId;
+                    else if (!client.HasWritableValue(NeoValueOwnership.Session, id) || scope.IsAllocatedSessionRoot(id))
+                        scope.RecordInitializerSource(path, sourceId);
+                }
                 if (produced is object?[] or IDictionary<string, object?> or NeoScript.RuntimeSet or NeoScript.RuntimeTuple && id is not null)
                     scope.RecordInitializedRow(produced, id);
                 if (produced is not null && id is not null && authored.changeListeners is { Count: > 0 })
@@ -10480,7 +10520,6 @@ namespace NeoCompose.Runtime
                     $"{path}.{pair.Key}",
                     clonedIdsBySourceId);
 
-                cloned.sourceValueId = sourceRow.sourceValueId ?? sourceRow.id;
                 rows.Add(cloned);
                 result[pair.Key] = cloned.id;
                 clonedIdsBySourceId[sourceRow.id] = cloned.id;
@@ -10643,6 +10682,9 @@ namespace NeoCompose.Runtime
         {
             MemberValue clone = CloneStoredValueForMemberCore(
                 client, member, source, rows, nowIso, scope, env, path, clonedIdsBySourceId);
+            // As the web's default clone: a chain of copies names the authored
+            // row, which is what a virtual row's derived id follows.
+            clone.sourceValueId = source.sourceValueId ?? source.id;
             clonedIdsBySourceId[source.id] = clone.id;
             client.CaptureAuthoredListenerDefaults(
                 source.changeListeners, source.changeListenerEndpoints,
@@ -10795,7 +10837,6 @@ namespace NeoCompose.Runtime
                     return new ActionMemberValue
                     {
                         id = NewRowId(),
-                        sourceValueId = source.sourceValueId ?? source.id,
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = sourceValue.value?.PersistedCopy(),
@@ -10991,11 +11032,6 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, string> clonedIdsBySourceId,
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
         {
-            // A default neighbor receives a fresh instance ID. Its class relation
-            // still belongs to the authored row, including inside a nested list.
-            string authoredId = source.sourceValueId ?? source.id;
-            if (client.InternalRecordRelations.HasNeighborTarget(authoredId))
-                clone.sourceValueId = authoredId;
             clone.genericBindings = source.genericBindings is null
                 ? null
                 : new Dictionary<string, TypeBinding>(source.genericBindings);

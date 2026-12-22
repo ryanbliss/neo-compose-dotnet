@@ -4240,6 +4240,30 @@ namespace NeoCompose.Runtime
             && ReferenceEquals(staticInitializationPlans.Peek(), plan)
             && CanProveUnreachable(parentOwnership, new[] { parentValueId });
 
+        /// <summary>
+        /// Stores the rows of a default that left the expansion it came from.
+        /// Its new owner isn't in that expansion, so a reload finds only
+        /// stored rows there.
+        /// </summary>
+        private void StoreAdoptedDefaults(NeoWritePlan plan, NeoValueOwnership ownership, string rootId, Member? rootMember, string? ownerId)
+        {
+            if (!TryCommittedPlacement(rootId, out VirtualClassPlacement placement) || placement.rootId == rootId
+                || placement.schemaKey is null && placement.parentValueId == ownerId)
+                return;
+            var graph = new Dictionary<string, Member?>(System.StringComparer.Ordinal);
+            CollectOwnedGraph(ownership, rootId, rootMember ?? placement.member, graph);
+            foreach (string id in graph.Keys)
+            {
+                if (PlanRow(plan, ownership, id) is not { } row)
+                    continue;
+                MemberValue stored = CloneValueRow(row);
+                if (stored is ObjectMemberValue { value: { } fields } && TryResolveVirtualClassChildren(id, out var defaults))
+                    foreach (var link in defaults)
+                        fields.TryAdd(link.Key, link.Value);
+                plan.Set(ownership, stored, silent: true);
+            }
+        }
+
         private string ImportValueReferenceGraph(
             NeoWritePlan plan,
             NeoValueOwnership targetOwnership,
@@ -4323,6 +4347,7 @@ namespace NeoCompose.Runtime
                     NotePlacedOwner(plan, sourceOwnership, sourceValueId, destinationParentId);
                 }
                 CaptureListenerMove(plan, sourceOwnership, targetOwnership, sourceValueId, null);
+                StoreAdoptedDefaults(plan, sourceOwnership, sourceValueId, rootMember, requestedSlot.parentId ?? destinationParentId);
                 // P114 §3. Adopting writes only the new parent, so a getter whose
                 // owner climb ended at this row must hear it, and in a held batch
                 // the climb's next read of the row must see the parent first.
@@ -5235,13 +5260,20 @@ namespace NeoCompose.Runtime
             return null;
         }
 
-        // A write that put another value in the field moved this one out:
-        // the placement names where it was expanded, not who holds it now.
-        private bool VirtualParentRebound(string childId, VirtualClassPlacement placement) =>
-            placement.schemaKey is string key
-            && TryGetValue(placement.parentOwnership, placement.parentValueId, out ObjectMemberValue? parent)
-            && parent.StoredFieldId(key) is { } next
-            && next != childId;
+        // A write that put another value in the field, or took this one out of
+        // the list, moved it out: the placement names where it was expanded,
+        // not who holds it now.
+        private bool VirtualParentRebound(string childId, VirtualClassPlacement placement)
+        {
+            if (placement.schemaKey is string key)
+                return TryGetValue(placement.parentOwnership, placement.parentValueId, out ObjectMemberValue? parent)
+                    && parent.StoredFieldId(key) is { } next
+                    && next != childId;
+            return TryGetWritableValue(placement.parentOwnership, placement.parentValueId, out MemberValue? stored)
+                && stored is ArrayMemberValue { value: not null } list
+                && !ArrayHolds(list, childId)
+                && OwnedComparerValueId(list) != childId;
+        }
 
         private bool CandidateRetainsVirtualParent(string childId, VirtualClassPlacement placement)
         {
@@ -6788,6 +6820,20 @@ namespace NeoCompose.Runtime
             return resolved;
         }
 
+        /// <summary>Whether <paramref name="parent"/>'s constructor stored the argument <paramref name="childValueId"/> in a field.</summary>
+        private bool SettlesConstructorAggregate(ObjectMemberValue parent, string childValueId)
+        {
+            if (SettledAggregateConstructor(parent) is not { } constructor)
+                return false;
+            foreach (var parameter in SettledAggregateParameters(constructor))
+            {
+                if (parent.constructorArgs!.TryGetValue(parameter.parameterId, out JToken? token)
+                    && ConstructorArgumentRowId(token) == childValueId)
+                    return true;
+            }
+            return false;
+        }
+
         private bool TryResolveConstructorSettledAggregateMember(
             ObjectMemberValue parent,
             string childValueId,
@@ -6948,28 +6994,26 @@ namespace NeoCompose.Runtime
 
         private bool TryInferMemberForValueId(
             string valueId,
-            HashSet<string>? ancestors,
+            MemberInferenceWalk? ancestors,
             [NotNullWhen(true)] out Member? member,
             NeoValueOwnership? ownership)
         {
             // A direct slot or a field settled without consulting its owner
             // never recurses. Start the cycle guard at the first parent walk.
-            HashSet<string>? path = ancestors;
-            HashSet<string> Visiting()
+            MemberInferenceWalk? walk = ancestors;
+            MemberInferenceWalk Visiting()
             {
-                if (path is null)
+                if (walk is null)
                 {
-                    path = RentIdSet();
-                    path.Add(valueId);
+                    walk = inferenceWalkPool.Count != 0 ? inferenceWalkPool.Pop() : new MemberInferenceWalk();
+                    walk.Open(valueId);
                 }
-                return path;
+                return walk;
             }
 
-            if (ancestors is not null && !ancestors.Add(valueId))
-            {
-                member = null;
-                return false;
-            }
+            member = null;
+            if (ancestors is not null && !ancestors.Enter(valueId, out member))
+                return member is not null;
             try
             {
                 if (ancestors is not null && TryInferDirectMemberForValueId(valueId, out member))
@@ -7051,19 +7095,16 @@ namespace NeoCompose.Runtime
                             }
                         if (ConstructorArgsReference(obj, valueId))
                         {
-                            if (TryResolveConstructorSettledAggregateMember(obj, valueId, null, out Member? settled)
-                                && !NeedsOwnedMemberContext(settled)
-                                && settled.ownerEnvironment is null)
+                            if (SettlesConstructorAggregate(obj, valueId)
+                                && (TryResolveConstructorSettledAggregateMember(obj, valueId, null, out Member? settled)
+                                        && !NeedsOwnedMemberContext(settled)
+                                        && settled.ownerEnvironment is null
+                                    || TryResolveConstructorSettledAggregateMember(obj, valueId, ParentMember(), out settled)))
                             {
                                 member = settled;
                                 return true;
                             }
-                            if (TryResolveConstructorSettledAggregateMember(obj, valueId, ParentMember(), out settled))
-                            {
-                                member = settled;
-                                return true;
-                            }
-                            if (TryResolveConstructorReferenceMember(obj, valueId, out var referenced))
+                            if (TryResolveConstructorReferenceMember(obj, valueId, Visiting(), out var referenced))
                             {
                                 member = referenced;
                                 return true;
@@ -7085,7 +7126,7 @@ namespace NeoCompose.Runtime
                     }
                 }
                 if (containedValue is ObjectMemberValue { classId: not null }
-                    && TryResolveConstructorCollectionEntry(valueId, out var constructorEntry))
+                    && TryResolveConstructorCollectionEntry(valueId, Visiting(), out var constructorEntry))
                 {
                     member = constructorEntry;
                     return true;
@@ -7111,10 +7152,76 @@ namespace NeoCompose.Runtime
             finally
             {
                 if (ancestors is not null)
-                    ancestors.Remove(valueId);
-                else if (path is not null)
-                    ReturnIdSet(path);
+                    ancestors.Leave(valueId, member);
+                else if (walk is not null)
+                    ReturnInferenceWalk(walk);
             }
+        }
+
+        /// <summary>
+        /// The rows one inference has open, which stop a cycle, and the
+        /// results of those it left. Rows that name each other, such as a list
+        /// and the instances constructed with it, are reachable along many
+        /// paths, so each is walked once.
+        /// </summary>
+        private sealed class MemberInferenceWalk
+        {
+            // Null while the row is open, or when the walk found no member.
+            private readonly Dictionary<string, Member?> visited = new();
+            // Open rows that stopped a cycle, and the rows left without a member.
+            private readonly HashSet<string> cycles = new();
+            private readonly List<string> failed = new();
+
+            internal int Count => visited.Count;
+
+            internal void Open(string valueId) => visited.Add(valueId, null);
+
+            /// <summary>Opens a row, or returns false with the result it already has.</summary>
+            internal bool Enter(string valueId, out Member? member)
+            {
+                if (!visited.TryGetValue(valueId, out member))
+                {
+                    visited.Add(valueId, null);
+                    return true;
+                }
+                if (member is null)
+                    cycles.Add(valueId);
+                return false;
+            }
+
+            internal void Leave(string valueId, Member? member)
+            {
+                visited[valueId] = member;
+                if (member is null)
+                {
+                    failed.Add(valueId);
+                    return;
+                }
+                // Rows that failed because this one was open can now read it.
+                if (!cycles.Contains(valueId))
+                    return;
+                foreach (string id in failed)
+                    visited.Remove(id);
+                failed.Clear();
+                cycles.Clear();
+            }
+
+            internal void Clear()
+            {
+                visited.Clear();
+                cycles.Clear();
+                failed.Clear();
+            }
+        }
+
+        private readonly Stack<MemberInferenceWalk> inferenceWalkPool = new();
+
+        private void ReturnInferenceWalk(MemberInferenceWalk walk)
+        {
+            if (walk.Count > 64 || inferenceWalkPool.Count >= 16)
+                return;
+            walk.Clear();
+            inferenceWalkPool.Push(walk);
         }
 
         private bool InfersWithoutWritableRows => isInitializingVirtualInstanceValues && InfersCommittedParents

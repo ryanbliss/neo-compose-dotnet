@@ -468,6 +468,7 @@ namespace NeoCompose.Runtime
             internal string identityId = null!;
             internal string identity = null!;
             internal string identityRoot = null!;
+            internal IdentityScope childScope;
             internal string? effectiveId;
             internal NeoValueOwnership effectiveOwnership;
             internal VirtualExpansionNode? parent;
@@ -497,6 +498,7 @@ namespace NeoCompose.Runtime
                 identity = null!;
                 identityId = null!;
                 identityRoot = null!;
+                childScope = default;
                 virtualId = null!;
                 schemaKey = null;
                 effectiveId = null;
@@ -601,16 +603,44 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// <see cref="StampConstructionProvenance"/> on a Session row already
-        /// in the store. The placement index links a recipe to the rows its
-        /// arguments name, so the row is relinked too.
+        /// A row of an unfinished construction and the store that holds it. A
+        /// constructor that adds <c>this</c> to a saved collection moves its
+        /// own rows out of Session before it returns.
+        /// </summary>
+        internal bool TryGetConstructedRow<T>(
+            string valueId,
+            [NotNullWhen(true)] out T? row,
+            out NeoValueOwnership ownership) where T : MemberValue
+        {
+            ownership = NeoValueOwnership.Session;
+            return TryGetValue(ownership, valueId, out row)
+                || (TryGetValueOwnership(valueId, out ownership) && TryGetValue(ownership, valueId, out row));
+        }
+
+        /// <summary>
+        /// <see cref="StampConstructionProvenance"/> on a constructed row
+        /// already in the store. The placement index links a recipe to the
+        /// rows its arguments name, so the row is relinked too.
         /// </summary>
         internal void StampLiveConstructionProvenance(
             ObjectMemberValue live,
+            NeoValueOwnership ownership,
             string? constructorId,
             Dictionary<string, JToken?> constructorArgs)
         {
             using var metadataReads = SuppressValueReads();
+            if (ownership != NeoValueOwnership.Session)
+            {
+                // The write also carries the argument rows into the root's store.
+                var stamped = (ObjectMemberValue)CloneRowForWrite(live);
+                StampConstructionProvenance(stamped, constructorId, constructorArgs);
+                if (NeoTypeSources.PlaceConstructorArguments(this, stamped) is { } arguments)
+                    SetWritableValues(NeoValueOwnership.Session, arguments);
+                var plan = new NeoWritePlan(this);
+                plan.Set(ownership, stamped, silent: true);
+                plan.Commit();
+                return;
+            }
             // A replay's Session view includes scratch rows. Their links must
             // have the same lifetime as the rows, including on failed replay.
             if (candidateReplay is { } candidate && candidate.Allocations.TryGetValue(live.id, out var temporary)
@@ -767,12 +797,13 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Drops every Immutable key of a finished runtime construction's
-        /// Session graph, at every depth, so those members read the replay's
+        /// graph, at every depth, so those members read the replay's
         /// per-instance values exactly as they will after a reload. Returns
-        /// the Session rows the dropped keys owned.
+        /// the rows the dropped keys owned.
         /// </summary>
-        internal IReadOnlyCollection<string> ReplayImmutableMembers(string rootValueId)
+        internal IReadOnlyCollection<string> ReplayImmutableMembers(NeoValueOwnership ownership, string rootValueId)
         {
+            var stored = GetWritableStore(ownership).values;
             List<ObjectMemberValue>? stripped = null;
             List<string>? childIds = null;
             var pending = new Stack<(string valueId, Member? member)>();
@@ -781,7 +812,7 @@ namespace NeoCompose.Runtime
             while (pending.Count != 0)
             {
                 (string valueId, Member? member) = pending.Pop();
-                if (!visited.Add(valueId) || !sessionData.values.TryGetValue(valueId, out MemberValue? row))
+                if (!visited.Add(valueId) || !stored.TryGetValue(valueId, out MemberValue? row))
                     continue;
                 if (row is not ObjectMemberValue { classId: not null, value: not null } instance)
                 {
@@ -821,13 +852,13 @@ namespace NeoCompose.Runtime
             // dropped keys from the virtual layer.
             var plan = new NeoWritePlan(this);
             foreach (ObjectMemberValue sparse in stripped)
-                plan.Set(NeoValueOwnership.Session, sparse, silent: true);
+                plan.Set(ownership, sparse, silent: true);
             plan.Commit();
             if (childIds is null)
                 return Array.Empty<string>();
             var removed = new List<string>();
             foreach (string childId in childIds)
-                removed.AddRange(RemoveTemporaryWritableValueGraph(NeoValueOwnership.Session, childId));
+                removed.AddRange(RemoveTemporaryWritableValueGraph(ownership, childId));
             return removed;
         }
 
@@ -1979,6 +2010,7 @@ namespace NeoCompose.Runtime
                     OwnerRootId = replayBoundary.OwnerRootId,
                     IncomingAnswers = replayBoundary.IncomingAnswers,
                     Path = replayBoundary.Path,
+                    IdentityScope = replayBoundary.IdentityScope,
                     Ownership = replayOwnership ?? replayBoundary.Ownership,
                 };
             }
@@ -2033,7 +2065,8 @@ namespace NeoCompose.Runtime
             HashSet<string> dependencyIds = unreadValueReads;
             ValueReadCapture? captureReads = null;
             var replayDefaults = ReplayDefaultGraph.Begin(this, instanceRoot,
-                replayBoundary?.NamespaceRoot ?? instanceRoot, replayBoundary?.Path ?? "$", ownership);
+                replayBoundary?.NamespaceRoot ?? instanceRoot, replayBoundary?.Path ?? "$",
+                replayBoundary?.IdentityScope ?? default, ownership);
             try
             {
 #if NEO_COMPOSE_PROFILING
@@ -2130,7 +2163,8 @@ namespace NeoCompose.Runtime
                     index.Ids,
                     index.Hash,
                     index.Environments,
-                    replayIndex: index);
+                    replayIndex: index,
+                    rootScope: replayBoundary?.IdentityScope ?? default);
                 index.Indexed = true;
             }
             if (replayBoundary is not null)
@@ -2547,10 +2581,15 @@ namespace NeoCompose.Runtime
             Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>> environments,
             IReadOnlyDictionary<string, MemberValue>? identitySources = null,
             ReplayChildPath? cachedPath = null,
-            ReplayIndex? replayIndex = null)
+            ReplayIndex? replayIndex = null,
+            VirtualExpansionNode? parent = null,
+            bool isIndexed = false,
+            IdentityScope rootScope = default,
+            IdentityScope? outerScope = null)
         {
             MemberValue identityRow = identitySources?.GetValueOrDefault(row.id) ?? row;
-            string sourceIdentity = IndexedSourceIdentity(identityRow, member, path, cachedPath);
+            IdentityScope scope = parent?.childScope ?? outerScope ?? rootScope;
+            string sourceIdentity = IndexedSourceIdentity(identityRow, member, path, cachedPath, scope);
             string virtualId = path == "$"
                 ? instanceRoot.id
                 : replayIndex?.PreviousIds.GetValueOrDefault(sourceIdentity)
@@ -2559,7 +2598,7 @@ namespace NeoCompose.Runtime
             {
                 if (claimedVirtualIds[virtualId] != path)
                 {
-                    sourceIdentity = $"{sourceIdentity}:{path}";
+                    sourceIdentity = PositionName(string.Empty, sourceIdentity, path, scope);
                     virtualId = VirtualValueId(instanceRoot.id, sourceIdentity, replayIdHash);
                 }
                 claimedVirtualIds[virtualId] = path;
@@ -2574,6 +2613,12 @@ namespace NeoCompose.Runtime
             node.identityId = virtualId;
             node.identity = sourceIdentity;
             node.identityRoot = instanceRoot.id;
+            node.parent = parent;
+            // An expansion starts inside the scope its boundary already names,
+            // unless it starts at a child of that boundary.
+            node.childScope = parent is null && outerScope is null
+                ? rootScope
+                : scope.Child(isIndexed, identityRow.sourceValueId, sourceIdentity, path);
 
             ReplayChildPaths? childPaths = null;
             // Replay rows live in temporary Session storage, including immutable
@@ -2686,15 +2731,13 @@ namespace NeoCompose.Runtime
             {
                 ReplayChildPath? cached = childPaths?.Index(index);
                 return Child(id, childMember, cached?.Path ?? AppendVirtualPath(path, "list", "index",
-                    index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true), cached);
+                    index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true), cached, isIndexed: true);
             }
-            VirtualExpansionNode Child(string id, Member childMember, string childPath, ReplayChildPath? cached = null)
+            VirtualExpansionNode Child(string id, Member childMember, string childPath, ReplayChildPath? cached = null, bool isIndexed = false)
             {
-                var child = IndexVirtualExpansion(instanceRoot,
+                return IndexVirtualExpansion(instanceRoot,
                     ReplayTemporaryRow(id) ?? ResolveValueRow(id) ?? throw new InvalidOperationException($"Replay lost child '{id}' at '{childPath}'."),
-                    childMember, childPath, claimedVirtualIds, replayIdHash, environments, identitySources, cached, replayIndex);
-                child.parent = node;
-                return child;
+                    childMember, childPath, claimedVirtualIds, replayIdHash, environments, identitySources, cached, replayIndex, node, isIndexed);
             }
             VirtualExpansionNode NullClassChild(Member childMember, string childPath, ReplayChildPath? cached)
             {
@@ -2703,9 +2746,8 @@ namespace NeoCompose.Runtime
                 MemberValue nullRow = MemberValueFactory.CreateFromDefault(
                     childMember, string.Empty, instanceRoot.createdAt, instanceRoot.updatedAt)!;
                 var child = IndexVirtualExpansion(instanceRoot, nullRow, childMember, childPath,
-                    claimedVirtualIds, replayIdHash, environments, identitySources, cached, replayIndex);
+                    claimedVirtualIds, replayIdHash, environments, identitySources, cached, replayIndex, node);
                 nullRow.id = child.virtualId;
-                child.parent = node;
                 return child;
             }
             return node;
@@ -4233,18 +4275,20 @@ namespace NeoCompose.Runtime
         {
             internal readonly string Path;
             private string? memberId;
+            private IdentityScope scope;
             private string? position;
 
             internal ReplayChildPath(string path) => Path = path;
 
             // Roots of different classes reuse the same paths under other
             // members, so the name is kept only for the member that made it.
-            internal string Position(string stableMemberId)
+            internal string Position(string stableMemberId, IdentityScope from)
             {
-                if (position is null || memberId != stableMemberId)
+                if (position is null || memberId != stableMemberId || !scope.SpellsLike(from))
                 {
                     memberId = stableMemberId;
-                    position = PositionName(stableMemberId, Path);
+                    scope = from;
+                    position = PositionName(PositionPrefix, stableMemberId, Path, from);
                 }
                 return position;
             }
@@ -4261,18 +4305,54 @@ namespace NeoCompose.Runtime
             return paths;
         }
 
-        private string IndexedSourceIdentity(MemberValue row, Member member, string path, ReplayChildPath? cached)
+        /// <summary>
+        /// What a row's children spell their positions from (#2572). An index
+        /// names a position, not an element, so the first row at or below one
+        /// that owns its source becomes the anchor. A class-only path never
+        /// moves and keeps its spelling from the root.
+        /// </summary>
+        internal readonly struct IdentityScope
+        {
+            internal readonly string? AnchorId;
+            internal readonly int AnchorLength;
+            // Whether the path below the anchor already crosses a list index.
+            private readonly bool indexed;
+
+            private IdentityScope(string? anchorId, int anchorLength, bool indexed)
+            {
+                AnchorId = anchorId;
+                AnchorLength = anchorLength;
+                this.indexed = indexed;
+            }
+
+            internal IdentityScope Child(bool isIndexed, string? sourceValueId, string sourceIdentity, string path)
+            {
+                if (!indexed && !isIndexed)
+                    return this;
+                // A source another row claimed first leaves this one positional.
+                if (!string.IsNullOrEmpty(sourceValueId) && sourceIdentity == sourceValueId)
+                    return new IdentityScope(sourceValueId, path.Length, false);
+                return new IdentityScope(AnchorId, AnchorLength, true);
+            }
+
+            internal bool SpellsLike(IdentityScope other) =>
+                AnchorId == other.AnchorId && AnchorLength == other.AnchorLength;
+        }
+
+        private string IndexedSourceIdentity(MemberValue row, Member member, string path, ReplayChildPath? cached, IdentityScope scope)
         {
             if (!string.IsNullOrEmpty(row.sourceValueId))
-                return VirtualSourceIdentity(row, member, path);
+                return row.sourceValueId!;
             string memberId = StablePositionMemberId(member.id);
             if (cached is not null)
-                return cached.Position(memberId);
+                return cached.Position(memberId, scope);
+            if (scope.AnchorId is not null)
+                return PositionName(PositionPrefix, memberId, path, scope);
             replayPositions ??= new();
             if (!replayPositions.TryGetValue((memberId, path), out var identity))
             {
                 replayPathCount++;
-                replayPositions[(memberId, path)] = identity = PositionName(memberId, path);
+                replayPositions[(memberId, path)] = identity = PositionName(PositionPrefix, memberId, path, default);
             }
             return identity;
         }
@@ -4300,7 +4380,9 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// The name half of the deterministic id: the row's authored-child
         /// provenance when it has one, and otherwise its position, spelled
-        /// <c>path:{memberId}:{pathKey}</c>.
+        /// <c>path:{memberId}:{pathKey}</c> from the instance root, or
+        /// <c>path:{memberId}@{sourceValueId}:{pathKey}</c> from the list
+        /// element that anchors it (<see cref="IdentityScope"/>).
         ///
         /// <para>Both runtimes must spell this identically or the same
         /// omitted value lands at two different ids. A member with no id is
@@ -4321,10 +4403,29 @@ namespace NeoCompose.Runtime
         }
 
         internal static string PositionalSourceIdentity(string? memberId, string path) =>
-            PositionName(StablePositionMemberId(memberId), path);
+            PositionName(PositionPrefix, StablePositionMemberId(memberId), path, default);
 
-        private static string PositionName(string stableMemberId, string path) =>
-            string.Concat("path:", stableMemberId, ":", path);
+        private const string PositionPrefix = "path:";
+
+        private static string PositionName(string prefix, string name, string path, IdentityScope scope)
+        {
+            if (scope.AnchorId is not { } anchor)
+                return string.Concat(prefix, name, ":", path);
+            int length = prefix.Length + name.Length + anchor.Length + 3 + path.Length - scope.AnchorLength;
+            return string.Create(length, (prefix, name, anchor, path, start: scope.AnchorLength), static (text, parts) =>
+            {
+                parts.prefix.AsSpan().CopyTo(text);
+                text = text.Slice(parts.prefix.Length);
+                parts.name.AsSpan().CopyTo(text);
+                text = text.Slice(parts.name.Length);
+                text[0] = '@';
+                parts.anchor.AsSpan().CopyTo(text.Slice(1));
+                text = text.Slice(1 + parts.anchor.Length);
+                text[0] = ':';
+                text[1] = '$';
+                parts.path.AsSpan(parts.start).CopyTo(text.Slice(2));
+            });
+        }
 
         /// <summary>The member id a position persists under. Byte-identical to the web's <c>stablePositionMemberId</c>.</summary>
         internal static string StablePositionMemberId(string? memberId)

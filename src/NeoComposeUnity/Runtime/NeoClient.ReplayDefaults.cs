@@ -32,7 +32,7 @@ namespace NeoCompose.Runtime
             {
                 if (ReferenceEquals(graph.RootFields, row.value))
                 {
-                    graph.Bind(row, graph.Root.id, graph.RootPath, graph.RootOwnership, rows);
+                    graph.Bind(row, graph.Root.id, graph.RootPath, graph.RootScope, graph.RootOwnership, rows);
                     return;
                 }
             }
@@ -40,7 +40,9 @@ namespace NeoCompose.Runtime
                 && pending.Graph == replayDefaultGraph)
             {
                 pending.PendingRow = row;
-                pending.Graph.Bind(row, row.id, AppendVirtualPath(pending.Owner.Path, "class", "schemaKey", pending.Key),
+                string path = AppendVirtualPath(pending.Owner.Path, "class", "schemaKey", pending.Key);
+                pending.Graph.Bind(row, row.id, path,
+                    pending.Owner.IdentityScope.Child(false, row.sourceValueId, row.sourceValueId ?? string.Empty, path),
                     ChildOwnership(pending.Member, pending.Owner.Ownership), rows);
             }
         }
@@ -63,6 +65,7 @@ namespace NeoCompose.Runtime
             internal ObjectMemberValue Root = null!;
             internal Dictionary<string, string>? RootFields;
             internal string RootPath = null!;
+            internal IdentityScope RootScope;
             internal NeoValueOwnership RootOwnership;
             private ObjectMemberValue namespaceRoot = null!;
             private readonly List<DefaultClass> builderSlots = new();
@@ -126,7 +129,8 @@ namespace NeoCompose.Runtime
 
             private ReplayDefaultGraph(NeoClient client) => this.client = client;
 
-            internal static ReplayDefaultGraph Begin(NeoClient client, ObjectMemberValue root, ObjectMemberValue namespaceRoot, string rootPath, NeoValueOwnership ownership)
+            internal static ReplayDefaultGraph Begin(NeoClient client, ObjectMemberValue root, ObjectMemberValue namespaceRoot, string rootPath,
+                IdentityScope rootScope, NeoValueOwnership ownership)
             {
                 var graph = client.spareDefaultGraph ?? new ReplayDefaultGraph(client);
                 client.spareDefaultGraph = null;
@@ -134,6 +138,7 @@ namespace NeoCompose.Runtime
                 graph.Parent = client.replayDefaultGraph;
                 graph.namespaceRoot = namespaceRoot;
                 graph.RootPath = rootPath;
+                graph.RootScope = rootScope;
                 graph.RootOwnership = ownership;
                 client.replayDefaultGraph = graph;
                 return graph;
@@ -144,6 +149,7 @@ namespace NeoCompose.Runtime
                 internal ObjectMemberValue Row = null!;
                 internal List<MemberValue>? Rows;
                 internal string Path = null!;
+                internal IdentityScope IdentityScope;
                 internal NeoValueOwnership Ownership;
                 internal readonly Dictionary<string, ReplayDefaultMember> Members = new(StringComparer.Ordinal);
                 internal readonly Dictionary<string, DefaultChild> Children = new(StringComparer.Ordinal);
@@ -154,6 +160,7 @@ namespace NeoCompose.Runtime
                     Row = null!;
                     Rows = null;
                     Path = null!;
+                    IdentityScope = default;
                     Members.Clear();
                     Children.Clear();
                 }
@@ -169,7 +176,7 @@ namespace NeoCompose.Runtime
             // The field dictionary identifies a construction before it has a
             // logical id. When a child is projected, its logical name points
             // to that same builder rather than a second copy of the fields.
-            internal void Bind(ObjectMemberValue row, string id, string path, NeoValueOwnership ownership, List<MemberValue>? rows = null)
+            internal void Bind(ObjectMemberValue row, string id, string path, IdentityScope scope, NeoValueOwnership ownership, List<MemberValue>? rows = null)
             {
                 if (!Builders.TryGetValue(row.value!, out var builder) && !classes.TryGetValue(row.id, out builder))
                 {
@@ -180,6 +187,7 @@ namespace NeoCompose.Runtime
                     builder.Rows = rows;
                 }
                 builder.Path = path;
+                builder.IdentityScope = scope;
                 builder.Ownership = ownership;
                 classes[id] = builder;
                 Builders[row.value!] = builder;
@@ -237,7 +245,7 @@ namespace NeoCompose.Runtime
                 }
                 projection ??= new ProjectionState(Root);
                 VirtualExpansionNode node = client.IndexVirtualExpansion(namespaceRoot, indexedRow, declaration,
-                    path, projection.ClaimedIds, projection.Hash, projection.Environments);
+                    path, projection.ClaimedIds, projection.Hash, projection.Environments, outerScope: builder.IdentityScope);
                 NeoValueOwnership ownership = client.ChildOwnership(declaration, builder.Ownership);
                 client.OverlaySparseInstance(projection.Expansion, node, null, ownership, Root);
                 id = node.effectiveId ?? node.virtualId;
@@ -248,7 +256,7 @@ namespace NeoCompose.Runtime
                 builder.Children[key] = cached;
                 TrackProjection(node, cached);
                 if (partial is { value: not null } && declaration is ClassMember)
-                    Bind(partial, id, path, ownership);
+                    Bind(partial, id, path, node.childScope, ownership);
                 return true;
             }
 

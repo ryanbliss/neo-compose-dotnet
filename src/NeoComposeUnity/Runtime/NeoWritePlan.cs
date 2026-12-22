@@ -2237,6 +2237,7 @@ namespace NeoCompose.Runtime
                 return;
             }
             List<(string valueId, Member? member)>? sessionChildren = null;
+            int removalsBefore = removals?.Count ?? 0;
             if (row is not null)
             {
                 // An unread private field has no row to release. Alias transfers
@@ -2289,6 +2290,13 @@ namespace NeoCompose.Runtime
                 else
                     RemoveOwnedRow(plan, ownership, valueId);
             }
+            // A script can still hold a default that stores no row of its own.
+            // It is released with the stored rows it owns, so the held value
+            // keeps both. An unwritten default owns none.
+            else if (removals is not null && removals.Count > removalsBefore && row is ObjectMemberValue
+                && ActiveScriptContext is { } script
+                && NeoScript.NSGetterEvaluator.HasClassAliases(script, ownership, valueId))
+                removals.Add(valueId);
             if (sessionChildren is not null)
                 StageUnlinkedRemovals(plan, NeoValueOwnership.Session, sessionChildren);
         }

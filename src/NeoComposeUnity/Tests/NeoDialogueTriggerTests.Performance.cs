@@ -99,7 +99,7 @@ namespace NeoCompose.Tests
                 }),
                 ("dialogue-context", "", () =>
                 {
-                    NeoDialogueConditionEvaluator.BuildContext(client, context);
+                    client.ReturnDirectFunctionContext(NeoDialogueConditionEvaluator.RentContext(client, context, null), null);
                     return "";
                 }),
                 ("dialogue-no-variables", "Hello there.", () => DialogueText(client, "text-plain", context)),
@@ -108,17 +108,21 @@ namespace NeoCompose.Tests
                 ("getter-1-replace", "Hello Compass.", () =>
                 {
                     string template = client.Localization.ResolveTextTemplate("text-one-getter");
-                    var ctx = NeoDialogueConditionEvaluator.BuildContext(client, context);
-                    return template.Replace("{A}", GetterText(name, ctx));
+                    var ctx = NeoDialogueConditionEvaluator.RentContext(client, context, null);
+                    string result = template.Replace("{A}", GetterText(name, ctx));
+                    client.ReturnDirectFunctionContext(ctx, result);
+                    return result;
                 }),
                 ("getter-3-replace", "Compass, Compass and Compass.", () =>
                 {
                     string template = client.Localization.ResolveTextTemplate("text-three-getter");
-                    var ctx = NeoDialogueConditionEvaluator.BuildContext(client, context);
-                    return template
+                    var ctx = NeoDialogueConditionEvaluator.RentContext(client, context, null);
+                    string result = template
                         .Replace("{A}", GetterText(name, ctx))
                         .Replace("{B}", GetterText(name, ctx))
                         .Replace("{C}", GetterText(name, ctx));
+                    client.ReturnDirectFunctionContext(ctx, result);
+                    return result;
                 }),
             };
 

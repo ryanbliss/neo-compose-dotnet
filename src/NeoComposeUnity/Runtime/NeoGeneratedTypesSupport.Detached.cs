@@ -911,9 +911,16 @@ namespace NeoCompose.Runtime
                         detached: created);
                     created.constructor = resolved.link.record;
                     if (created.attachedId is not null
-                        && client.TryGetValue(NeoValueOwnership.Session, created.attachedId, out ObjectMemberValue? live))
+                        && client.TryGetConstructedRow(
+                            created.attachedId,
+                            out ObjectMemberValue? live,
+                            out NeoValueOwnership ownership))
                     {
-                        StampDetachedProvenance(created, live!, client);
+                        client.StampLiveConstructionProvenance(
+                            live,
+                            ownership,
+                            created.constructor?.id,
+                            SerializeConstructionProvenanceArgs(client, created.constructor, created.constructorArgs));
                     }
                 }
                 catch
@@ -1041,6 +1048,10 @@ namespace NeoCompose.Runtime
                 {
                     return false;
                 }
+                // The slot's own list, assigned back, stays the list its aliases name.
+                if (TryGetDetachedCollectionOrigin(entries, out var held)
+                    && ReferenceEquals(held!.owner, target) && held.index == index)
+                    return true;
                 var copy = new object?[entries.Length];
                 for (int entry = 0; entry < entries.Length; entry++)
                 {
@@ -1101,11 +1112,13 @@ namespace NeoCompose.Runtime
                 return false;
             }
             ref object? value = ref target.Slot(index);
-            if (value is not List<object?> buffer)
+            if (value is not ListBuffer buffer)
             {
                 buffer = ListBuffers.Rent();
                 if (value is object?[] entries)
                 {
+                    if (target.IsArrayExposed(index))
+                        TryGetDetachedCollectionOrigin(entries, out buffer.origin);
                     NeoScript.NSGetterEvaluator.InvalidateEnumeration(entries);
                     buffer.AddRange(entries);
                 }
@@ -1172,9 +1185,15 @@ namespace NeoCompose.Runtime
         {
             for (int index = 0; index < target.SlotCount; index++)
             {
-                if (target.Slot(index) is List<object?>)
+                if (target.Slot(index) is ListBuffer)
                     DetachedArray(target, index);
             }
+        }
+
+        private sealed class ListBuffer : List<object?>
+        {
+            /// <summary>The slot's origin when a read already handed its list out.</summary>
+            internal DetachedCollectionOrigin? origin;
         }
 
         /// <summary>
@@ -1187,15 +1206,16 @@ namespace NeoCompose.Runtime
             private const int MaxPooledCapacity = 1024;
 
             [ThreadStatic]
-            private static Stack<List<object?>>? free;
+            private static Stack<ListBuffer>? free;
 
-            internal static List<object?> Rent() =>
-                free is { Count: > 0 } ? free.Pop() : new List<object?>();
+            internal static ListBuffer Rent() =>
+                free is { Count: > 0 } ? free.Pop() : new ListBuffer();
 
-            internal static void Return(List<object?> buffer)
+            internal static void Return(ListBuffer buffer)
             {
                 buffer.Clear();
-                free ??= new Stack<List<object?>>();
+                buffer.origin = null;
+                free ??= new Stack<ListBuffer>();
                 if (free.Count < MaxPooled && buffer.Capacity <= MaxPooledCapacity)
                     free.Push(buffer);
             }
@@ -1209,6 +1229,12 @@ namespace NeoCompose.Runtime
         {
             internal readonly NeoScriptObject owner;
             internal readonly int index;
+            /// <summary>
+            /// The list the aliases share once the slot stops holding it: its
+            /// own contents after a replacement, or the field's row after the
+            /// owner attached.
+            /// </summary>
+            internal NSGetterEvaluator.RuntimeListIdentity? released;
 
             internal void Changed()
             {
@@ -1235,7 +1261,16 @@ namespace NeoCompose.Runtime
         internal static bool TryGetDetachedCollectionOrigin(object entries, out DetachedCollectionOrigin? origin)
         {
             if (entries is object?[] array)
-                return DetachedCollectionOrigins.TryGetValue(array, out origin);
+            {
+                if (!DetachedCollectionOrigins.TryGetValue(array, out origin))
+                    return false;
+                if (origin.released is not { } released)
+                    return true;
+                DetachedCollectionOrigins.Remove(array);
+                NSGetterEvaluator.JoinRuntimeList(array, released);
+                origin = null;
+                return false;
+            }
             origin = HashCollectionOrigin(entries);
             return origin is not null;
         }
@@ -1266,7 +1301,9 @@ namespace NeoCompose.Runtime
                 map.origin ??= new DetachedCollectionOrigin(target, index);
             else if (value is RuntimeSet set)
                 set.origin ??= new DetachedCollectionOrigin(target, index);
-            else if (value is object?[] entries && target.MarkArrayExposed(index))
+            else if (value is object?[] entries && target.MarkArrayExposed(index)
+                // A slot the bits cannot track keeps the origin its array has.
+                && (index < 64 || !DetachedCollectionOrigins.TryGetValue(entries, out _)))
             {
                 DetachedCollectionOrigins.AddOrUpdate(entries, new DetachedCollectionOrigin(target, index));
                 // A List slot holds its own copy, first handed out here, so
@@ -1293,9 +1330,11 @@ namespace NeoCompose.Runtime
         /// <summary>The current array of a slot: a List's entries, rebuilt after appends, or a leaf's array.</summary>
         internal static object?[]? DetachedArray(NeoScriptObject target, int index)
         {
-            if (target.Slot(index) is List<object?> buffer)
+            if (target.Slot(index) is ListBuffer buffer)
             {
                 object?[] sealedEntries = SetDetachedArray(target, index, buffer.ToArray());
+                if (buffer.origin is { } origin && target.MarkArrayExposed(index))
+                    DetachedCollectionOrigins.Add(sealedEntries, origin);
                 ListBuffers.Return(buffer);
                 return sealedEntries;
             }
@@ -1553,13 +1592,51 @@ namespace NeoCompose.Runtime
             else if (value is object?[] entries)
             {
                 ReleaseDetachedEntries(entries);
+                if (target.plan.slots[index].kind == DetachedSlotKind.List
+                    && HeldListOrigin(target, index, entries) is { } origin)
+                    ReleaseDetachedList(target, origin, entries);
             }
-            else if (value is List<object?> buffer)
+            else if (value is ListBuffer buffer)
             {
                 ReleaseDetachedEntries(buffer);
+                if (buffer.origin is null && target.client.HasDetachedListCall(target, index))
+                    buffer.origin = new DetachedCollectionOrigin(target, index);
+                if (buffer.origin is { } held)
+                    ReleaseDetachedList(target, held, buffer.ToArray());
                 value = null;
                 ListBuffers.Return(buffer);
             }
+            else if (target.State(index) == NeoScriptObject.DefaultSlot
+                && target.plan.slots[index].kind == DetachedSlotKind.List
+                && target.client.HasDetachedListCall(target, index))
+            {
+                // A literal default list no read has made yet is empty.
+                ReleaseDetachedList(target, new DetachedCollectionOrigin(target, index), new object?[0]);
+            }
+        }
+
+        /// <summary>The origin of a List slot's array when an alias or a running call holds it, or null.</summary>
+        internal static DetachedCollectionOrigin? HeldListOrigin(NeoScriptObject target, int index, object?[] entries)
+        {
+            if (target.IsArrayExposed(index) && TryGetDetachedCollectionOrigin(entries, out var origin))
+                return origin;
+            return target.client.HasDetachedListCall(target, index) ? new DetachedCollectionOrigin(target, index) : null;
+        }
+
+        /// <summary>Leaves a replaced slot's aliases its contents, as one local list.</summary>
+        private static void ReleaseDetachedList(NeoScriptObject target, DetachedCollectionOrigin origin, object?[] entries)
+        {
+            ReleaseDetachedOrigin(target.client, origin, entries);
+            NSGetterEvaluator.NoteCollectionAlias();
+        }
+
+        /// <summary>Joins every array <paramref name="origin"/>'s slot handed out to one list, which the caller may bind to a row.</summary>
+        internal static NSGetterEvaluator.RuntimeListIdentity ReleaseDetachedOrigin(NeoClient client, DetachedCollectionOrigin origin, object?[] entries)
+        {
+            DetachedCollectionOrigins.Remove(entries);
+            client.ReleasedDetachedLists = true;
+            client.KeepCalledDetachedList(origin.owner, origin.index, entries);
+            return origin.released = NSGetterEvaluator.ReleasedRuntimeList(entries);
         }
 
         /// <summary>The row of the List field <paramref name="target"/>'s body last stored <paramref name="value"/> in, or null.</summary>
@@ -1629,7 +1706,12 @@ namespace NeoCompose.Runtime
                 }
                 root.attachedId = rootRow.id;
                 if (aliasContext is not null)
+                {
                     NSGetterEvaluator.RememberAttachedObject(root, rootRow.id, aliasContext);
+                    foreach ((NeoScriptObject value, _) in staging.children)
+                        NSGetterEvaluator.BindExposedCollections(value, aliasContext);
+                    NSGetterEvaluator.BindExposedCollections(root, aliasContext);
+                }
                 return rootRow.id;
             }
             finally
@@ -1643,16 +1725,15 @@ namespace NeoCompose.Runtime
         /// arguments: on a staged row, or with <paramref name="live"/> set, on
         /// the row already in its store.
         /// </summary>
-        private static void StampDetachedProvenance(NeoScriptObject value, ObjectMemberValue row, NeoClient? live = null,
-            List<MemberValue>? stagedRows = null)
+        private static void StampDetachedProvenance(
+            NeoScriptObject value,
+            ObjectMemberValue row,
+            List<MemberValue> stagedRows)
         {
             if (value.constructorArgs is null)
                 return;
             var args = SerializeConstructionProvenanceArgs(value.client, value.constructor, value.constructorArgs, stagedRows);
-            if (live is null)
-                NeoClient.StampConstructionProvenance(row, value.constructor?.id, args);
-            else
-                live.StampLiveConstructionProvenance(row, value.constructor?.id, args);
+            NeoClient.StampConstructionProvenance(row, value.constructor?.id, args);
         }
 
         /// <summary>
@@ -1754,7 +1835,7 @@ namespace NeoCompose.Runtime
                     scope,
                     plan.classId,
                     classPlan: plan.runtimePlan);
-                StampDetachedProvenance(value, row, stagedRows: rows);
+                StampDetachedProvenance(value, row, rows);
                 rows.Add(row);
                 return row;
             }

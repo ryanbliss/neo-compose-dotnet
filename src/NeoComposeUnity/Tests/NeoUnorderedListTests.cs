@@ -351,6 +351,13 @@ namespace NeoCompose.Tests
                 }), scope, ctx);
             }
             Assign(System.Array.Empty<object?>());
+            if (alias)
+            {
+                // The local keeps the membership its field let go of.
+                Assert.AreEqual(1, ((object?[])Eval(pointer)!).Length);
+                pointer = reference;
+                alias = false;
+            }
             CheckCount(0);
             CollectionAssert.IsEmpty(client.GetUnorderedListEntryIds(ItemsListValueId));
             client.SetWritableValue(NeoValueOwnership.Session, new ObjectMemberValue

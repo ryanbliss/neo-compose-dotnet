@@ -1333,7 +1333,7 @@ namespace NeoCompose.Tests
             var child = Obj("placement-trap", new(), "missing-class");
             client.SetWritableValue(NeoValueOwnership.Session, child);
             created.value.value!["Child"] = child.id;
-            Assert.DoesNotThrow(() => client.StampLiveConstructionProvenance(created.value, "carrier-ctor",
+            Assert.DoesNotThrow(() => client.StampLiveConstructionProvenance(created.value, NeoValueOwnership.Session, "carrier-ctor",
                 new Dictionary<string, JToken?> { ["__arg_0__"] = argument }));
             Assert.That(created.value.constructorArgs!["__arg_0__"], Is.EqualTo(argument));
             if (aggregate)
@@ -1376,7 +1376,7 @@ namespace NeoCompose.Tests
                 {
                     ["__arg_0__"] = "h"
                 }));
-            client.StampLiveConstructionProvenance(created.value!, "carrier-ctor",
+            client.StampLiveConstructionProvenance(created.value!, NeoValueOwnership.Session, "carrier-ctor",
                 new Dictionary<string, JToken?> { ["__arg_0__"] = new JValue("h") });
 
             Assert.That(created.value!.constructorArgs!["__arg_0__"]!.Value<string>(), Is.EqualTo("h"));

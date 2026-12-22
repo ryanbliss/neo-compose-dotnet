@@ -1265,9 +1265,18 @@ namespace NeoCompose.Runtime.NeoScript
                 get; set;
             }
 
+            private Action<NeoScriptDebugEvent>? debugSink;
+            private bool hasDebugSink;
+
+            /// <summary>Follows the client's sink, which can change while a pooled context waits, until one is set here.</summary>
             public Action<NeoScriptDebugEvent>? DebugSink
             {
-                get; set;
+                get => hasDebugSink ? debugSink : client.ScriptDebugSink;
+                set
+                {
+                    debugSink = value;
+                    hasDebugSink = true;
+                }
             }
             internal readonly NeoScriptTraceState trace = new();
 
@@ -1293,7 +1302,6 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 this.client = client;
                 Random = client.Random;
-                DebugSink = client.ScriptDebugSink;
                 this.thisValue = thisValue;
                 this.rootValue = rootValue;
                 this.contextValue = contextValue;
@@ -1370,6 +1378,8 @@ namespace NeoCompose.Runtime.NeoScript
                 // setter still pays a write barrier, so skip clear ones.
                 if (contextValue is not null)
                     contextValue = null;
+                if (memoryStore is not null)
+                    memoryStore = null;
                 if (initializerPlacement is not null)
                     initializerPlacement = null;
                 if (initializerGenericEnv is not null)
@@ -1406,6 +1416,12 @@ namespace NeoCompose.Runtime.NeoScript
             /// </summary>
             internal void BindRoot(object? value) => rootValue = value;
             internal void BindThis(object? value) => thisValue = value;
+            internal void BindDialogue(object? receiver, object dialogue, INeoDialogueMemoryStore? memory)
+            {
+                thisValue = receiver;
+                contextValue = dialogue;
+                memoryStore = memory;
+            }
 
             // Only for a newly created direct-call context that no frame has seen.
             internal void BindFunction(IReadOnlyList<string> directCallStack, object? receiver)
@@ -6660,9 +6676,27 @@ namespace NeoCompose.Runtime.NeoScript
             object? entry = RawListEntry(list, keyPointer, scope, ctx, out int index);
             if (entry is not string)
                 return ReadNestedCollectionAlias(entry, ctx);
+            if (TryReadReplacedEntry(list, keyPointer, index, ctx, out object? held))
+                return held;
             if (FindRowReference(list, ctx) is { } listRef)
                 return ReadListEntry(list, listRef, index, entry, ctx);
             return HoldsValues(list) ? entry : ResolveValueIfId(entry, ctx, null, CollectionEntryMember(null, list, ctx));
+        }
+
+        /// <summary>
+        /// Reads an entry of a list the index's own code replaced: the list
+        /// then holds its entries itself, or in another row once stored again.
+        /// </summary>
+        private static bool TryReadReplacedEntry(object?[] list, Pointer keyPointer, int index, Context ctx, out object? value)
+        {
+            value = null;
+            if (!RunsCode(keyPointer) || CurrentList(list, ctx) is not object?[] now || ReferenceEquals(now, list))
+                return false;
+            object? entry = now[ListPosition(now.Length, index)];
+            value = entry is string && FindRowReference(now, ctx) is { } row
+                ? ReadListEntry(now, row, index, entry, ctx)
+                : ReadNestedCollectionAlias(entry, ctx);
+            return true;
         }
 
         private static object? ReadListEntry(object?[] list, RowReference listRef, int index, object entry, Context ctx)
@@ -6756,6 +6790,22 @@ namespace NeoCompose.Runtime.NeoScript
                 return EvalValueLiteral(literal, ctx);
             }
             return null;
+        }
+
+        /// <summary>Whether evaluating <paramref name="pointer"/> can run code that changes a collection.</summary>
+        internal static bool RunsCode(Pointer pointer)
+        {
+            if (pointer is ValuePointer or VariablePointer)
+                return false;
+            return pointer is not OperationPointer { operation: ArithmeticOperation operation } || RunsCode(operation.arithmetic.pointers);
+        }
+
+        internal static bool RunsCode(Pointer[] pointers)
+        {
+            foreach (Pointer pointer in pointers)
+                if (RunsCode(pointer))
+                    return true;
+            return false;
         }
 
         // A selection mutation needs the row id before the read resolves the selection.
@@ -6941,6 +6991,8 @@ namespace NeoCompose.Runtime.NeoScript
                     && ctx.CollectionRowReference(list) is { } listRef
                     && RawListEntry(list, keyOf.keyOf.key, scope, ctx, out int index) is string id)
                 {
+                    if (TryReadReplacedEntry(list, keyOf.keyOf.key, index, ctx, out value))
+                        return null;
                     owner = (listRef.ownership, id);
                     if (ctx.client.PendingScriptWrites is { } held && Answers(held, listRef.ownership, id, read) is { } entry)
                     {
@@ -11668,11 +11720,17 @@ namespace NeoCompose.Runtime.NeoScript
             NeoScriptScope scope,
             Context ctx)
         {
-            var fileId = EvalPointer(info.filePointer, scope, ctx) as string;
-            if (string.IsNullOrEmpty(fileId))
+            if (EvalPointer(info.filePointer, scope, ctx) is not string fileId)
             {
                 throw new NSGetterRuntimeError(
-                    "Slice(index) requires a project image reference.");
+                    "Slice(index) requires a project image reference, but its receiver evaluated to a non-string value.",
+                    NeoErrorContract.NeoArgumentError);
+            }
+            if (fileId.Length == 0)
+            {
+                throw new NSGetterRuntimeError(
+                    "Slice(index) requires a project image reference.",
+                    NeoErrorContract.NeoArgumentError);
             }
             var rawSliceIndex = EvalPointer(info.sliceIndexPointer, scope, ctx);
             if (!TryAsDouble(rawSliceIndex, out double sliceIndex)
@@ -14217,6 +14275,14 @@ namespace NeoCompose.Runtime.NeoScript
             // A directly removed class can move with its original id; references to it stay valid.
             if (!batch.TryGetEntryParent(record.valueOwnership, id, out string? parent) || parent is not null)
                 ctx.client.CommitRemovedScriptReference(record.valueOwnership, id);
+        }
+
+        // Replacing a collection reads it, which commits a held removal of its
+        // owner. The owner's row has to move before the write names it.
+        internal static void ObserveReleasedOwner(object? owner, Context ctx)
+        {
+            if (ctx.client.HoldsScriptReleases && FindRowReference(owner, ctx, observe: false) is { } row)
+                ctx.client.CommitRemovedScriptReference(row.ownership, row.valueId);
         }
 
         internal static string? ValueIdOf(object? value, Context ctx)

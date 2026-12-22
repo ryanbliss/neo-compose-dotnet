@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.103.0] - 2026-12-22
+
+- **Breaking.** Inserting, removing or reordering authored list elements no longer moves saved values between them. An element's defaulted values used to be keyed by its position. They are now keyed by the element's own id. Saves that changed a defaulted value inside a list element of an authored instance need their ids remapped, and the SDK doesn't do that. An element with no authored id, such as one a constructor body adds, is still keyed by position. Values nested in a list, tuple or dictionary that a class default fills in still move with position for one element: the first element that shares that default. Inserting before it, removing it or moving it changes which element that is.
+- Requires `@neocompose/cli` 0.121.0 or later, which exports listener paths with the same ids.
+- Generated tile grids have `SaveContent`, the writable save view of a grid's content. It works on a grid reached through an immutable field, as in `farm.SaveContent.Crop.TrySpawn(cell, new Crop())`. Layers that store in Immutable still refuse writes. `Content` on the read-only interface still returns the read-only view. On the concrete class it is `SaveContent`, and no longer throws when the grid is read-only.
+- `spriteInfo.File` reads the image a sprite was sliced from, so a script can take another slice with `spriteInfo.File.Slice(n)`.
+- A local that holds a field's list, dictionary or set keeps its old contents after the field is assigned another one. It used to follow the field.
+- A collection call whose argument assigns another collection to the same field changes the collection the call named. A list entry assigned through an index whose code grows or replaces the list, as in `list[Grow()] = 7`, is written to the list as it is after that code runs. Reading or writing a field of an entry, as in `items[Replace()].Value`, still reaches the list the expression named when that code replaces it. So does a dictionary write whose key code stores the dictionary in a field.
+- Assigning a list, set or dictionary to a field of an object that the same script removed from a stored collection is no longer lost.
+- A constructor that adds `this` to a list parameter no longer overflows the stack.
+- Dialogue conditions, actions and texts reuse pooled script contexts instead of allocating one for each evaluation.
+- A list element that a class default supplies keeps its values after a script moves it to another slot and the save is loaded again. A write made to it through a local, after its slot is replaced, is saved too.
+- Setting `ScriptDebugSink` also takes effect for functions that already ran.
+
 ## [0.102.4] - 2026-12-22
 
 - A boxed list, dictionary, set or tuple stays usable after its slot is removed or replaced. Scripts can write to it, narrow it with `is`, and store it again.

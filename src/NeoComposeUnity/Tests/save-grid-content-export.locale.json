@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "projectId": "69f8cc69-572c-48d4-a4e9-2e7397a21fc7",
+    "versionId": "version-id",
+    "locale": "en-US",
+    "sourceLocale": null,
+    "formattingSyntax": "smart-format",
+    "values": {
+        "576559e3-b4cb-5a87-9b27-e9335af31f1d": "Farm",
+        "ac6571d4-22c2-51f7-a9ae-b9a35cb34c0d": "Home"
+    }
+}

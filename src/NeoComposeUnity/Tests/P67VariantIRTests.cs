@@ -234,7 +234,7 @@ namespace NeoCompose.Tests
             Assert.Throws<OperationCanceledException>(() => client.PrepareVariantApply(receiver, _ =>
             {
                 client.PublishConstructedSessionRows(new List<MemberValue> { temporary });
-                client.StampLiveConstructionProvenance(temporary, null, arguments);
+                client.StampLiveConstructionProvenance(temporary, NeoValueOwnership.Session, null, arguments);
                 Assert.AreSame(temporary, client.sessionValues[temporary.id]);
                 throw new OperationCanceledException();
             }));

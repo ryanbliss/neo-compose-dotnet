@@ -241,46 +241,56 @@ namespace NeoCompose.Runtime
             internal bool Contains(VirtualExpansionNode root, VirtualExpansionNode node) =>
                 spans[node].start >= spans[root].start && spans[node].start < spans[root].end;
 
+            private VirtualExpansionNode? FirstSource(VirtualExpansionNode root, string source)
+            {
+                if (!sources.TryGetValue(source, out var entries))
+                    return null;
+                var span = spans[root];
+                int low = 0, high = entries.Count;
+                while (low < high)
+                {
+                    int middle = (low + high) / 2;
+                    if (entries[middle].index <= span.start)
+                        low = middle + 1;
+                    else
+                        high = middle;
+                }
+                return low < entries.Count && entries[low].index < span.end ? entries[low].node : null;
+            }
+
             internal VirtualExpansionNode? Resolve(VirtualExpansionNode root, string sourceRootId, string id, NeoChangeListenerEndpoint descriptor)
             {
                 descriptor.Validate();
                 VirtualExpansionNode? first = null;
                 if (descriptor.sourceValueId is { } source)
                 {
-                    if (!sources.TryGetValue(source, out var entries))
+                    first = FirstSource(root, source);
+                    if (first is null)
                         return null;
-                    var span = spans[root];
-                    int low = 0, high = entries.Count;
-                    while (low < high)
-                    {
-                        int middle = (low + high) / 2;
-                        if (entries[middle].index <= span.start)
-                            low = middle + 1;
-                        else
-                            high = middle;
-                    }
-                    if (low >= entries.Count || entries[low].index >= span.end)
-                        return null;
-                    first = entries[low].node;
                     if (VirtualValueId(sourceRootId, source) == id)
                         return first;
                 }
-                if (!byPath.TryGetValue(root.path + descriptor.pathKey.Substring(1), out var node)
+                string basePath = root.path;
+                if (descriptor.anchorValueId is { } anchorId)
+                {
+                    if (FirstSource(root, anchorId) is not { } anchor)
+                        return null;
+                    basePath = anchor.path;
+                }
+                if (!byPath.TryGetValue(basePath + descriptor.pathKey.Substring(1), out var node)
                     || !Contains(root, node) || node.row.sourceValueId != descriptor.sourceValueId)
                     return null;
-                string identity;
                 if (descriptor.sourceValueId is null)
                 {
                     if (!PersistsUnder(node.member.id, descriptor.memberId))
                         return null;
-                    identity = PositionalSourceIdentity(descriptor.memberId, descriptor.pathKey);
                 }
-                else
-                {
-                    if (ReferenceEquals(first, node))
-                        return null;
-                    identity = $"{descriptor.sourceValueId}:{descriptor.pathKey}";
-                }
+                else if (ReferenceEquals(first, node))
+                    return null;
+                string identity = descriptor.sourceValueId ?? PositionPrefix + descriptor.memberId;
+                if (descriptor.anchorValueId is not null)
+                    identity += "@" + descriptor.anchorValueId;
+                identity += ":" + descriptor.pathKey;
                 return VirtualValueId(sourceRootId, identity) == id ? node : null;
             }
         }

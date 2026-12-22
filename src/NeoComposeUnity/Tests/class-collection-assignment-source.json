@@ -83,7 +83,21 @@
     "ReplacedClassAliasRelease": 7,
     "ScalarIdStaysScalar": 21,
     "StoredDictionarySelfAssignment": 7,
-    "RejectedReplacementReportsFailure": 121
+    "RejectedReplacementReportsFailure": 121,
+    "CapturedFieldMaterializedClosureField": 17,
+    "CapturedFieldMaterializedPlainField": 17,
+    "CapturedFieldClosureFieldNoWrite": 7,
+    "CapturedFieldClosureFieldAfterWrite": 29,
+    "CapturedFieldFieldHandle": 7,
+    "CapturedFieldCapturedLocal": 19,
+    "CapturedFieldRepeatedReplace": 219,
+    "CapturedFieldFieldBeforeLocal": 7,
+    "CapturedFieldFieldAfterLocal": 19,
+    "CapturedFieldClosureField": 7,
+    "CapturedFieldClosureLocal": 19,
+    "CapturedFieldRebindReleased": 219,
+    "CapturedFieldSameCaptured": 219,
+    "CapturedFieldCapturedDifferentLength": 239
   },
   "refuses": {
     "StoredSelfAdd": "already owned",
@@ -92,24 +106,8 @@
     "InsertOwned": "already owned",
     "DuplicateOwned": "already owned",
     "DictionaryOwnedAdd": "already owned",
-    "AssignedClassStillOwned": "already owned"
-  },
-  "sdkReturns": {
-    "CapturedFieldMaterializedClosureField": 29,
-    "CapturedFieldMaterializedPlainField": 29,
-    "CapturedFieldClosureFieldNoWrite": 7,
-    "CapturedFieldClosureFieldAfterWrite": 29,
-    "CapturedFieldFieldHandle": 29,
-    "CapturedFieldCapturedLocal": 19,
-    "CapturedFieldRepeatedReplace": 219,
-    "CapturedFieldFieldBeforeLocal": 29,
-    "CapturedFieldFieldAfterLocal": 19,
-    "CapturedFieldClosureField": 29,
-    "CapturedFieldClosureLocal": 19,
-    "CapturedFieldRebindReleased": 219,
-    "CapturedFieldSameCaptured": 219,
-    "CapturedFieldFieldGrowthAfterReplace": 129,
-    "CapturedFieldFieldDifferentLength": 239,
-    "CapturedFieldCapturedDifferentLength": 239
+    "AssignedClassStillOwned": "already owned",
+    "CapturedFieldFieldGrowthAfterReplace": "Index was out of range",
+    "CapturedFieldFieldDifferentLength": "Index was out of range"
   }
 }

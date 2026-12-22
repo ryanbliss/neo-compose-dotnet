@@ -111,7 +111,8 @@ namespace NeoCompose.Runtime
                     OwnerRootId = boundary.OwnerRootId,
                     IncomingAnswers = boundary.IncomingAnswers,
                     Ownership = ownership,
-                    Path = boundary.Path
+                    Path = boundary.Path,
+                    IdentityScope = boundary.IdentityScope
                 };
                 foreach (var field in boundary.Fields)
                     copy.Fields.Add(field.Key, field.Value);
