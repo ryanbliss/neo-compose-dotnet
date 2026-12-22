@@ -32,7 +32,7 @@ namespace NeoCompose.Runtime
         // The entries pending collections gained, by the collection that
         // gained them, or released (null). Their rows don't hold that
         // membership until the batch is prepared.
-        private Dictionary<(NeoValueOwnership ownership, string id), (string? parent, RemovalContext? context)>? entries;
+        private Dictionary<(NeoValueOwnership ownership, string id), (string? parent, object? removal)>? entries;
         // The rows the plan stages since it last handed them off. A read of
         // one of these or of a pending collection must commit first.
         private HashSet<string>? staged;
@@ -315,7 +315,13 @@ namespace NeoCompose.Runtime
             if (!ReferenceEquals(Plan.Resolve(ownership, id), row))
                 return null;
             if (entries?.TryGetValue((ownership, id), out var entry) == true)
-                return entry.context?.Resolve(Plan.Client, row);
+                return entry.removal switch
+                {
+                    RemovalContext context => context.Resolve(Plan.Client, row),
+                    TupleMember tuple when row is ArrayMemberValue => tuple,
+                    ObjectMember box when row.valueType is not null => box,
+                    _ => null,
+                };
             return AttachmentForRow(ownership, id)?.Removal?.Resolve(Plan.Client, row);
         }
 
@@ -912,6 +918,12 @@ namespace NeoCompose.Runtime
             return collection.Row;
         }
 
+        /// <summary>The <see cref="PendingRow(NeoValueOwnership, string)"/> of whichever store holds one.</summary>
+        internal MemberValue? PendingRow(string id) =>
+            HasCollection(id)
+                ? PendingRow(NeoValueOwnership.Session, id) ?? PendingRow(NeoValueOwnership.Save, id) ?? PendingRow(NeoValueOwnership.User, id)
+                : null;
+
         /// <summary>
         /// The pending collections' ids. One may hold an entry no committed
         /// row places yet, beside the one collection the entry last joined.
@@ -1104,15 +1116,17 @@ namespace NeoCompose.Runtime
             Plan.Client.CaptureListenerMove(Plan, ownership, ownership, id, member, parentId);
             ObserveContainer(parentId);
             (releases ??= new()).Add((ownership, id, member, parentId, tombstone));
+            // A tuple or box can own collections an alias still names. Its
+            // member alone finds them; only a collection's type can move.
             SetEntryParent(ownership, id, null, member is ListMember or DictionaryMember && Plan.Resolve(ownership, id) is { } row
-                ? new RemovalContext(Plan, ownership, row, member) : null);
+                ? new RemovalContext(Plan, ownership, row, member) : member);
         }
 
         /// <summary>Records that collection <paramref name="parentId"/> gained entry <paramref name="id"/>.</summary>
         internal void Gain(NeoValueOwnership ownership, string id, string parentId) =>
             SetEntryParent(ownership, id, parentId);
 
-        private void SetEntryParent(NeoValueOwnership ownership, string id, string? parentId, RemovalContext? context = null)
+        private void SetEntryParent(NeoValueOwnership ownership, string id, string? parentId, object? removal = null)
         {
             var key = (ownership, id);
             bool present = (entries ??= new()).TryGetValue(key, out var previous);
@@ -1125,7 +1139,7 @@ namespace NeoCompose.Runtime
                         entries.Remove(key);
                 });
             ObserveContainer(parentId);
-            entries[key] = (parentId, context);
+            entries[key] = (parentId, removal);
         }
 
         /// <summary>Stages every changed collection's row and the entries it released.</summary>
@@ -1213,11 +1227,15 @@ namespace NeoCompose.Runtime
                         // Reading a removed box can create the first handles for
                         // its entries. Revisit only the indexes that read one.
                         HashSet<NSGetterEvaluator.Context>? expanded = null;
+                        List<Action>? refills = null;
                         foreach (var pair in associations)
                             if (Plan.Resolve(ownership, pair.Key) is { valueType: not null } boxed)
                                 foreach (var context in pair.Value.Values)
-                                    if (NSGetterEvaluator.PrepareRemovedBox(boxed, context, ownership, this))
+                                    if (NSGetterEvaluator.PrepareRemovedBox(boxed, context, ownership, this) is { } refill)
+                                    {
                                         (expanded ??= new()).Add(context);
+                                        (refills ??= new()).Add(refill);
+                                    }
                         if (expanded is not null)
                             foreach (var context in expanded)
                                 AssociateAliases(context);
@@ -1229,6 +1247,10 @@ namespace NeoCompose.Runtime
                                 foreach (var context in caches.Values)
                                     NSGetterEvaluator.RetainRemovedCollectionAlias(Plan, context, ownership,
                                         removed[index], members, retained, this);
+                        // A set keys a class entry by its row, which retention moves.
+                        if (refills is not null)
+                            foreach (var refill in refills)
+                                AfterPublication(refill);
                     });
                 }
             }

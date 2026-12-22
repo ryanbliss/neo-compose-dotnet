@@ -4645,8 +4645,11 @@ namespace NeoCompose.Runtime
                 return sourceValueId;
             string copy = PrepareFreshClone(plan, NeoValueOwnership.Session, sourceOwnership, sourceValueId,
                 member, ListenerCopyIntent.ConstructionProjection, retainedRows: retainedRows, kept: kept);
-            if (plan.Resolve(NeoValueOwnership.Session, copy)?.valueType is not null)
+            MemberValue? row = plan.Resolve(NeoValueOwnership.Session, copy);
+            if (row is { valueType: not null })
                 NeoTypeSources.PlaceOwnerless(this, plan, copy);
+            else if (row is { classId: null, typeSource.ValueId: not null })
+                NeoTypeSources.PlaceRetained(this, plan, copy, member);
             return copy;
         }
 

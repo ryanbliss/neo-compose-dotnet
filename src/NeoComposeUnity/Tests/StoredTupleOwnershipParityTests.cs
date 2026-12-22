@@ -24,6 +24,7 @@ namespace NeoCompose.Tests
         private const string Root = "Packages/com.ryanbliss.neocompose/Tests/";
         private const string Fixture = Root + "stored-tuple-ownership-parity-fixture.json";
         private const string Export = Root + "stored-tuple-ownership-parity-export.json";
+        private const string HeldAliasExport = Root + "held-collection-alias-parity-export.json";
 
         [Test]
         public void ReplacedOwnersBoxCanMoveToAStaticOnlyOnce()
@@ -94,6 +95,21 @@ namespace NeoCompose.Tests
             StringAssert.Contains("already owned", error.ToString());
         }
 
+        /// <summary>
+        /// A publication rebuilds the dictionary's rows, so one per write makes the loop quadratic.
+        /// </summary>
+        [Test]
+        public void WritesThroughAHeldDictionaryPublishOnce()
+        {
+            var data = NeoTestExport.ReadShared(HeldAliasExport);
+            using var client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            int publications = 0;
+            client.OnWritableValuesPublished += (_, _) => publications++;
+            var probe = data.classes.Values.Single(type => type.name == "Probe");
+            Assert.That(NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema["GrowHeldDictionary"]).InvokeStatic(), Is.EqualTo(51));
+            Assert.That(publications, Is.LessThan(5));
+        }
+
         public static IEnumerable<TestCaseData> Cases()
         {
             foreach (var (file, export, prefix) in new[]
@@ -106,6 +122,8 @@ namespace NeoCompose.Tests
                 (Root + "abstract-settable-implementations-parity-fixture.json", Root + "abstract-settable-implementations-parity-export.json", "AbstractSettable_"),
                 // neo-compose #2467 and #2468: interface mapping and delegate variance.
                 (Root + "interface-generic-conformance-parity-fixture.json", Root + "interface-generic-conformance-parity-export.json", "InterfaceGenericConformance_"),
+                // SDK #749, #752 and #757: locals and views of collections a script replaces, removes or stores twice.
+                (Root + "held-collection-alias-parity-fixture.json", HeldAliasExport, "HeldCollectionAlias_"),
             })
             {
                 JObject fixture = JObject.Parse(File.ReadAllText(file));

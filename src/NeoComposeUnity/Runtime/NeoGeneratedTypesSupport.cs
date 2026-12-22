@@ -6797,6 +6797,7 @@ namespace NeoCompose.Runtime
             NeoClient client,
             ClassMember placementMember,
             ObjectMemberValue storedRoot,
+            IReadOnlyDictionary<string, TypeBinding>? rootStamp,
             bool declarationOnly = false)
         {
             using var listenerCapture = client.BeginConstructionListeners(onlyIfNeeded: true);
@@ -6807,7 +6808,7 @@ namespace NeoCompose.Runtime
             }
             string classId = placementMember.RowClassId(placementMember.defaultValue.classId);
             IReadOnlyDictionary<string, TypeBinding>? classArguments =
-                client.SlotClassArguments(placementMember, classId, storedRoot.genericBindings);
+                client.SlotClassArguments(placementMember, classId, rootStamp);
             // The placement reads its arguments in its owner's environment.
             IReadOnlyDictionary<string, NeoGenericEnvEntry> genericEnv = classArguments is null
                 ? ResolveRuntimeInstanceEnv(client, classId, null)
@@ -6815,7 +6816,7 @@ namespace NeoCompose.Runtime
                     client,
                     placementMember,
                     placementMember.ownerEnvironment,
-                    storedRoot.genericBindings,
+                    rootStamp,
                     classId);
             RuntimeClassPlan classPlan = ResolveRuntimeClassPlan(
                 client,
@@ -7252,7 +7253,11 @@ namespace NeoCompose.Runtime
                 }
                 if (IsEntryOf(context.client, ownership, reference.ownership, reference.valueId, replacing))
                     return reference.valueId;
-                return NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context);
+                string imported = NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context);
+                // Its row names the old owner until the held batch commits, so a
+                // later use of the value commits it first.
+                Imported(value);
+                return imported;
             }
 
             // A boxed or List/Dictionary whole assignment copies a repeated local

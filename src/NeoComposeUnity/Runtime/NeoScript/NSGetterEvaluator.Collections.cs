@@ -38,7 +38,8 @@ namespace NeoCompose.Runtime.NeoScript
         private static readonly ConditionalWeakTable<object?[], RuntimeListIdentity> runtimeLists = new();
 
         internal static bool IsDetachedCollectionAlias(object? value) =>
-            value is not null && (NeoGeneratedTypesSupport.HashCollectionOrigin(value) is not null
+            value is NeoObjectRecord view ? view.detachedTo is not null
+            : value is not null && (NeoGeneratedTypesSupport.HashCollectionOrigin(value) is not null
                 || detachedCollectionAliases.Find(value) is not null);
 
         internal static void ForgetEnumOptions() => Array.Clear(optionsById, 0, optionsById.Length);
@@ -65,10 +66,13 @@ namespace NeoCompose.Runtime.NeoScript
             // below, and its exact type is one compare.
             if (value.GetType() == typeof(object[]))
                 return ResolveRuntimeCollection(value, (object?[])value, ctx);
-            // A class value aliases no collection: it only settles a held
-            // write. Its type is one compare, where an array test is a call.
+            // A class value only settles a held write, and a stored
+            // dictionary's view knows the local it was let go to. Its type is
+            // one compare, where an array test is a call.
             if (value is NeoObjectRecord or NeoScriptObject)
             {
+                if (value is NeoObjectRecord { detachedTo: { } local })
+                    return RuntimeCollectionOf(local, ctx);
                 NeoClient holder = ctx.client;
                 if (holder.HoldsScriptAliases)
                 {
@@ -85,7 +89,13 @@ namespace NeoCompose.Runtime.NeoScript
             object?[]? array = AsList(value);
             // The concrete types first: an interface test is the slow one.
             if (array is null && value is not (NeoObjectRecord or NeoScriptObject or RuntimeSet or RuntimeDictionary or IDictionary<string, object?>))
+            {
+                // A box keeps its own copy of a collection a held write
+                // removed, once that write publishes.
+                if (value is NeoBox { Payload: { } contents } && ctx.client.HoldsScriptAliases)
+                    ctx.client.CommitRemovedScriptAlias(contents, ctx);
                 return value;
+            }
             return ResolveRuntimeCollection(value, array, ctx);
         }
 
@@ -232,13 +242,15 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     foreach (object alias in aliases)
                     {
-                        if (alias is not (RuntimeSet or object?[] or RuntimeDictionary or Dictionary<string, object?>)
+                        if (alias is not (RuntimeSet or object?[] or IDictionary<string, object?>)
                             || FindRowReference(alias, ctx) is not { } reference
                             || reference.valueId != valueId || reference.ownership != ownership)
                             continue;
                         ctx.rowAliases.Remove(alias, reference);
                         RemoveRowReference(ctx, alias);
-                        if (!ReferenceEquals(alias, outgoing))
+                        if (alias is NeoObjectRecord view)
+                            view.detachedTo = outgoing;
+                        else if (!ReferenceEquals(alias, outgoing))
                             detachedCollectionAliases.AddOrUpdate(alias, outgoing);
                     }
                     // Mark the canonical local too: evaluating a captured alias

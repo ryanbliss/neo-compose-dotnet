@@ -5115,6 +5115,11 @@ namespace NeoCompose.Runtime
                 throw new NSGetterRuntimeError($"Missing receiver row '{receiverRowId}'.");
             }
 
+            // A value a script took out of a Save slot lives in Session until
+            // it's stored again. The read above settled a held move.
+            if (receiverOwnership != ownership)
+                ownership = client.ConstructionOwnership(ownership, receiverRowId);
+
             if (row is not ObjectMemberValue { classId.Length: > 0 })
             {
                 if (declared == null)
