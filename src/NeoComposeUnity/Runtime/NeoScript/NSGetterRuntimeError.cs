@@ -44,7 +44,8 @@ namespace NeoCompose.Runtime.NeoScript
         /// A text read named the variable that failed. Texts that read that
         /// text pass the error on as it is. The wrappers a failure passes on
         /// its way out of a read copy the mark: an evaluator frame, a native
-        /// reentry, a sort comparison and an action listener. A static
+        /// reentry, a sort comparison, an action listener and a host error
+        /// that holds the failure, such as a sparse replay's. A static
         /// construction's failure does not, because the client keeps it and
         /// throws it again, and neither does the error this one wraps.
         /// </summary>
@@ -72,6 +73,11 @@ namespace NeoCompose.Runtime.NeoScript
             else
             {
                 Payload = new NeoScriptErrorPayload(NeoErrorContract.NeoInvalidOperationError, message);
+                // A replay reports a script failure as a host error that holds it.
+                System.Exception? cause = innerException.InnerException;
+                while (cause is not null and not NSGetterRuntimeError)
+                    cause = cause.InnerException;
+                NamedByText = cause is NSGetterRuntimeError { NamedByText: true };
             }
             if (innerException.Data.Contains("neoScriptFrames"))
                 Data["neoScriptFrames"] = innerException.Data["neoScriptFrames"];

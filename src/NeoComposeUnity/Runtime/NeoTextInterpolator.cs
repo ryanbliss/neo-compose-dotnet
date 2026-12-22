@@ -159,7 +159,7 @@ namespace NeoCompose.Runtime
             finally
             {
                 // Ending the capture hands what the read got through, failed
-                // or not, to the enclosing one. A failed read keeps nothing.
+                // or not, to the enclosing one.
                 memo.Remember(client, key, row.id, revision, owner, ownerId, ownerOwnership, result, client.EndGetterReadCapture(enclosing), kept);
             }
             return result;
@@ -968,9 +968,14 @@ namespace NeoCompose.Runtime
             NeoClient.GetterCaptureFrame capture,
             NeoKeptText? retired)
         {
+            // A failed read keeps only what it read, so a watch hears the
+            // change that lets it succeed.
             if (result is null)
             {
-                client.RecycleGetterCapture(capture);
+                if (client.CanMemoizeGetters)
+                    client.MemoizeGetterReads(key, capture);
+                else
+                    client.RecycleGetterCapture(capture);
                 return;
             }
             NeoKeptText text;

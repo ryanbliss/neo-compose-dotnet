@@ -359,6 +359,20 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void MemberTextVariables_AHostErrorKeepsTheMarkOfTheFailureItHolds()
+        {
+            // A sparse instance's replay reports a failure this way.
+            var named = NeoTextInterpolator.Named(new NSGetterRuntimeError("named"));
+            var replay = new InvalidOperationException("replay", named);
+            Assert.IsTrue(new NSGetterRuntimeError("read", replay).NamedByText);
+            Assert.IsTrue(new NSGetterRuntimeError("read", new InvalidOperationException("outer replay", replay)).NamedByText);
+
+            // An error that dropped the mark on purpose hides the one it wraps.
+            var kept = new NSGetterRuntimeError("static construction", NeoErrorContract.NeoInvalidOperationError, named);
+            Assert.IsFalse(new NSGetterRuntimeError("read", new InvalidOperationException("replay", kept)).NamedByText);
+        }
+
+        [Test]
         public void MemberTextVariables_FailureMatchesACatchOfItsClass()
         {
             using var client = MemberTemplateClient(out _, withErrorClasses: true);
@@ -738,6 +752,148 @@ namespace NeoCompose.Tests
 
             Assert.AreSame(shout, changed, "Score is read by the text the getter read");
             Assert.AreEqual("Hi Lotus, score 8.", shout.Compute("v-template-root").value);
+        }
+
+        [Test]
+        public void MemberTextVariables_AChangeTellsTheListenersOfTheText()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets);
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            var greeting = node.Get<NeoMemberString>("Greeting");
+            var heard = new List<string?>();
+            void Hear(NeoMember changed)
+            {
+                Assert.AreSame(greeting, changed);
+                heard.Add(greeting.Text);
+            }
+
+            // Nothing has read the text yet.
+            greeting.OnChanged += Hear;
+            SetScore(8);
+            SetScore(9);
+            client.InvalidateGetterMemoForRow("v-template-nick");
+            CollectionAssert.AreEqual(new[] { "Hi Lotus, score 8.", "Hi Lotus, score 9." }, heard);
+
+            greeting.OnChanged -= Hear;
+            Assert.IsFalse(client.WatchesGetters("v-template-root"), "no listener, no watch");
+            SetScore(10);
+            Assert.AreEqual(2, heard.Count);
+
+            greeting.OnChanged += Hear;
+            greeting.Dispose();
+            Assert.IsFalse(client.WatchesGetters("v-template-root"), "a disposed text is not watched");
+            greeting.OnChanged -= Hear;
+            greeting.OnChanged += Hear;
+            Assert.IsFalse(client.WatchesGetters("v-template-root"), "nor is one listened to after it");
+
+            void SetScore(double score)
+            {
+                ((NumberMemberValue)client.values["v-template-score"]).value = score;
+                client.InvalidateGetterMemoForRow("v-template-score");
+            }
+        }
+
+        [Test]
+        public void MemberTextVariables_AChangeTellsTheViewsThatWatchTheField()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets);
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            using var view = new TemplateView(client, node);
+            var greetings = new List<string?>();
+            var titles = new List<string?>();
+            using IDisposable greeting = view.Watch("Greeting", greetings.Add);
+            using IDisposable title = view.Watch("Title", titles.Add);
+
+            ((NumberMemberValue)client.values["v-template-score"]).value = 8;
+            client.InvalidateGetterMemoForRow("v-template-score");
+            CollectionAssert.AreEqual(new[] { "Hi Lotus, score 8." }, greetings);
+            // A text that fills the same skips the view, as an equal getter does.
+            client.InvalidateGetterMemoForRow("v-template-score");
+            Assert.AreEqual(1, greetings.Count);
+            Assert.IsEmpty(titles, "Title doesn't read Score");
+
+            ((StringMemberValue)client.values["v-template-name"]).neoLocalizationMode = NeoStringLocalizationMode.Literal;
+            ((StringMemberValue)client.values["v-template-name"]).value = "Rose";
+            client.InvalidateGetterMemoForRow("v-template-name");
+            Assert.AreEqual("Hi Rose, score 8.", greetings[^1]);
+            CollectionAssert.AreEqual(new[] { "Title Rose" }, titles);
+        }
+
+        [Test]
+        public void MemberTextVariables_AChangeTellsOnlyTheOwnerThatReadIt()
+        {
+            using var client = MemberTemplateClient(out _);
+            var leaf = ClassReference(client, "m-ref-leaf", "v-node-leaf").Get<NeoMemberString>("Label");
+            var middle = ClassReference(client, "m-ref-middle", "v-node-middle").Get<NeoMemberString>("Label");
+            Assert.AreSame(leaf.value, middle.value, "both instances read Label's one row");
+            int leafChanges = 0;
+            int middleChanges = 0;
+            leaf.OnChanged += _ => leafChanges++;
+            middle.OnChanged += _ => middleChanges++;
+
+            ((StringMemberValue)client.values["v-node-name-leaf"]).value = "Bud";
+            client.InvalidateGetterMemoForRow("v-node-name-leaf");
+
+            Assert.AreEqual((1, 0), (leafChanges, middleChanges));
+            Assert.AreEqual("Label Bud", leaf.Text);
+        }
+
+        [Test]
+        public void MemberTextVariables_AListenerHearsAFailedTextRecover()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets);
+            var broken = ((NeoMemberClass)NeoMember.Create(client, assets, "v-template-root")).Get<NeoMemberString>("Broken");
+            string? heard = null;
+            broken.OnChanged += _ => heard = broken.Text;
+            Assert.Throws<NSGetterRuntimeError>(() => _ = broken.Text);
+
+            ((StringMemberValue)client.values["v-template-nick"]).value = "Nico";
+            client.InvalidateGetterMemoForRow("v-template-nick");
+
+            Assert.AreEqual("Broken Nico", heard);
+        }
+
+        [Test]
+        public void MemberTextVariables_AListenerHearsAStaticText()
+        {
+            using var client = MemberTemplateClient(out _);
+            Assert.IsTrue(client.TryGetMember("m-template-motto", out Member? member));
+            var motto = (NeoMemberString)NeoMember.Create(client, member!, null);
+            string? heard = null;
+            motto.OnChanged += _ => heard = motto.Text;
+
+            ((NumberMemberValue)client.values["v-template-score"]).value = 8;
+            client.InvalidateGetterMemoForRow("v-template-score");
+
+            Assert.AreEqual("Motto 8", heard);
+        }
+
+        [Test]
+        public void MemberTextVariables_AWrittenTextStopsHearingItsVariables()
+        {
+            using var client = MemberTemplateClient(out _);
+            Assert.IsTrue(client.TryGetMember("m-template-session", out Member? session));
+            var node = (NeoMemberClassWritable)NeoMember.CreateWritable(client, session!, "v-template-root", NeoValueOwnership.Session);
+            var greeting = node.Get<NeoMemberStringWritable>("Greeting");
+            var heard = new List<string?>();
+            greeting.OnChanged += _ => heard.Add(greeting.Text);
+
+            node.Get<NeoMemberIntWritable>("Score").Set(8);
+            CollectionAssert.AreEqual(new[] { "Hi Lotus, score 8." }, heard);
+            greeting.Set("Hello");
+            node.Get<NeoMemberIntWritable>("Score").Set(9);
+            CollectionAssert.AreEqual(new[] { "Hi Lotus, score 8.", "Hello" }, heard);
+            greeting.ClearOverride();
+            node.Get<NeoMemberIntWritable>("Score").Set(10);
+            CollectionAssert.AreEqual(new[] { "Hi Lotus, score 8.", "Hello", "Hi Lotus, score 9.", "Hi Lotus, score 10." }, heard);
+        }
+
+        private sealed class TemplateView : NeoGeneratedClassValue
+        {
+            internal TemplateView(NeoClient client, NeoMemberClass node) : base(client, node, "class-template", false, node.ownership) { }
+
+            internal IDisposable Watch(string key, Action<string?> handler) => WatchField(
+                new NeoField<string?>(key), (value, _) => handler(value), () => node.Get<NeoMemberString>(key).Text);
         }
 
         [Test]

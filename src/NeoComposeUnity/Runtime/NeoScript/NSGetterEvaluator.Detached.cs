@@ -60,7 +60,7 @@ namespace NeoCompose.Runtime.NeoScript
             catch (Exception error)
                 when (error is InvalidOperationException || error is ArgumentException)
             {
-                throw new NSGetterRuntimeError($"Class constructor failed: {error.Message}");
+                throw new NSGetterRuntimeError($"Class constructor failed: {error.Message}", error);
             }
             if (live)
                 tracker.RegisterSessionRoot(root.client, rootId);

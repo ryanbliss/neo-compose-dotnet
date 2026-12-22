@@ -22,6 +22,7 @@ namespace NeoCompose.Runtime
         private Dictionary<string, MergedSchemaEntry>? surfaceByKeyIgnoreCase;
         private HashSet<string>? ancestorIds;
         private Dictionary<string, string>? keysByMemberId;
+        private string[]? templatedKeys;
         internal ClassMember? LastUnplacedMember;
         private string? generatedClassId;
         private int typeRevision;
@@ -86,6 +87,23 @@ namespace NeoCompose.Runtime
                         keysByMemberId.TryAdd(member.id, entry.schemaKey);
             }
             return keysByMemberId.GetValueOrDefault(memberId);
+        }
+
+        /// <summary>The keys of the string fields that declare text variables, usually none.</summary>
+        internal string[] TemplatedKeys
+        {
+            get
+            {
+                if (templatedKeys is null)
+                {
+                    List<string>? keys = null;
+                    foreach (var entry in Surface)
+                        if (entry.member is StringMember { textVariables: not null })
+                            (keys ??= new()).Add(entry.schemaKey);
+                    templatedKeys = keys?.ToArray() ?? System.Array.Empty<string>();
+                }
+                return templatedKeys;
+            }
         }
 
         // A closed named class fixes these types for every instance. Open
