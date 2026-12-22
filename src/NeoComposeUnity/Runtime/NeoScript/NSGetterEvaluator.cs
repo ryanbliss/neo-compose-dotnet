@@ -6910,6 +6910,14 @@ namespace NeoCompose.Runtime.NeoScript
                     return member;
                 }
                 value = evaluate ? EvaluateKeyOf(keyOf, receiver, scope, ctx) : null;
+                // A local collection's entry can view a pending dictionary, as a variable can.
+                if (value is NeoObjectRecord { reference: { classId: null } entry }
+                    && ctx.client.PendingScriptWrites is { } held
+                    && Answers(held, entry.ownership, entry.valueId, read) is { } viewed)
+                {
+                    value = null;
+                    return viewed;
+                }
                 return null;
             }
             if (pointer is ReferencePointer reference
@@ -6930,18 +6938,15 @@ namespace NeoCompose.Runtime.NeoScript
             if (pointer is FunctionPointer { function: TupleElementFunction tupleElement })
             {
                 object? raw = EvalTupleElement(tupleElement.info, scope, ctx, refreshCollection: false);
-                // Evaluating the tuple can call a function that commits the held batch.
-                if (ctx.client.PendingScriptWrites is not { } live)
+                // Evaluating the tuple can call a function that commits the
+                // held batch, and so does an element that batch removed.
+                if (raw is not null && ctx.client.CommitRemovedScriptAlias(raw, ctx)
+                    || ctx.client.PendingScriptWrites is not { } live)
                 {
                     value = evaluate ? RuntimeCollection(ReadNestedCollectionAlias(raw, ctx), ctx) : raw;
                     return null;
                 }
                 batch = live;
-                if (raw is not null && ctx.client.CommitRemovedScriptAlias(raw, ctx))
-                {
-                    value = evaluate ? EvalPointer(pointer, scope, ctx) : null;
-                    return null;
-                }
                 if (batch.PendingAttachment(raw, ctx) is { } inserted && Answers(batch, inserted, read))
                 {
                     value = null;
@@ -6960,6 +6965,8 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 RowReference? alias = null;
                 object? raw = scope.ReadVariable(variable, ctx.rowReverseIndex, out bool found, out bool remembered, ref alias);
+                if (raw is NeoObjectRecord { detachedTo: { } local })
+                    raw = local;
                 if (found && raw is not null && ctx.client.CommitRemovedScriptAlias(raw, ctx))
                 {
                     value = evaluate ? EvalPointer(pointer, scope, ctx) : null;
@@ -8205,7 +8212,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsSettled(object? value, Context ctx) =>
-            value is null or double or NeoObjectRecord
+            value is null or double or NeoObjectRecord { detachedTo: null }
             || (value is string or bool or RuntimeTuple or NeoScriptObject { attachedId: null } || IsVectorPayload(value))
                 && !ctx.client.HoldsScriptReleases;
 
@@ -13296,7 +13303,8 @@ namespace NeoCompose.Runtime.NeoScript
                     this.collectionRef = collectionRef;
                     // Publication rebuilds an attached local's hash tables, even
                     // after a Remove. Enumerate its row so a rebuild isn't an Add.
-                    if (collection is RuntimeSet or RuntimeDictionary
+                    // Reading a stored dictionary's row publishes its held writes.
+                    if (collection is RuntimeSet or RuntimeDictionary or NeoObjectRecord
                         && ctx.client.ReadValue(collectionRef.ownership, collectionRef.valueId, ref collectionRef.node) is { } row)
                         collection = TrackAndUnwrap(row, ctx, collectionRef.ownership, collectionRef.member, collectionRef.node);
                 }
@@ -14846,40 +14854,59 @@ namespace NeoCompose.Runtime.NeoScript
             return value?.hasHostReference == true;
         }
 
-        // Resolve box entries before the batch collects aliases. After a
-        // reload, reading these entries can create their first live handles.
-        internal static bool PrepareRemovedBox(MemberValue row, Context ctx, NeoValueOwnership ownership, NeoWriteBatch batch)
+        /// <summary>
+        /// Reads a removed box's entries before the batch collects aliases:
+        /// after a reload, that can create their first live handles. Returns
+        /// the step that gives each holder its own copy, or null without one.
+        /// </summary>
+        internal static Action? PrepareRemovedBox(MemberValue row, Context ctx, NeoValueOwnership ownership, NeoWriteBatch batch)
         {
             if (row.valueType is not { } held || ctx.client.TypeRules.Box(held).Member is not { } member
                 || member is not (ListMember or DictionaryMember))
-                return false;
-            var aliases = new List<object>();
-            ctx.rowAliases.GetInto(ownership, row.id, aliases);
-            object? values = null;
-            foreach (object alias in aliases)
+                return null;
+            var holders = new List<object>();
+            ctx.rowAliases.GetInto(ownership, row.id, holders);
+            holders.RemoveAll(static alias => alias is not NeoBox);
+            // A local the held batch stored has no alias of the row yet.
+            if (batch.AttachmentForRow(ownership, row.id) is { Value: { } inserted } attachment
+                && ReferenceEquals(attachment.Context.rowReverseIndex, ctx.rowReverseIndex))
+                holders.Add(inserted);
+            if (holders.Count == 0)
+                return null;
+            object values = CopiedCollectionContents(TrackAndUnwrap(row, ctx, ownership, member)!, ctx, shallow: true);
+            return () =>
             {
-                if (alias is not NeoBox box)
-                    continue;
-                values ??= CopiedCollectionContents(TrackAndUnwrap(row, ctx, ownership, member)!, ctx);
-                batch.AfterPublication(() =>
+                foreach (object holder in holders)
                 {
-                    if (box.Payload is object?[] origin && values is object?[] entries)
+                    var box = holder as NeoBox;
+                    object? contents = box is null ? holder : box.Payload;
+                    // This commit still refreshes what names the removed row.
+                    if (contents is RuntimeSet or IDictionary<string, object?>)
+                        RemoveRowReference(ctx, contents);
+                    if (contents is object?[] origin && values is object?[] entries)
                     {
                         LinkRuntimeListSnapshot(origin, entries);
-                        box.ReleaseCollection(entries);
+                        box?.ReleaseCollection(entries);
                     }
-                    else if (box.Payload is IDictionary<string, object?> dictionary
+                    else if (contents is IDictionary<string, object?> dictionary
                         && values is IDictionary<string, object?> items)
                     {
                         dictionary.Clear();
                         foreach (var item in items)
                             dictionary.Add(item.Key, item.Value);
                         KeepDerived(dictionary, null, values: true);
-                        box.ReleaseCollection(dictionary);
+                        box?.ReleaseCollection(dictionary);
                     }
-                });
-            }
-            return values is not null;
+                    else if (contents is RuntimeSet set && values is object?[] members)
+                    {
+                        set.Clear();
+                        foreach (object? item in members)
+                            set.Add(RuntimeSetKey(item, set, ctx), item);
+                        KeepDerived(set, null, values: true);
+                        box?.ReleaseCollection(set);
+                    }
+                }
+            };
         }
 
         // A removed owned aggregate survives only through ordinary evaluator aliases.
@@ -14895,6 +14922,9 @@ namespace NeoCompose.Runtime.NeoScript
             if (!HasClassAliases(ctx, ownership, id) && pendingAlias is null)
                 return;
             var row = plan.Resolve(ownership, id);
+            // PrepareRemovedBox gave each holder of a removed box its own copy.
+            if (row?.valueType is not null)
+                return;
             members.TryGetValue(id, out JsonMember? member);
             member ??= pendingAlias?.Member;
             if (row is ObjectMemberValue { classId: { } classId } classRow)
@@ -15349,6 +15379,9 @@ namespace NeoCompose.Runtime.NeoScript
 
             /// <summary>The detached object that attached to this record's row, if one did.</summary>
             internal NeoScriptObject? attachedObject;
+
+            /// <summary>The local dictionary this view follows once its field took another one.</summary>
+            internal object? detachedTo;
             internal ObjectMemberValue Source
             {
                 get; private set;
@@ -16474,6 +16507,10 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 return entries;
             }
+            // Reading a stored dictionary's row publishes its held writes.
+            if (value is NeoObjectRecord && rowRef is not null
+                && ctx.client.ReadValue(rowRef.ownership, rowRef.valueId, ref rowRef.node) is { } row)
+                value = TrackAndUnwrap(row, ctx, rowRef.ownership, rowRef.member, rowRef.node)!;
             var stored = (IDictionary<string, object?>)value;
             var resolved = new Dictionary<string, object?>(stored.Count,
                 stored is Dictionary<string, object?> concrete ? concrete.Comparer : StringComparer.Ordinal);

@@ -675,7 +675,7 @@ namespace NeoCompose.Tests
             });
             Assert.That(client.TryGetMember("override-default", out var member), Is.True);
             var constructed = NeoGeneratedTypesSupport.MaterializeStoredClassMemberDefault(client, (ClassMember)member!,
-                new ObjectMemberValue { id = "default-instance", classId = "owner-class", value = new Dictionary<string, string>() });
+                new ObjectMemberValue { id = "default-instance", classId = "owner-class", value = new Dictionary<string, string>() }, rootStamp: null);
             using var value = new NeoMemberClassWritable(client, "override-default", constructed.value.id, NeoValueOwnership.Session);
             value.Get<NeoMemberIntWritable>("Count").Set(7);
             CollectionAssert.AreEqual(new[] { 7d }, heard);
@@ -765,7 +765,7 @@ namespace NeoCompose.Tests
             });
             client.TryGetMember("child-member", out Member? childMember);
             var constructed = NeoGeneratedTypesSupport.MaterializeStoredClassMemberDefault(client, (ClassMember)childMember!,
-                new ObjectMemberValue { id = "detached", classId = "owner-class", value = new Dictionary<string, string>() });
+                new ObjectMemberValue { id = "detached", classId = "owner-class", value = new Dictionary<string, string>() }, rootStamp: null);
             string ownerId = constructed.value.id;
             Attach("session");
             Write(7);

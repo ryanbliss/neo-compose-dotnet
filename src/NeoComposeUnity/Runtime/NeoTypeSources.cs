@@ -2153,6 +2153,20 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
+        /// Places a row its slot let go of. An entry of a box names the box,
+        /// which goes with it, but its <paramref name="member"/> closes its
+        /// type. A member that names a param still reads the row's source.
+        /// </summary>
+        internal static void PlaceRetained(NeoClient client, NeoWritePlan plan, string rowId, Member member)
+        {
+            Member placement = SchemaMember(client, member);
+            if (Declared(client, placement).namesParam)
+                return;
+            var graph = new PlanGraph(client, plan);
+            Walk(client, graph, RootPosition(client, rowId, placement), graph.Apply);
+        }
+
+        /// <summary>
         /// Places a P75 replay's virtual <paramref name="rows"/> under their
         /// instance <paramref name="root"/>'s stored position. The replay
         /// built them under an ownerless temporary root, whose stamp the
@@ -2522,7 +2536,8 @@ namespace NeoCompose.Runtime
                 this.plan = plan;
             }
 
-            public MemberValueBase? Row(string valueId) => plan.Resolve(valueId);
+            public MemberValueBase? Row(string valueId) =>
+                plan.HeldBy?.PendingRow(valueId) ?? plan.Resolve(valueId);
 
             public IEnumerable<string> UnorderedEntryIds(string containerId)
             {
@@ -2542,6 +2557,13 @@ namespace NeoCompose.Runtime
                 var row = (MemberValue)placed.Row;
                 if (!plan.TryGetOwnership(row.id, out NeoValueOwnership ownership))
                     throw new InvalidOperationException($"Placed row \"{row.id}\" has no store.");
+                // A held batch stages a pending collection's own copy of the row
+                // last, after it may have published the plan's. Place both.
+                if (plan.HeldBy?.Collection(ownership, row.id) is { } pending)
+                {
+                    NeoTypeSources.Apply(placed.Of(pending.Row));
+                    row = plan.Resolve(ownership, row.id)!;
+                }
                 if (!plan.Rows.TryGetValue((ownership, row.id), out MemberValue? staged) || !ReferenceEquals(staged, row))
                 {
                     row = client.CloneRowForWrite(row);

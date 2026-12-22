@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- A script local that held a collection keeps its entries after the collection's field, box or tuple is replaced, removed or cleared, and can be stored again. Writes made earlier in the same script are kept too.
+- Writing by index or key to a list or dictionary taken out of a Save list no longer throws "not save-owned".
+- A local read from a dictionary field follows the local that was stored there once the field is replaced, as a list does.
+- `foreach` over a stored dictionary held in a local now includes the entries added earlier in the script.
+- Adding a local list that another field already owns to an unordered list now fails, as it does in the CLI, instead of storing the list twice. So does using a released list twice in one literal.
+- A closed generic built in one script keeps the entries its fields gained earlier in that script.
+- Replaying a stored instance of a generic class resolves its field types from the arguments the instance was created with.
+
 ## [0.102.2] - 2026-12-21
 
 - Tile layers with a `TileOffset` no longer lose a strip of tiles at the screen edge when the camera crosses a chunk boundary. Unity's automatic chunk culling ignores the tile anchor, so an offset layer now sets manual culling bounds: the offset, plus any padding its render target provider set in `CreateRenderTarget`, plus the overhang of the sprites it uses. Additional sorting-order maps and perimeter maps share those bounds. Layers without an offset keep automatic culling.

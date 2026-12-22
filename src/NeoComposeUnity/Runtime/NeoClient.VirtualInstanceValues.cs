@@ -2052,7 +2052,7 @@ namespace NeoCompose.Runtime
                     if (!DerivesContentFromPlacementDefault(instanceRoot, declaration))
                         declaration.defaultValue = new ObjectMemberValueBase { value = new Dictionary<string, string>() };
                     constructed = NeoGeneratedTypesSupport.MaterializeStoredClassMemberDefault(
-                        this, declaration, instanceRoot, declarationOnly: true);
+                        this, declaration, instanceRoot, rootStamp, declarationOnly: true);
                 }
                 else
                 {
@@ -2301,7 +2301,8 @@ namespace NeoCompose.Runtime
                 return NeoGeneratedTypesSupport.MaterializeStoredClassMemberDefault(
                     this,
                     placementMember!,
-                    root);
+                    root,
+                    replayingVirtualInstanceGenericBindings);
             }
 
             ConstructorRecord? constructor = null;

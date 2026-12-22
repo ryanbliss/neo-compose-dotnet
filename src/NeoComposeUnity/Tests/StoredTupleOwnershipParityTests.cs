@@ -24,6 +24,7 @@ namespace NeoCompose.Tests
         private const string Root = "Packages/com.ryanbliss.neocompose/Tests/";
         private const string Fixture = Root + "stored-tuple-ownership-parity-fixture.json";
         private const string Export = Root + "stored-tuple-ownership-parity-export.json";
+        private const string HeldAliasExport = Root + "held-collection-alias-parity-export.json";
 
         [Test]
         public void ReplacedOwnersBoxCanMoveToAStaticOnlyOnce()
@@ -94,6 +95,36 @@ namespace NeoCompose.Tests
             StringAssert.Contains("already owned", error.ToString());
         }
 
+        /// <summary>
+        /// A publication rebuilds the dictionary's rows, so one per write makes the loop quadratic.
+        /// </summary>
+        [Test]
+        public void WritesThroughAHeldDictionaryPublishOnce() =>
+            Assert.That(PublicationsOf("GrowHeldDictionary", 51), Is.LessThan(5));
+
+        /// <summary>
+        /// Reading a list a held write moved stores the list's new owner,
+        /// once, and not the growing collection that owner is in.
+        /// </summary>
+        [Test]
+        public void ReadsOfAMovedListPublishOnce() =>
+            Assert.That(PublicationsOf("ReadReleasedLists", 100), Is.LessThan(55));
+
+        private static int PublicationsOf(string name, int result)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(HeldAliasExport), assumeCurrentSchema: false);
+            int publications = 0;
+            client.OnWritableValuesPublished += (_, _) => publications++;
+            Assert.That(InvokeProbe(client, name), Is.EqualTo(result));
+            return publications;
+        }
+
+        private static object? InvokeProbe(NeoClient client, string name)
+        {
+            var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
+            return NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name]).InvokeStatic(Array.Empty<object?>());
+        }
+
         public static IEnumerable<TestCaseData> Cases()
         {
             foreach (var (file, export, prefix) in new[]
@@ -106,6 +137,8 @@ namespace NeoCompose.Tests
                 (Root + "abstract-settable-implementations-parity-fixture.json", Root + "abstract-settable-implementations-parity-export.json", "AbstractSettable_"),
                 // neo-compose #2467 and #2468: interface mapping and delegate variance.
                 (Root + "interface-generic-conformance-parity-fixture.json", Root + "interface-generic-conformance-parity-export.json", "InterfaceGenericConformance_"),
+                // SDK #749, #752 and #757: locals and views of collections a script replaces, removes or stores twice.
+                (Root + "held-collection-alias-parity-fixture.json", HeldAliasExport, "HeldCollectionAlias_"),
             })
             {
                 JObject fixture = JObject.Parse(File.ReadAllText(file));
@@ -128,8 +161,7 @@ namespace NeoCompose.Tests
                 if (persists)
                     reloaded ??= NeoTestSaveStack.WriteAndReload(initial, name);
                 NeoClient client = reloaded ?? initial;
-                var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
-                return NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name]).InvokeStatic(Array.Empty<object?>());
+                return InvokeProbe(client, name);
             }
             try
             {
@@ -145,6 +177,13 @@ namespace NeoCompose.Tests
                     Assert.That(Invoke(), Is.EqualTo(211), name);
                 else
                     Assert.That(Invoke(), Is.EqualTo(expected.ToObject<object>()), name);
+                // A function reads its locals from slots once it has run, so
+                // a second run reads them another way.
+                if (export == HeldAliasExport)
+                {
+                    InvokeProbe(initial, "Reset");
+                    Assert.That(Invoke(), Is.EqualTo(expected.ToObject<object>()), name + " again");
+                }
             }
             finally
             {

@@ -1957,8 +1957,10 @@ namespace NeoCompose.Runtime
             HashSet<string> visited = RentIdSet();
             try
             {
-                foreach (var root in roots)
-                    StageOwnedRemoval(plan, ownership, root.valueId, root.member, false, visited, null, removals);
+                // A held batch can release rows it hasn't published.
+                using (ReadCandidate(plan))
+                    foreach (var root in roots)
+                        StageOwnedRemoval(plan, ownership, root.valueId, root.member, false, visited, null, removals);
                 RemoveUnreachable(plan, ownership, removals, beforeRemovals);
             }
             finally
