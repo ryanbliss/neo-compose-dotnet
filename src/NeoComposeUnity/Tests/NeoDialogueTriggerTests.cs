@@ -2635,20 +2635,7 @@ namespace NeoCompose.Tests
                         createdAt = Now,
                         updatedAt = Now,
                     },
-                    ["member-deferred-score"] = new FunctionMember
-                    {
-                        id = "member-deferred-score",
-                        projectId = ProjectId,
-                        name = "DeferredScore",
-                        kind = MemberKind.Function,
-                        Requirement = NeoMemberRequirementKind.Optional,
-                        returnTypeInfo = IntTypeInfo(),
-                        argumentTypes = new FunctionArgumentTypeInfo[0],
-                        Dispatch = NeoFunctionDispatchKind.Asynchronous,
-                        createdAt = Now,
-                        updatedAt = Now,
-                        Modifier = NeoMemberModifierKind.Static,
-                    },
+                    ["member-deferred-score"] = DeferredScoreMember(),
                 },
                 values = new Dictionary<string, MemberValue>
                 {
@@ -4276,6 +4263,34 @@ namespace NeoCompose.Tests
             });
         }
 
+        private static FunctionMember DeferredScoreMember() => new FunctionMember
+        {
+            id = "member-deferred-score",
+            projectId = ProjectId,
+            name = "DeferredScore",
+            kind = MemberKind.Function,
+            Requirement = NeoMemberRequirementKind.Optional,
+            returnTypeInfo = IntTypeInfo(),
+            argumentTypes = new FunctionArgumentTypeInfo[0],
+            Dispatch = NeoFunctionDispatchKind.Asynchronous,
+            createdAt = Now,
+            updatedAt = Now,
+            Modifier = NeoMemberModifierKind.Static,
+        };
+
+        private static CallFunctionPointer DeferredScoreCall() => new CallFunctionPointer
+        {
+            type = PointerKind.CallFunction,
+            memberId = "member-deferred-score",
+            receiver = new CallReceiver
+            {
+                kind = CallReceiverKind.Static,
+                memberId = "member-deferred-score",
+            },
+            args = new Pointer[0],
+            callSiteId = "deferred-score",
+        };
+
         private static FunctionWithReturnType DeferredScoreAction()
         {
             return ActionFunction(new Instruction[]
@@ -4287,18 +4302,7 @@ namespace NeoCompose.Tests
                     {
                         id = "score",
                         typeInfo = IntTypeInfo(),
-                        pointer = new CallFunctionPointer
-                        {
-                            type = PointerKind.CallFunction,
-                            memberId = "member-deferred-score",
-                            receiver = new CallReceiver
-                            {
-                                kind = CallReceiverKind.Static,
-                                memberId = "member-deferred-score",
-                            },
-                            args = new Pointer[0],
-                            callSiteId = "deferred-score",
-                        },
+                        pointer = DeferredScoreCall(),
                     },
                 },
                 new AssignInstruction
