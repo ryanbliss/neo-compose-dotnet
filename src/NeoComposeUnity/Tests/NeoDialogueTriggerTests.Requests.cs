@@ -563,6 +563,34 @@ namespace NeoCompose.Tests
             Assert.IsTrue(root.TryTrigger("dialogue-direct"));
         }
 
+        [Test]
+        public void WaitingAtTheLimitGivesTheNextClickAFreshTurn()
+        {
+            using var client = CreateClient();
+            var root = CreateLoggedDialogues(client, out var logger);
+            NeoDialogueTextNode? waiting = null;
+            root.OnTrigger += dialogue =>
+            {
+                if (root.Presented.Count < 16)
+                    dialogue.Dispose();
+                else
+                    dialogue.OnShow += node => waiting = node;
+            };
+            bool accepted = true;
+            void Again()
+            {
+                if (root.Presented.Count < 17)
+                    accepted = root.TryTrigger("dialogue-direct", Again);
+            }
+            Assert.IsTrue(root.TryTrigger("dialogue-direct", Again));
+            Assert.AreEqual(16, root.Presented.Count);
+            Assert.IsNotNull(waiting);
+            waiting!.Next();
+            Assert.IsTrue(accepted);
+            Assert.AreEqual(17, root.Presented.Count);
+            Assert.IsEmpty(logger.Warnings);
+        }
+
         private sealed class GiftRoute : NeoRoutedDialogueGroup
         {
             public GiftRoute(NeoDialoguesBase root) : base(root, "love") { }
@@ -620,6 +648,50 @@ namespace NeoCompose.Tests
             root.LastPresented.Dispose();
             Assert.IsTrue(group.TryTrigger(carrot, carrot));
             Assert.AreEqual("shop-carrot", root.LastPresented.Id);
+        }
+
+        [Test]
+        public void QueuedGiftKeepsItsWinnerAndLinksWhenVisitHistoryChanges()
+        {
+            const string npc = "lookup-value-direct", item = "asset-item-value";
+            using var client = CreateClient(data =>
+            {
+                data.dialogueGroups["byItem"] = new LookupDialogueGroup { id = "byItem", parentDialogueGroupId = "group-lookup" };
+                data.dialogueGroups["love"] = new StandardDialogueGroup { id = "love", parentDialogueGroupId = "byItem" };
+                foreach (var id in new[] { "first", "second" })
+                {
+                    var line = Dialogue(id, id, "love", primaryLinkedValueId: npc, linkedValueIds: new[] { npc, item });
+                    line.triggerNode.dialogueGroupSettings!.route = new[]
+                    {
+                        new DialogueRouteBinding { groupId = "group-lookup", valueId = npc },
+                        new DialogueRouteBinding { groupId = "byItem", valueId = item },
+                    };
+                    line.nodes["text-start"] = TextNode("text-start", id == "first" ? "A Weird carrot!" : "Another carrot!");
+                    data.dialogues.Add(id, line);
+                }
+            });
+            var store = new TestMemoryStore();
+            store.GetOrCreateTestDialogueMemory("second").VisitCount = 1;
+            var root = new TestDialogues(client, memoryStore: store, valueResolver: id => new TestLookupValue(id));
+            var group = new GiftRoute(root);
+            var fan = new TestLookupValue(npc);
+            var carrot = new DerivedTestLookupValue(item);
+            NeoDialogueTextNode? shown = null;
+            root.OnTrigger += dialogue => dialogue.OnShow += node => shown = node;
+
+            Assert.IsTrue(root.TryTrigger("dialogue-direct"));
+            Assert.IsTrue(group.TryTrigger(fan, carrot));
+            Assert.Zero(root.VisitCount("first"));
+            store.GetOrCreateTestDialogueMemory("first").VisitCount = 5;
+            shown!.Next();
+            Assert.AreEqual("first", root.LastPresented.Id);
+            Assert.AreEqual("A Weird carrot!", shown.Text);
+            Assert.AreSame(carrot, root.LastPresented.Context.Trigger);
+            Assert.AreEqual(item, ((TestLookupValue)root.LastPresented.Context.LinkedValues[item]!).valueId);
+            Assert.AreEqual(6, root.VisitCount("first"));
+            shown.Next();
+            Assert.IsTrue(group.TryTrigger(fan, carrot));
+            Assert.AreEqual("second", root.LastPresented.Id);
         }
 
         [TestCase("direct", "dialogue-direct")]
