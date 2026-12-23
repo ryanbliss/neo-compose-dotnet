@@ -1160,6 +1160,7 @@ namespace NeoCompose.Runtime
                 return true;
 
             var next = MemberValueFactory.Create(field, scalar, id, stored.createdAt, NeoTimestamp.Now());
+            next.sourceValueId = stored.sourceValueId;
             next.mapKey = stored.mapKey;
             next.genericBindings = stored.genericBindings;
             string? outer = BeginReporting(key);
