@@ -849,7 +849,44 @@ namespace NeoCompose.Tests
             Set("[icu:n={{neo-var:v-score}}]{n} {{neo-var:v-name}}");
             Assert.AreEqual("7 A{n}B", greeting.Text);
             Set("[icu:n={{neo-var:v-score}}][icu:n={{neo-var:v-name}}]{n}");
-            StringAssert.Contains("duplicate ICU argument", Assert.Throws<NSGetterRuntimeError>(() => _ = greeting.Text)!.Message);
+            string error = Assert.Throws<NSGetterRuntimeError>(() => _ = greeting.Text)!.Message;
+            StringAssert.Contains("duplicate ICU argument", error);
+            StringAssert.Contains("text-greeting", error);
+            StringAssert.Contains("Greeting", error);
+        }
+
+        [Test]
+        public void NamedArguments_UseTheFallbackLanguageAndPreserveEscapes()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets);
+            var field = ((NeoMemberClass)NeoMember.Create(client, assets, "v-template-root")).Get<NeoMemberString>("ScoreLine");
+            client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "en-US", new Dictionary<string, string?>
+            {
+                ["text-score-line"] = @"[icu:n={{neo-var:v-line-score}}]{n:plural:One seed|{n} seeds} \{gold\} {n:N2}"
+            }));
+            client.Localization.SetLocale("fr");
+            Assert.AreEqual("7 seeds {gold} 7.00", field.Text);
+            Assert.AreEqual("0 seeds {gold} 0.00", client.Localization.ResolveText("text-score-line", new Dictionary<string, object?> { ["n"] = 0 }));
+            Assert.AreEqual("7", new NeoSmartFormatLocalizationFormatter().FormatLocalized("zz-ZZ", "{n}", new Dictionary<string, object?> { ["n"] = 7 }));
+        }
+
+        [TestCase(MemberKind.Decimal, "12.5", "12.50")]
+        [TestCase(MemberKind.Int, "", "0.00")]
+        public void NamedArguments_CoerceNumericDisplayValues(MemberKind kind, string display, string expected)
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var line = (StringMember)data.members["m-template-score-line"];
+                var variable = line.textVariables!["v-line-score"];
+                variable.typeInfo = new PrimitiveTypeInfo { type = kind, required = false };
+                variable.getter = ConcatGetter(StringPointer(""), StringPointer(display));
+            });
+            client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "en-US", new Dictionary<string, string?>
+            {
+                ["text-score-line"] = "[icu:n={{neo-var:v-line-score}}]{n:N2}"
+            }));
+            var field = ((NeoMemberClass)NeoMember.Create(client, assets, "v-template-root")).Get<NeoMemberString>("ScoreLine");
+            Assert.AreEqual(expected, field.Text);
         }
 
         [Test]
@@ -861,9 +898,9 @@ namespace NeoCompose.Tests
             Assert.AreEqual("Score 7.", field.Text);
             client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "en-US", new Dictionary<string, string?>
             {
-                ["text-score-line"] = "[icu:n={{neo-var:v-line-score}}]{n:plural:One seed|{} seeds} ({n:N2})"
+                ["text-score-line"] = "[icu:n={{neo-var:v-line-score}}]{n:plural:One seed|{n} seeds} ({n:N0})"
             }));
-            Assert.AreEqual("7 seeds (7.00)", field.Text);
+            Assert.AreEqual("7 seeds (7)", field.Text);
             Assert.AreEqual(field.Text, EvaluateString(client, KeyOf(AssetsRoot(), "ScoreLine")));
             client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "fr", new Dictionary<string, string?>
             {

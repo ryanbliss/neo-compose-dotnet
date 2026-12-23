@@ -4,6 +4,7 @@
 #nullable enable
 
 using System.Collections.Generic;
+using System.Globalization;
 #if UNITY_7000_0_OR_NEWER
 using Unity.SmartStrings;
 #else
@@ -39,11 +40,44 @@ namespace NeoCompose.Runtime
             this.formatter = formatter;
         }
 
+#if !UNITY_7000_0_OR_NEWER
+        private SmartFormatter? namedFormatter;
+#endif
+
+        private static CultureInfo Culture(string locale)
+        {
+            while (true)
+            {
+                try
+                {
+                    return CultureInfo.GetCultureInfo(locale);
+                }
+                catch (CultureNotFoundException)
+                {
+                    int dash = locale.LastIndexOf('-');
+                    if (dash < 0)
+                        return CultureInfo.InvariantCulture;
+                    locale = locale.Substring(0, dash);
+                }
+            }
+        }
+
         internal string FormatLocalized(string locale, string value, IReadOnlyDictionary<string, object?> arguments)
         {
             if (!defaultSyntax)
                 return Format(value, arguments);
-            return formatter!.Format(System.Globalization.CultureInfo.GetCultureInfo(locale), value, arguments);
+            // Named templates use backslash escapes on both engines.
+            // Doubled closing braces can also end two nested selectors.
+#if UNITY_7000_0_OR_NEWER
+            return formatter!.Format(Culture(locale), value, arguments);
+#else
+            if (namedFormatter == null)
+            {
+                namedFormatter = Smart.CreateDefaultSmartFormat();
+                namedFormatter.Parser.UseAlternativeEscapeChar();
+            }
+            return namedFormatter.Format(Culture(locale), value, arguments);
+#endif
         }
 
         public string Format(string value, IReadOnlyDictionary<string, object?>? arguments = null)

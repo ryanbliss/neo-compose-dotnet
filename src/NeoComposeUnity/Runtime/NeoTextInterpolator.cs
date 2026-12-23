@@ -371,6 +371,10 @@ namespace NeoCompose.Runtime
         {
             if (variable.typeInfo is PrimitiveTypeInfo type)
             {
+                if (display.Length == 0 && type.type is MemberKind.Int or MemberKind.Float or MemberKind.Decimal)
+                    return 0;
+                if (type.type == MemberKind.Decimal && decimal.TryParse(display, NumberStyles.Float, CultureInfo.InvariantCulture, out var amount))
+                    return amount;
                 if (type.type == MemberKind.Int && int.TryParse(display, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integer))
                     return integer;
                 if (type.type == MemberKind.Float && float.TryParse(display, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
@@ -482,7 +486,15 @@ namespace NeoCompose.Runtime
             literals.Add(text.Substring(literalStart));
             string[] runs = literals.ToArray();
             TextVariable[] read = slots.ToArray();
-            var arguments = localized ? NeoTextArguments.Parse(text, read.Length) : null;
+            NeoTextArguments? arguments;
+            try
+            {
+                arguments = localized ? NeoTextArguments.Parse(text, read) : null;
+            }
+            catch (FormatException error)
+            {
+                throw Named(new NSGetterRuntimeError($"Text '{textId}' on {ownerKind} '{ownerId}': {error.Message}"));
+            }
             return new NeoTextTemplate(text, runs, read, variables is null || arguments != null ? null : Join(runs, read, variables), arguments);
         }
 
@@ -1115,14 +1127,18 @@ namespace NeoCompose.Runtime
             this.format = format;
         }
 
-        internal static NeoTextArguments? Parse(string source, int slots)
+        internal static NeoTextArguments? Parse(string source, TextVariable[] variables)
         {
+            int slots = variables.Length;
             if (!source.StartsWith(Prefix, StringComparison.Ordinal) || slots == 0)
                 return null;
             var names = new string[slots];
             int cursor = ReadDeclarations(source, names, out int count);
             if (cursor == 0)
                 return null;
+            for (int i = 0; i < count; ++i)
+                if (variables[i].typeInfo is EnumTypeInfo)
+                    throw new FormatException($"Use .ToString() for ICU argument '{names[i]}' to select by enum name across translations.");
             if (count == slots)
                 return new NeoTextArguments(names, slots, source.Substring(cursor));
             var body = new StringBuilder();
@@ -1161,7 +1177,7 @@ namespace NeoCompose.Runtime
                 {
                     string name = source.Substring(start, end - start);
                     if (name.StartsWith("__neo", StringComparison.Ordinal) || !(seen ??= new HashSet<string>(StringComparer.Ordinal)).Add(name))
-                        throw new NSGetterRuntimeError($"Invalid or duplicate ICU argument '{name}'.");
+                        throw new FormatException($"Invalid or duplicate ICU argument '{name}'.");
                     names[index++] = name;
                 }
                 cursor = close + 3;
