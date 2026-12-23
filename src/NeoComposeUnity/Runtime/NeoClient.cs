@@ -165,7 +165,9 @@ namespace NeoCompose.Runtime
         private readonly HashSet<string> reportedAnimationApplySkips =
             new(System.StringComparer.Ordinal);
         private readonly NeoAnimationCoordinator animationCoordinator = new();
-        private readonly HashSet<NeoDialogue> activeDialogues = new();
+        // Constructed once per turn. Usually one entry, with standalone
+        // dialogues in tests sometimes active alongside it.
+        private readonly List<NeoDialogue> activeDialogues = new();
         private readonly HashSet<NeoDeferredFunctionBase> activeDirectDeferredFunctions = new();
         private readonly object activeDirectDeferredFunctionsLock = new();
         private readonly Dictionary<string, NeoResolvedNSFunction> resolvedNSFunctions = new();
@@ -783,11 +785,15 @@ namespace NeoCompose.Runtime
             }
         }
 
-        internal System.IDisposable RegisterDialogue(NeoDialogue dialogue)
+        internal void RegisterDialogue(NeoDialogue dialogue)
         {
             EnsureNotDisposed();
             activeDialogues.Add(dialogue);
-            return new NeoDisposableAction(() => activeDialogues.Remove(dialogue));
+        }
+
+        internal void UnregisterDialogue(NeoDialogue dialogue)
+        {
+            activeDialogues.Remove(dialogue);
         }
 
         protected ProjectData data;
@@ -1213,10 +1219,8 @@ namespace NeoCompose.Runtime
                 liveContentSource = null;
             }
             DialoguesApi?.ClearRequests();
-            foreach (var dialogue in new List<NeoDialogue>(activeDialogues))
-            {
+            foreach (var dialogue in activeDialogues.ToArray())
                 dialogue.DisposeFromClient();
-            }
             activeDialogues.Clear();
             NeoDeferredFunctionBase[] directDeferredFunctions;
             lock (activeDirectDeferredFunctionsLock)
@@ -9641,6 +9645,13 @@ namespace NeoCompose.Runtime
                 UnindexNode(node);
         }
 
+        // Only a committed replacement of an existing scalar can move the
+        // node revision without affecting a generated view's binding. A
+        // partition change or a view leaving the registry also ends reuse.
+        private long scalarReplacements;
+        private long retiredViews;
+        internal long GeneratedViewRevision => NodeRevision - scalarReplacements + retiredViews + ValuePartitionEpoch;
+
         internal bool TryGetGeneratedClassValue(string declarationId, string valueId,
             NeoValueOwnership ownership, [NotNullWhen(true)] out NeoGeneratedClassValue? value) =>
             TryGetGeneratedClassValue(new NeoNodeKey(declarationId, valueId, ownership), out value);
@@ -9794,6 +9805,7 @@ namespace NeoCompose.Runtime
                 if (ReferenceEquals(registry, generatedValuesInternal))
                 {
                     generated.RegistryGeneration++;
+                    retiredViews++;
                     UnindexGeneratedClassValue(generated);
                 }
             }

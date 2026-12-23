@@ -124,6 +124,7 @@ namespace NeoCompose.Runtime
         }
         internal NeoValueOwnership ValueOwnership => node.ownership;
         internal NeoMemberClass BackingNode => node;
+        internal NeoMemberClass? BoundNode => nodeStore;
         internal NeoMemberClassWritable WritableBackingNode => writableNode;
         /// <summary>The store this view's calls write through, as <see cref="InvokeFunction(string, object?[])"/> uses.</summary>
         internal NeoValueOwnership StorageOwnership => InheritedStorageOwnership;

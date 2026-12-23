@@ -19,6 +19,12 @@ namespace NeoCompose.Runtime
         private readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory> readOnlyFactories;
         private readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.WritableClassFactory> writableFactories;
 
+        private NeoGeneratedClassValue? lastLinkedValue;
+        private string? lastLinkedId;
+        private long linkedRevision;
+        private object? linkedSchema;
+        private IReadOnlyDictionary<string, object?>? singleLink;
+
         /// <param name="client">The loaded runtime client the project reads and writes through.</param>
         /// <param name="readOnlyFactories">The generated read-only view factories, by class id.</param>
         /// <param name="writableFactories">The generated writable view factories, by class id.</param>
@@ -76,8 +82,39 @@ namespace NeoCompose.Runtime
         public void RunTransaction(Action transaction) => Client.RunTransaction(transaction);
 
         /// <summary>The generated view of the row <paramref name="valueId"/>, or null when it has none.</summary>
-        internal object? ResolveValue(string valueId) =>
-            NeoGeneratedTypesSupport.ResolveClassValue(Client, valueId, readOnlyFactories, writableFactories);
+        internal object? ResolveValue(string valueId)
+        {
+            // Primary and linked values often identify the same row at
+            // consecutive dialogue nodes. A generated view reads fields live.
+            // Never hide a dependency from a tracked read or reuse an overlay.
+            if (!Client.ReadsUnobserved || !Client.InfersCommittedParents)
+                return NeoGeneratedTypesSupport.ResolveClassValue(Client, valueId, readOnlyFactories, writableFactories);
+            long revision = Client.GeneratedViewRevision;
+            if (lastLinkedValue is { } cached && lastLinkedId == valueId
+                && linkedRevision == revision
+                && ReferenceEquals(linkedSchema, Client.SchemaResolution)
+                && !cached.IsDisposed && !cached.BackingNode.isDisposed)
+                return cached;
+
+            var resolved = NeoGeneratedTypesSupport.ResolveClassValue(Client, valueId, readOnlyFactories, writableFactories);
+            if (resolved is NeoGeneratedClassValue view && view.ValueOwnership == NeoValueOwnership.Asset)
+            {
+                lastLinkedId = valueId;
+                lastLinkedValue = view;
+                linkedRevision = revision;
+                linkedSchema = Client.SchemaResolution;
+                singleLink = null;
+            }
+            return resolved;
+        }
+
+        internal IReadOnlyDictionary<string, object?>? SingleLink(string id, object? value)
+        {
+            if (id != lastLinkedId || value == null || !ReferenceEquals(value, lastLinkedValue))
+                return null;
+            return singleLink ??= new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(
+                new Dictionary<string, object?>(1) { [id] = value });
+        }
 
         public virtual void Dispose() => Client.Dispose();
 

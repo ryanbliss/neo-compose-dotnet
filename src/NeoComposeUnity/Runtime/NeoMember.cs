@@ -78,6 +78,9 @@ namespace NeoCompose.Runtime
         internal NeoValueNode? HeldValueNode(string id) =>
             valueNode is { live: true } node && node.id == id ? node : null;
 
+        internal NeoValueNode? ResolveValueNode(string id) =>
+            HeldValueNode(id) ?? (valueNode = client.ValueNode(id));
+
         // One id per member, so a rowless member's default read allocates none.
         private static readonly Dictionary<string, string> defaultValueIds = new(System.StringComparer.Ordinal);
 

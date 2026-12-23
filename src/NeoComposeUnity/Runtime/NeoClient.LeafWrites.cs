@@ -703,6 +703,8 @@ namespace NeoCompose.Runtime
                 ThrowIfUserWrite(ownership);
                 GetWritableStore(ownership).values[next.id] = next;
                 SyncStoredValueNode(ownership, next, node);
+                if (next is NumberMemberValue or StringMemberValue or BoolMemberValue)
+                    scalarReplacements++;
                 if (ownership == NeoValueOwnership.User)
                     NoteUserRowChanged(next.id, next);
             }

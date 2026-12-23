@@ -1087,6 +1087,9 @@ namespace NeoCompose.Runtime
 
         public void SetStringLiteral(string key, string? value)
         {
+            if (value != null && SurfaceEntry(key)?.member is StringMember member
+                && TrySetBoundScalar(key, member, value))
+                return;
             string? schemaKeyedMemberId = LookupMergedMemberId(key);
             if (schemaKeyedMemberId is null)
             {
@@ -1128,8 +1131,53 @@ namespace NeoCompose.Runtime
             });
         }
 
-        internal void SetSerializedValue(string key, NeoValueWritePayload? setValue) =>
+        internal void SetSerializedValue(string key, NeoValueWritePayload? setValue)
+        {
+            if (setValue?.value is int or string && SurfaceEntry(key)?.member is { } field
+                && (field is IntMember && setValue.value is int || field is StringMember && setValue.value is string)
+                && TrySetBoundScalar(key, field, setValue.value))
+                return;
             SetSerializedValue(key, setValue, placement: false);
+        }
+
+        // A non-null scalar of the declared type needs no reference admission,
+        // payload import or row binding. Only use an already committed child
+        // that still belongs to the field. The ordinary leaf writer retains
+        // the same write checks, invalidations and synchronous notifications.
+        private bool TrySetBoundScalar(string key, Member field, object scalar)
+        {
+            if (client.TracksLeafWrites || !client.ReadsUnobserved || !client.InfersCommittedParents
+                || field.Mutability == NeoMemberMutabilityKind.ReadOnly || client.IsPlacementMember(value, key)
+                || value?.StoredFieldId(key) is not string id || FindChild(key) is not { isDisposed: false } child
+                || child.ResolveValueNode(id) is not { } node)
+                return false;
+            var storage = client.ChildValueOwnership(field, ownership, id);
+            if (storage is not (NeoValueOwnership.Save or NeoValueOwnership.Session)
+                || client.ReadWritableValue(storage, id, ref node) is not { IsRemoved: false, classId: null } stored)
+                return false;
+            AssertContainingClassesCanBeConstructed();
+            if (MemberValueFactory.MatchesLeaf(field, scalar, stored))
+                return true;
+
+            var next = MemberValueFactory.Create(field, scalar, id, stored.createdAt, NeoTimestamp.Now());
+            next.mapKey = stored.mapKey;
+            next.genericBindings = stored.genericBindings;
+            string? outer = BeginReporting(key);
+            try
+            {
+                if (!client.TryWriteLeaf(storage, next, field, "value", node))
+                    return false;
+                if (child.isDisposed)
+                    ReinitializeChildren();
+                if (!ChildBubbledOwnChange(key, child))
+                    NotifyChildChanged(key);
+                return true;
+            }
+            finally
+            {
+                EndReporting(key, outer);
+            }
+        }
 
         /// <summary>
         /// Writes a member that carries a grid placement invariant: an object's

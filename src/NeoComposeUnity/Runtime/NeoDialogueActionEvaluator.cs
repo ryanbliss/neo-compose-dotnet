@@ -31,25 +31,38 @@ namespace NeoCompose.Runtime
                 client,
                 dialogueContext,
                 memoryStore);
-            var scope = new Dictionary<string, object?>
+            var layout = action.scopeLayout ??= new NeoScriptScopeLayout(action);
+            var scope = layout.RentScope();
+            bool completed = false;
+            try
             {
-                ["__this__"] = ctx.thisValue,
-                ["__root__"] = ctx.rootValue,
-                ["__context__"] = ctx.contextValue,
-            };
-            NeoScriptExecutionResult result = NeoScriptExecutor.Execute(
-                client,
-                action,
-                scope,
-                ctx,
-                NeoScriptExecutionOptions.ForDialogue(client, logger),
-                (terminal, _) => NeoScriptExecutor.ValidateStatementTerminal(
-                    terminal,
-                    "Dialogue action"));
-            // A paused action resumes on its context, so it keeps it.
-            if (!result.IsPaused)
-                client.ReturnDirectFunctionContext(ctx, result.ReturnValue);
-            return result;
+                scope["__this__"] = ctx.thisValue;
+                scope["__root__"] = ctx.rootValue;
+                scope["__context__"] = ctx.contextValue;
+                var result = NeoScriptExecutor.Execute(
+                    client,
+                    action,
+                    scope,
+                    ctx,
+                    NeoScriptExecutionOptions.ForDialogue(client, logger),
+                    (terminal, _) => NeoScriptExecutor.ValidateStatementTerminal(
+                        terminal,
+                        "Dialogue action"));
+                if (!result.IsPaused)
+                {
+                    completed = true;
+                    client.ReturnDirectFunctionContext(ctx, result.ReturnValue);
+                }
+                return result;
+            }
+            finally
+            {
+                // A continuation can still own the scope and context.
+                if (completed)
+                    layout.ReturnScope(scope, client);
+                else
+                    layout.AbandonScope(scope);
+            }
         }
     }
 
