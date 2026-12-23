@@ -138,6 +138,22 @@ namespace NeoCompose.Tests
             Assert.That(Invoke(reopened, "Clone"), Is.EqualTo(fixture["persists"]!.Value<string>("Clone")));
         }
 
+        [Test]
+        public void ValuesSavedOnAnArgumentAndItsCloneSurviveAReload()
+        {
+            JObject fixture = JObject.Parse(File.ReadAllText(Root + "cloned-argument-identity-parity-fixture.json"));
+            string export = File.ReadAllText(Root + "cloned-argument-identity-parity-export.json");
+            using NeoClient client = Open(export);
+            Invoke(client, "PairsWrite");
+            string saved = client.SerializeSaveData();
+            foreach (JProperty pair in ((JObject)fixture["levelIds"]!).Properties())
+                foreach (JProperty held in ((JObject)pair.Value).Properties())
+                    StringAssert.Contains($"\"{held.Value.Value<string>()}\"", saved, held.Path);
+
+            using NeoClient reopened = Open(export, saved);
+            Assert.That(Invoke(reopened, "Pairs"), Is.EqualTo(fixture["persists"]!.Value<string>("Pairs")));
+        }
+
         // The web names an overridden field by its default too.
         [Test]
         public void AFieldAVariantOverridesKeepsItsDefaultsId()

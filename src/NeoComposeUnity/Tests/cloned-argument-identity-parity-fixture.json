@@ -1,0 +1,38 @@
+{
+  "source": [
+    "@storage(allowed: .Save) class Rank { public int Level = 1; }",
+    "@storage(allowed: .Save) class Direct(Rank rank) { public Rank Kept = rank; public Rank Copy = rank.Clone(); }",
+    "@storage(allowed: .Save) class Listed(List<Rank> ranks) { public Rank Kept = ranks[0]; public Rank Copy = ranks[0].Clone(); }",
+    "@storage(allowed: .Save) class Same(List<Rank> ranks) { public Rank Kept = ranks[0]; public Rank Copy = Probe.Sample.Clone(); }",
+    "@storage(allowed: .Save) class Built(List<Rank> ranks) { public Rank? Kept = null; public Rank? Copy = null; init { Kept = ranks[0]; Copy = ranks[0].Clone(); } }",
+    "class Probe {",
+    " @storage(allowed: .Save) public static Rank Sample = new();",
+    " @storage(allowed: .Save) public static Direct D = new Direct(Probe.Sample.Clone());",
+    " @storage(allowed: .Save) public static Listed L = new Listed([Probe.Sample.Clone()]);",
+    " @storage(allowed: .Save) public static Same S = new Same([Probe.Sample.Clone()]);",
+    " @storage(allowed: .Save) public static Built B = new Built([Probe.Sample.Clone()]);",
+    " public static void PairsWrite() { D.Kept.Level = 2; D.Copy.Level = 3; L.Kept.Level = 4; L.Copy.Level = 5; S.Kept.Level = 6; S.Copy.Level = 7; B.Kept!.Level = 8; B.Copy!.Level = 9; }",
+    " public static string Pairs() => $\"{D.Kept.Level} {D.Copy.Level} {L.Kept.Level} {L.Copy.Level} {S.Kept.Level} {S.Copy.Level} {B.Kept!.Level} {B.Copy!.Level}\";",
+    "}"
+  ],
+  "returns": {},
+  "persists": { "Pairs": "2 3 4 5 6 7 8 9" },
+  "levelIds": {
+    "Direct": {
+      "kept": "74d85099-d5d6-56ff-81cc-5ba5c1ad8a30",
+      "copy": "deaea2a9-8608-5388-ad91-f42cd6640ade"
+    },
+    "Listed": {
+      "kept": "d5eeae30-5633-5ebc-a787-8be3429fa2b9",
+      "copy": "905a2fc7-3078-5af5-b38b-c0a010a555b2"
+    },
+    "Same": {
+      "kept": "d8c3b79c-0c70-5765-a0f9-e19788e155d9",
+      "copy": "be65cd19-a4dd-57b3-a1e8-9d26f66a49cc"
+    },
+    "Built": {
+      "kept": "047b1d82-b35a-5997-b5fc-90e17d2fb05d",
+      "copy": "ff3d7fa5-c36b-5a94-afba-771482f95563"
+    }
+  }
+}
