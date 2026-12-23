@@ -295,6 +295,7 @@ namespace NeoCompose.Tests
             retargeted.constructorArgs = new Dictionary<string, JToken?> { ["__arg_0__"] = "alternate-payload" };
             retargeted.genericBindings = new Dictionary<string, TypeBinding>(((ObjectMemberValue)data.values["thing-instance"]).genericBindings!);
             ((JObject)incoming["values"]!)[retargeted.id] = JObject.FromObject(retargeted);
+            RemovePayloadName(incoming, thing);
             client.ApplyExternalSaveContent(incoming.ToString());
             Assert.AreEqual(count + 1, client.VirtualConstructionCount);
             Assert.AreEqual("alternate", PayloadName(thing));

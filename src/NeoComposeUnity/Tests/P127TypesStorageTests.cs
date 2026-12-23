@@ -165,7 +165,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void TupleBoxCannotMoveAnOwnedChildToAnotherElement()
+        public void TupleBoxMovesAReplacedChildButNotAnotherSlotsChild()
         {
             using NeoClient client = BuildClient();
             var ctx = new NSGetterEvaluator.Context(client, null, null);
@@ -176,11 +176,17 @@ namespace NeoCompose.Tests
             var first = new object?[] { 1d };
             var second = new object?[] { 2d };
             var fresh = new object?[] { 3d };
-            NeoBox box = Box(first, second);
-            MemberValue previous = StoreCollectionBox(client, ctx, box, "pair-slot");
+            var other = new object?[] { 4d };
+            var added = new object?[] { 5d };
+            StoreCollectionBox(client, ctx, Box(first, second), "pair-slot");
+            string firstId = NSGetterEvaluator.FindRowReference(first, ctx)!.valueId;
+            NeoBox box = Box(added, first);
+            var previous = (ArrayMemberValue)StoreCollectionBox(client, ctx, box, "pair-slot");
+            Assert.That(previous.value![1], Is.EqualTo(firstId));
+            StoreCollectionBox(client, ctx, Box(other, new object?[] { 6d }), "other-slot");
             int count = client.sessionValues.Count;
-            // The first element is prepared before the second refuses a moved child.
-            Assert.That(Assert.Throws<NSGetterRuntimeError>(() => StoreCollectionBox(client, ctx, Box(fresh, first), "pair-slot"))!.Message,
+            // The first element is prepared before the second refuses another slot's child.
+            Assert.That(Assert.Throws<NSGetterRuntimeError>(() => StoreCollectionBox(client, ctx, Box(fresh, other), "pair-slot"))!.Message,
                 Does.Contain("already owned by another slot"));
             Assert.That(client.sessionValues.Count, Is.EqualTo(count));
             Assert.That(NSGetterEvaluator.FindRowReference(fresh, ctx), Is.Null);

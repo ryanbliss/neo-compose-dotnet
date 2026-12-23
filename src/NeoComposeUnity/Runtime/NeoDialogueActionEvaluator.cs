@@ -7431,9 +7431,7 @@ namespace NeoCompose.Runtime
                     return false;
                 client.RequireStoredValue(member, value, script: true);
                 client.RequireStoredValue(member, value, script: true, environment: targetEnv);
-                MemberValue replaced = MemberValueFactory.Create(
-                    member, value, existingId, existing.createdAt, NeoTimestamp.Now());
-                replaced.classId = replaced.valueType is null ? existing.classId : null;
+                MemberValue replaced = ReplacementLeaf(member, value, existingId, existing);
                 if (IsScalarRow(existing) && IsScalarRow(replaced))
                     return client.TryReplaceStoredLeaf(ownership, replaced, member, baseRevision);
                 committedRow = replaced;
@@ -7525,10 +7523,12 @@ namespace NeoCompose.Runtime
                         plan.AfterCommit(() => NSGetterEvaluator.InvalidateCachedCollection(existingId, ownership, ctx));
                         return;
                     }
-                    // The slot lets go of a row another slot holds, which keeps its
-                    // contents, and writes a fresh row as an unbound slot does.
+                    // The slot lets go of a row another slot or the parent's own
+                    // construction holds, which keeps its contents, and writes a
+                    // fresh row as an unbound slot does.
                     bool released = slotWrite == SlotWrite.Release
-                        || (bound && SharesStringRoot(client, existingId));
+                        || (bound && SharesStringRoot(client, existingId))
+                        || (bound && NeoClient.IsConstructorArgument(parent, existingId));
                     if (bound && !released)
                         NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, member, assignedCollection, targetEnv);
                     // P112 §4.1. A collection slot that holds a row keeps it,
@@ -8090,6 +8090,7 @@ namespace NeoCompose.Runtime
         {
             MemberValue next = MemberValueFactory.Create(member, value, id, existing.createdAt, NeoTimestamp.Now());
             next.classId = next.valueType is null ? existing.classId : null;
+            next.sourceValueId = existing.sourceValueId;
             return next;
         }
 

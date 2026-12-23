@@ -596,7 +596,7 @@ namespace NeoCompose.Runtime
             string? mapKey = string.IsNullOrEmpty(next.mapKey) ? previous.mapKey : next.mapKey;
             if (previous.GetType() != next.GetType() || previous.classId != next.classId
                 || previous.containerId != next.containerId || previous.mapKey != mapKey
-                || previous.sourceValueId != next.sourceValueId && !CanClearCopiedSource(previous, next)
+                || previous.sourceValueId != next.sourceValueId
                 || PlacementMayReadLeaf(next))
                 return false;
             next.mapKey = mapKey;
@@ -662,23 +662,12 @@ namespace NeoCompose.Runtime
             return !previous.IsRemoved && previous.GetType() == next.GetType()
                 && previous.classId == next.classId && previous.containerId == next.containerId
                 && previous.mapKey == next.mapKey
-                && (previous.sourceValueId == next.sourceValueId
-                    || stored != null && CommitsLeavesDirectly && CanClearCopiedSource(previous, next)
-                        && !gridInputs.ContainsKey(next.id));
+                && previous.sourceValueId == next.sourceValueId;
         }
 
         internal static bool IsPlainScalar(MemberValue row) =>
             row is NumberMemberValue or BoolMemberValue
             && row is { typeSource: null, genericBindings: null, valueType: null, comparer: null };
-
-        // Assigning a scalar to a copied field drops its source id, just as
-        // StageInPlaceReplacement does. Only a plain, independently stored
-        // row can do so without publishing a replacement to plan listeners.
-        private bool CanClearCopiedSource(MemberValue previous, MemberValue next) =>
-            next.sourceValueId == null && IsPlainScalar(previous) && IsPlainScalar(next)
-            && !hasListenerSources && OnWritableValuesPublished == null && OnWritableValuesChanged == null
-            && !HasLeafMetadata(previous) && !IsSharedValue(next.id)
-            && !virtualFootprintByRoot.ContainsKey(next.id) && !nestedReplayRootsByOwner.ContainsKey(next.id);
 
         /// <summary>The store half of a leaf write: the row, the revision and the getter memo.</summary>
         private void StoreLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node)

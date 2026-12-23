@@ -1160,6 +1160,7 @@ namespace NeoCompose.Runtime
                 return true;
 
             var next = MemberValueFactory.Create(field, scalar, id, stored.createdAt, NeoTimestamp.Now());
+            next.sourceValueId = stored.sourceValueId;
             next.mapKey = stored.mapKey;
             next.genericBindings = stored.genericBindings;
             string? outer = BeginReporting(key);
@@ -1258,6 +1259,11 @@ namespace NeoCompose.Runtime
                     $"Cannot write '{key}' on Class '{member.id}': its effective storage is immutable.");
             }
             bool recordWritable = ownership != NeoValueOwnership.Asset;
+            // The construction replays from its arguments, so a value takes the
+            // place of the one a field holds.
+            if (recordWritable && setValue?.isValueReference != true
+                && NeoClient.IsConstructorArgument(value, existingValueId))
+                existingValueId = null;
             // The plan is built where a write is certain: a scalar write that
             // repeats the stored value returns before it exists.
             NeoWritePlan plan;
@@ -1343,8 +1349,10 @@ namespace NeoCompose.Runtime
                     existingValueId,
                     existing.createdAt,
                     nowIso);
-                // A binding node keeps its stamp; the rest of its placement
-                // is derived again once it is staged.
+                // The row keeps its lineage, which its derived id follows, and
+                // a binding node keeps its stamp. The rest of its placement is
+                // derived again once it is staged.
+                next.sourceValueId = existing.sourceValueId;
                 next.mapKey = existing.mapKey;
                 next.genericBindings = existing.genericBindings;
                 // A leaf replacement with no payload rows stores in place or

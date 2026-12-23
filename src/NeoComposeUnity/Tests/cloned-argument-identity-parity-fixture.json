@@ -1,0 +1,218 @@
+{
+  "source": [
+    "@storage(allowed: .Save) class Rank { public int Level = 1; }",
+    "@storage(allowed: .Save) class Direct(Rank rank) { public Rank Kept = rank; public Rank Copy = rank.Clone(); }",
+    "@storage(allowed: .Save) class Listed(List<Rank> ranks) { public Rank Kept = ranks[0]; public Rank Copy = ranks[0].Clone(); }",
+    "@storage(allowed: .Save) class Same(List<Rank> ranks) { public Rank Kept = ranks[0]; public Rank Copy = Probe.Sample.Clone(); }",
+    "@storage(allowed: .Save) class Built(List<Rank> ranks) { public Rank? Kept = null; public Rank? Copy = null; init { Kept = ranks[0]; Copy = ranks[0].Clone(); } }",
+    "@storage(allowed: .Save) class Keyed(Dictionary<Rank, int> ranks) { public Rank Kept = ranks.Keys[0]; public Rank Copy = ranks.Keys[0].Clone(); }",
+    "@storage(allowed: .Save) class Box { public Rank Rank = new(); public List<Rank> Ranks = []; }",
+    "@storage(allowed: .Save) class Boxed(Box box) { public Box Kept = box; public Box Copy = box.Clone(); }",
+    "@storage(allowed: .Save) class Nested(Box box) { public Box Kept = box; public Rank Copy = box.Ranks[0].Clone(); }",
+    "@storage(allowed: .Save) class Held(List<Rank> ranks) { public List<Rank> Kept = ranks; public Rank Copy = ranks[0].Clone(); }",
+    "@storage(allowed: .Save) class Paired((Rank, int) pair) { public (Rank, int) Kept = pair; public Rank Copy = pair.Item1.Clone(); }",
+    "@storage(allowed: .Save) class Keeper(Rank rank) { public Rank Rank = rank; }",
+    "@storage(allowed: .Save) class Passed(Rank rank) { public Keeper Kept = new Keeper(rank); public Rank Copy = rank.Clone(); }",
+    "@storage(allowed: .Save) class PassedClone(Rank rank) { public Keeper Kept = new Keeper(rank.Clone()); public Rank Copy = rank.Clone(); }",
+    "@storage(allowed: .Save) class Tagged(List<Rank> ranks, string tag) { public Rank Kept = ranks[0]; public Rank Copy = ranks[0].Clone(); public string Tag = tag; }",
+    "@storage(allowed: .Save) class Cleared(Rank rank) { public Rank? Kept = rank; public Rank Copy = rank.Clone(); }",
+    "@storage(allowed: .Save) class Entries(Rank rank) { public List<Rank> Kept = [rank, rank.Clone()]; public Rank Copy = rank.Clone(); }",
+    "@storage(allowed: .Save) class Part(Box box) { public Box Kept = box; public Rank Copy = box.Rank.Clone(); }",
+    "@storage(allowed: .Save) class Leveled(Rank rank) { public int Level = rank.Level; }",
+    "@storage(allowed: .Save) class Unkept(Leveled leveled) { public Leveled Kept = leveled; public Rank Copy = Probe.Sample.Clone(); }",
+    "@storage(allowed: .Save) class HeldInBody(List<Rank> ranks) { public List<Rank> Kept = []; init { Kept = ranks; } }",
+    "@storage(allowed: .Save) class HeldFromField(Box box) { public List<Rank> Kept = box.Ranks; }",
+    "@storage(allowed: .Save) class HeldFromTuple((int, List<Rank>) pair) { public List<Rank> Kept = pair.Item2; }",
+    "@storage(allowed: .Save) class Extended(List<Rank> ranks) { public List<Rank> Kept = ranks; init { Kept.Add(new Rank()); } }",
+    "class Probe {",
+    " @storage(allowed: .Save) public static Rank Sample = new();",
+    " @storage(allowed: .Save) public static Direct D = new Direct(Probe.Sample.Clone());",
+    " @storage(allowed: .Save) public static Listed L = new Listed([Probe.Sample.Clone()]);",
+    " @storage(allowed: .Save) public static Same S = new Same([Probe.Sample.Clone()]);",
+    " @storage(allowed: .Save) public static Built B = new Built([Probe.Sample.Clone()]);",
+    " @storage(allowed: .Save) public static Keyed K = new Keyed({ [Probe.Sample.Clone()]: 1 });",
+    " @storage(allowed: .Save) public static Boxed X = new Boxed(new Box() { Rank = Probe.Sample.Clone() });",
+    " @storage(allowed: .Save) public static Nested N = new Nested(new Box() { Ranks = [Probe.Sample.Clone()] });",
+    " @storage(allowed: .Save) public static Held H = new Held([Probe.Sample.Clone()]);",
+    " @storage(allowed: .Save) public static Paired P = new Paired((Probe.Sample.Clone(), 1));",
+    " @storage(allowed: .Save) public static Passed O = new Passed(Probe.Sample.Clone());",
+    " @storage(allowed: .Save) public static PassedClone C = new PassedClone(Probe.Sample.Clone());",
+    " @storage(allowed: .Save) public static Tagged T = new Tagged([@id(\"5d0c7a52-3f7e-4b1e-9a86-2f6f1f0c9e11\") new Rank()], \"5d0c7a52-3f7e-4b1e-9a86-2f6f1f0c9e11\");",
+    " @storage(allowed: .Save) public static Cleared E = new Cleared(Probe.Sample.Clone());",
+    " @storage(allowed: .Save) public static Entries I = new Entries(Probe.Sample.Clone());",
+    " @storage(allowed: .Save) public static Part R = new Part(new Box());",
+    " @storage(allowed: .Save) public static Held G = new Held([Probe.Sample.Clone(), new Rank()]);",
+    " @storage(allowed: .Save) public static Unkept U = new Unkept(new Leveled(Probe.Sample));",
+    " @storage(allowed: .Save) public static HeldInBody HB = new HeldInBody([new Rank()]);",
+    " @storage(allowed: .Save) public static HeldFromField HF = new HeldFromField(new Box() { Ranks = [new Rank()] });",
+    " @storage(allowed: .Save) public static HeldFromTuple HT = new HeldFromTuple((1, [new Rank()]));",
+    " @storage(allowed: .Save) public static Extended HE = new Extended([new Rank()]);",
+    " public static void PairsWrite() { D.Kept.Level = 2; D.Copy.Level = 3; L.Kept.Level = 4; L.Copy.Level = 5; S.Kept.Level = 6; S.Copy.Level = 7; B.Kept!.Level = 8; B.Copy!.Level = 9; K.Kept.Level = 10; K.Copy.Level = 11; X.Kept.Rank.Level = 12; X.Copy.Rank.Level = 13; N.Kept.Ranks[0].Level = 14; N.Copy.Level = 15; H.Kept[0].Level = 16; H.Copy.Level = 17; P.Kept.Item1.Level = 18; P.Copy.Level = 19; O.Kept.Rank.Level = 20; O.Copy.Level = 21; C.Kept.Rank.Level = 22; C.Copy.Level = 23; }",
+    " public static string Pairs() => $\"{D.Kept.Level} {D.Copy.Level} {L.Kept.Level} {L.Copy.Level} {S.Kept.Level} {S.Copy.Level} {B.Kept!.Level} {B.Copy!.Level} {K.Kept.Level} {K.Copy.Level} {X.Kept.Rank.Level} {X.Copy.Rank.Level} {N.Kept.Ranks[0].Level} {N.Copy.Level} {H.Kept[0].Level} {H.Copy.Level} {P.Kept.Item1.Level} {P.Copy.Level} {O.Kept.Rank.Level} {O.Copy.Level} {C.Kept.Rank.Level} {C.Copy.Level}\";",
+    " public static void ReplacedWrite() { D.Kept = new Rank(); D.Kept.Level = 4; }",
+    " public static string Replaced() => $\"{D.Kept.Level} {D.Copy.Level}\";",
+    " public static void ReplacedBesideCloneWrite() { D.Copy.Level = 7; D.Kept = new Rank(); D.Kept.Level = 4; }",
+    " public static string ReplacedBesideClone() => $\"{D.Kept.Level} {D.Copy.Level}\";",
+    " public static void NulledWrite() { E.Kept = null; }",
+    " public static string Nulled() => $\"{E.Kept?.Level ?? 0} {E.Copy.Level}\";",
+    " public static void NulledBesideCloneWrite() { E.Copy.Level = 7; E.Kept = null; }",
+    " public static string NulledBesideClone() => $\"{E.Kept?.Level ?? 0} {E.Copy.Level}\";",
+    " public static void InsertedBesideCloneWrite() { H.Copy.Level = 7; H.Kept.Insert(0, new Rank()); H.Kept[0].Level = 4; }",
+    " public static string InsertedBesideClone() => $\"{H.Kept.Count} {H.Kept[0].Level} {H.Copy.Level}\";",
+    " public static void RemovedWrite() { G.Kept.RemoveAt(0); }",
+    " public static string Removed() => $\"{G.Kept.Count} {G.Copy.Level}\";",
+    " public static void RemovedBesideCloneWrite() { G.Copy.Level = 7; G.Kept.RemoveAt(0); }",
+    " public static string RemovedBesideClone() => $\"{G.Kept.Count} {G.Copy.Level}\";",
+    " public static void ListReplacedWrite() { H.Kept = [new Rank()]; H.Kept[0].Level = 4; }",
+    " public static string ListReplaced() => $\"{H.Kept[0].Level} {H.Copy.Level}\";",
+    " public static void ListReplacedBesideCloneWrite() { H.Copy.Level = 7; H.Kept = [new Rank()]; H.Kept[0].Level = 4; }",
+    " public static string ListReplacedBesideClone() => $\"{H.Kept[0].Level} {H.Copy.Level}\";",
+    " public static void BoxReplacedWrite() { X.Kept = new Box(); X.Kept.Rank.Level = 4; }",
+    " public static string BoxReplaced() => $\"{X.Kept.Rank.Level} {X.Copy.Rank.Level}\";",
+    " public static void BoxReplacedBesideCloneWrite() { X.Copy.Rank.Level = 7; X.Kept = new Box(); X.Kept.Rank.Level = 4; }",
+    " public static string BoxReplacedBesideClone() => $\"{X.Kept.Rank.Level} {X.Copy.Rank.Level}\";",
+    " public static void EntryInsertedWrite() { I.Kept[1].Level = 5; I.Kept.Insert(0, new Rank()); }",
+    " public static string EntryInserted() => $\"{I.Kept.Count} {I.Kept[2].Level} {I.Copy.Level}\";",
+    " public static void EntryInsertedBesideCloneWrite() { I.Copy.Level = 7; I.Kept[1].Level = 5; I.Kept.Insert(0, new Rank()); }",
+    " public static string EntryInsertedBesideClone() => $\"{I.Kept.Count} {I.Kept[2].Level} {I.Copy.Level}\";",
+    " public static void PartEditedBesideCloneWrite() { R.Copy.Level = 7; R.Kept.Rank.Level = 4; }",
+    " public static string PartEditedBesideClone() => $\"{R.Kept.Rank.Level} {R.Copy.Level}\";",
+    " public static void HeldListsWrite() { HB.Kept[0].Level = 2; HF.Kept[0].Level = 3; HT.Kept[0].Level = 4; HE.Kept[0].Level = 5; HE.Kept[1].Level = 6; }",
+    " public static string HeldLists() => $\"{HB.Kept[0].Level} {HF.Kept[0].Level} {HT.Kept[0].Level} {HE.Kept[0].Level} {HE.Kept[1].Level}\";",
+    "}"
+  ],
+  "returns": {},
+  "persists": {
+    "Pairs": "2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23",
+    "Replaced": "4 1",
+    "ReplacedBesideClone": "4 7",
+    "Nulled": "0 1",
+    "NulledBesideClone": "0 7",
+    "InsertedBesideClone": "2 4 7",
+    "Removed": "1 1",
+    "RemovedBesideClone": "1 7",
+    "ListReplaced": "4 1",
+    "ListReplacedBesideClone": "4 7",
+    "BoxReplaced": "4 1",
+    "BoxReplacedBesideClone": "4 7",
+    "EntryInserted": "3 5 1",
+    "EntryInsertedBesideClone": "3 5 7",
+    "PartEditedBesideClone": "4 7",
+    "HeldLists": "2 3 4 5 6"
+  },
+  "ids": {
+    "Direct": {
+      "Kept": "264b09a8-defa-57f1-8938-833f14ccfb8e",
+      "Kept.Level": "d58d8702-c4c2-506e-a2ea-7c6aaec2b975",
+      "Copy": "e0d390b2-c6b4-549a-97de-796d86bc7001",
+      "Copy.Level": "69a8f2cb-d4b2-5e5f-81a3-6783c650a538"
+    },
+    "Listed": {
+      "Kept": "00b88fff-19c9-5027-8ddf-e2588f47bcdb",
+      "Kept.Level": "d40e967d-0450-5b59-a214-b62212f16355",
+      "Copy": "ba3d06ad-ce49-5442-a968-f56718241756",
+      "Copy.Level": "61c75ceb-d135-513d-acab-796446807b2c"
+    },
+    "Same": {
+      "Kept": "8dbffdb7-d8fa-54ee-9190-f01f97247e4a",
+      "Kept.Level": "6a59df0b-723d-5c13-9eb2-b69573efa5dc",
+      "Copy": "46093262-e814-5714-8d62-24bfc901d403",
+      "Copy.Level": "89e29b54-94f7-5262-802d-9be38bd1cdf2"
+    },
+    "Built": {
+      "Kept": "c0605256-1db3-5943-9bf1-166bb4b505cd",
+      "Kept.Level": "fe4ab9ce-246f-57cc-bdaa-e62fd1782c8b",
+      "Copy": "07a3165d-b9f9-506b-956e-4e4927496a47",
+      "Copy.Level": "7a7dbc53-e870-529a-af42-a82d46675900"
+    },
+    "Keyed": {
+      "Kept": "be4a7ae0-f978-53d6-8163-fa39e3681d84",
+      "Kept.Level": "7b4df7cb-95ca-5e77-a38a-098c29513aac",
+      "Copy": "37c753e6-680e-594f-b2ee-f8ed460257df",
+      "Copy.Level": "7ccc840c-b84a-55ca-8529-cf1f168fce89"
+    },
+    "Boxed": {
+      "Kept.Rank": "6e870a32-264d-5fdc-b99c-5f6b7471a0fc",
+      "Kept.Rank.Level": "410f318e-552e-570c-920b-2ad5b0b1a51f",
+      "Copy": "0ad67dc1-9404-537c-b5db-75663c431b8d",
+      "Copy.Rank": "b88021e2-739e-51c7-9d04-2a865c8250c8",
+      "Copy.Rank.Level": "2b632408-28aa-5c7c-91eb-c43d41ce7400"
+    },
+    "Nested": {
+      "Kept.Ranks.0": "4c49432a-3823-5f1f-80f6-096602b639e4",
+      "Kept.Ranks.0.Level": "2fcf9b1d-5894-5110-859e-471b23ee7451",
+      "Copy": "89a24ef2-87c1-58b6-bc63-e573392640c4",
+      "Copy.Level": "4e8988b6-681d-5b36-9467-8f43e56af7b2"
+    },
+    "Held": {
+      "Kept.0": "a76d854f-f7c5-5cbe-8a30-3aa87c882bd9",
+      "Kept.0.Level": "ff9d88bf-b10c-5502-83d2-cc648ee3397c",
+      "Copy": "182a1818-4061-57f2-9397-24252df0bf9e",
+      "Copy.Level": "f393cc69-1285-5801-9a40-4e1bea793b5d"
+    },
+    "Paired": {
+      "Kept.0": "b7b7ed3d-79f8-5d64-a945-4aff294e2f98",
+      "Kept.0.Level": "2344a711-2ae3-593b-b70f-ffb711ccf7ae",
+      "Copy": "1012cad7-f616-5f52-8a4d-4ea866e33254",
+      "Copy.Level": "35cffc4d-ba3d-5468-935b-b949196f67ee"
+    },
+    "Passed": {
+      "Kept.Rank": "85413d75-90d0-5ea4-91e0-2ddd4a7b8144",
+      "Kept.Rank.Level": "9aa1aece-060d-5891-a159-5cfa60082c8d",
+      "Copy": "c80ffd72-8697-5894-9070-160154e28bf7",
+      "Copy.Level": "a20c7380-b9ba-5bf9-bbc1-fd00da9ba17e"
+    },
+    "PassedClone": {
+      "Kept.Rank": "1587f7f0-45d7-58c1-a254-47409de74ad0",
+      "Kept.Rank.Level": "b806382d-3f59-5410-b4a2-c844a1761033",
+      "Copy": "3a5f06c6-d8d9-5269-b75d-b88762446c61",
+      "Copy.Level": "934fdce6-2d2c-5380-9b12-c6e14ec0e39a"
+    },
+    "Tagged": {
+      "Kept": "5d0c7a52-3f7e-4b1e-9a86-2f6f1f0c9e11",
+      "Kept.Level": "3a14c6db-64d3-5f47-84b7-943db3fd5bdb",
+      "Copy": "63c90dc3-d9f0-5e3b-be00-3769e6dab56b",
+      "Copy.Level": "d479bbb6-fc24-5a37-8afc-9c290594de83"
+    },
+    "Entries": {
+      "Kept.0": "830cff2b-da2e-584e-9cbd-baf2a5feea5f",
+      "Kept.0.Level": "8ba048aa-9500-5c00-b895-bb0d483fb3ce",
+      "Kept.1": "a0e96912-57f6-5daf-a574-a51f43a3f42b",
+      "Kept.1.Level": "9fbe701e-f9c5-5aff-9468-52b936544661",
+      "Copy": "dc2c96b5-6349-5425-a1af-bb1323bb62a1",
+      "Copy.Level": "70b48a06-7c71-5d6d-85ea-79aa8823fa7f"
+    },
+    "Part": {
+      "Kept.Rank": "0c685312-4794-5000-9267-02080ec76b56",
+      "Kept.Rank.Level": "e2de09a7-bf46-5eea-87a3-b7c32a222dde",
+      "Copy": "45cb0447-9ee7-5c9b-9c7b-e1a123288f8f",
+      "Copy.Level": "7d53dffd-4e19-5a0c-8e46-f3949921b27e"
+    },
+    "Unkept": {
+      "Kept": "c0d46895-3b37-5a7e-b0e4-5870c286e5b0",
+      "Copy": "edbde3ff-8a31-5a42-b06a-1eeec0db5795",
+      "Copy.Level": "cf3a7c65-20e0-574b-a30f-6eb1bac9813c"
+    },
+    "HeldInBody": {
+      "Kept": "f1c5a777-2d43-5bde-bbb9-7eb1616063f2",
+      "Kept.0": "43f14fcc-aa36-5c86-bfc7-686012f4a8ee",
+      "Kept.0.Level": "6845a944-d6b4-53a8-853b-6deb917a2a75"
+    },
+    "HeldFromField": {
+      "Kept": "00ed6588-fa84-57ae-9aa6-c16a352d1924",
+      "Kept.0": "e8e29ffd-bda4-5ea3-9f80-001a9e60f232",
+      "Kept.0.Level": "aa51ddeb-50d3-52f9-9bd8-c31b89ce0971"
+    },
+    "HeldFromTuple": {
+      "Kept": "557ed55b-0a64-5036-89ec-f5e37e1a07a1",
+      "Kept.0": "eb04b49f-4a50-550a-a89e-43e0bf7af7d5",
+      "Kept.0.Level": "1d57d41d-52ab-57ed-bef3-53daab7c6405"
+    },
+    "Extended": {
+      "Kept.0": "5a4de378-eb7d-57ca-8646-f39d4198523e",
+      "Kept.0.Level": "09fba88a-2ed8-5bb8-8fbb-5bee8d83de6e",
+      "Kept.1": "3113f45c-1054-5791-b542-26ca6c453299",
+      "Kept.1.Level": "a6750beb-c346-55d5-94ad-7a0e25eba962"
+    }
+  }
+}

@@ -65,6 +65,15 @@ namespace NeoCompose.Runtime
 
         internal void NoteExecutionRoot(string valueId) => executionRootIds.Add(valueId);
 
+        /// <summary>
+        /// Counts an instance as unplaced while its arguments are recorded: no
+        /// slot holds it yet. True when <see cref="EndConstructionRoot"/> has to
+        /// undo it.
+        /// </summary>
+        internal bool BeginConstructionRoot(string valueId) => executionRootIds.Add(valueId);
+
+        internal void EndConstructionRoot(string valueId) => executionRootIds.Remove(valueId);
+
         internal void ForgetExecutionRoots(IEnumerable<string> valueIds)
         {
             foreach (string id in valueIds)

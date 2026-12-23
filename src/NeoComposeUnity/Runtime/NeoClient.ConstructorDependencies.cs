@@ -374,6 +374,10 @@ namespace NeoCompose.Runtime
                 if (!row.constructorArgs!.TryGetValue(ConstructorParameterId(constructor, index), out var token)
                     || ConstructorArgumentRowId(token) is not string argumentId)
                     continue;
+                var written = constructor.argumentTypes[index];
+                bool open = NeoTypeRules.ContainsParameter(written);
+                if (!open && !NeoTypeSources.ConstructorArgumentStoresRow(written))
+                    continue;
                 // Only a runtime-constructed Class root carries a genericBindings
                 // stamp, so a placed generic instance such as ValueWatcher<int>
                 // closes its params through the PLACEMENT that declares it.
@@ -381,15 +385,13 @@ namespace NeoCompose.Runtime
                 // resolves unbound and the walk throws mid-commit.
                 // As the server's constructor-argument ownership walk, with no
                 // owner env.
-                if (env is null && row.typeSource is null && row.genericBindings is null
-                    && !ResolveClassNode(constructor.classId).DeclaresParam)
-                    env = NeoGenericResolution.EmptyEnv;
-                env ??= row.typeSource is not null
-                    ? NeoTypeSources.TypeSourcedClassRowEnv(this, row, constructor.classId)
-                    : NeoGenericResolution.SlotRowEnv(this,
-                        InferConstructedRow(row.id, ancestors) as ClassMember,
-                        null, row.genericBindings, constructor.classId);
-                var parameter = NeoNSFunctionRuntime.ResolveInvocationTypeInfo(this, constructor.argumentTypes[index], env);
+                if (open)
+                    env ??= row.typeSource is not null
+                        ? NeoTypeSources.TypeSourcedClassRowEnv(this, row, constructor.classId)
+                        : NeoGenericResolution.SlotRowEnv(this,
+                            InferConstructedRow(row.id, ancestors) as ClassMember,
+                            null, row.genericBindings, constructor.classId);
+                var parameter = NeoNSFunctionRuntime.ResolveInvocationTypeInfo(this, written, env ?? NeoGenericResolution.EmptyEnv);
                 if (token is JObject)
                 {
                     if (parameter is not ClassTypeInfo variantType || !NeoReferenceTypes.IsVariantClass(this, variantType.classId))

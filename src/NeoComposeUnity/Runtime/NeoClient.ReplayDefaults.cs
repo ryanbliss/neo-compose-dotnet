@@ -41,8 +41,7 @@ namespace NeoCompose.Runtime
             {
                 pending.PendingRow = row;
                 string path = AppendVirtualPath(pending.Owner.Path, "class", "schemaKey", pending.Key);
-                pending.Graph.Bind(row, row.id, path,
-                    pending.Owner.IdentityScope.Child(false, row.sourceValueId, row.sourceValueId ?? string.Empty, path),
+                pending.Graph.Bind(row, row.id, path, pending.Owner.IdentityScope,
                     ChildOwnership(pending.Member, pending.Owner.Ownership), rows);
             }
         }
@@ -65,9 +64,10 @@ namespace NeoCompose.Runtime
             internal ObjectMemberValue Root = null!;
             internal Dictionary<string, string>? RootFields;
             internal string RootPath = null!;
-            internal IdentityScope RootScope;
+            internal IdentityScope RootScope = null!;
             internal NeoValueOwnership RootOwnership;
             private ObjectMemberValue namespaceRoot = null!;
+            internal ConstructorArguments? Arguments;
             private readonly List<DefaultClass> builderSlots = new();
             private int used;
             internal readonly Dictionary<string, MemberValue> TemporaryRows = new(StringComparer.Ordinal);
@@ -137,6 +137,8 @@ namespace NeoCompose.Runtime
                 graph.Root = root;
                 graph.Parent = client.replayDefaultGraph;
                 graph.namespaceRoot = namespaceRoot;
+                graph.Arguments = ConstructorArguments.Of(
+                    client, namespaceRoot, graph.Parent?.Arguments, client.replayingVirtualInstanceAllocatedSessionValueIds);
                 graph.RootPath = rootPath;
                 graph.RootScope = rootScope;
                 graph.RootOwnership = ownership;
@@ -149,7 +151,7 @@ namespace NeoCompose.Runtime
                 internal ObjectMemberValue Row = null!;
                 internal List<MemberValue>? Rows;
                 internal string Path = null!;
-                internal IdentityScope IdentityScope;
+                internal IdentityScope IdentityScope = null!;
                 internal NeoValueOwnership Ownership;
                 internal readonly Dictionary<string, ReplayDefaultMember> Members = new(StringComparer.Ordinal);
                 internal readonly Dictionary<string, DefaultChild> Children = new(StringComparer.Ordinal);
@@ -160,7 +162,7 @@ namespace NeoCompose.Runtime
                     Row = null!;
                     Rows = null;
                     Path = null!;
-                    IdentityScope = default;
+                    IdentityScope = null!;
                     Members.Clear();
                     Children.Clear();
                 }
@@ -245,7 +247,8 @@ namespace NeoCompose.Runtime
                 }
                 projection ??= new ProjectionState(Root);
                 VirtualExpansionNode node = client.IndexVirtualExpansion(namespaceRoot, indexedRow, declaration,
-                    path, projection.ClaimedIds, projection.Hash, projection.Environments, outerScope: builder.IdentityScope);
+                    path, projection.ClaimedIds, projection.Hash, projection.Environments, outerScope: builder.IdentityScope,
+                    arguments: Arguments);
                 NeoValueOwnership ownership = client.ChildOwnership(declaration, builder.Ownership);
                 client.OverlaySparseInstance(projection.Expansion, node, null, ownership, Root);
                 id = node.effectiveId ?? node.virtualId;
@@ -354,6 +357,7 @@ namespace NeoCompose.Runtime
                 Parent = null;
                 Root = null!;
                 namespaceRoot = null!;
+                Arguments = null;
                 logicalRoot = null;
                 RootFields = null;
                 RootPath = null!;

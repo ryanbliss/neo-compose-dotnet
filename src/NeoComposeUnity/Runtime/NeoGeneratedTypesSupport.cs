@@ -5917,14 +5917,23 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Declared constructor for '{resolved.classTypeInfo.classId}' lost its root row '{rootValueId}' before creation provenance could be recorded.");
             }
-            client.StampLiveConstructionProvenance(
-                live,
-                ownership,
-                resolved.link.record?.id,
-                SerializeConstructionProvenanceArgs(
-                    client,
-                    resolved.link.record,
-                    CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope, replayedArguments: replayedArguments)));
+            bool unplaced = client.BeginConstructionRoot(rootValueId);
+            try
+            {
+                client.StampLiveConstructionProvenance(
+                    live,
+                    ownership,
+                    resolved.link.record?.id,
+                    SerializeConstructionProvenanceArgs(
+                        client,
+                        resolved.link.record,
+                        CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope, replayedArguments: replayedArguments)));
+            }
+            finally
+            {
+                if (unplaced)
+                    client.EndConstructionRoot(rootValueId);
+            }
         }
 
         /// <summary>
@@ -10682,9 +10691,7 @@ namespace NeoCompose.Runtime
         {
             MemberValue clone = CloneStoredValueForMemberCore(
                 client, member, source, rows, nowIso, scope, env, path, clonedIdsBySourceId);
-            // As the web's default clone: a chain of copies names the authored
-            // row, which is what a virtual row's derived id follows.
-            clone.sourceValueId = source.sourceValueId ?? source.id;
+            clone.sourceValueId = client.CopiedSourceId(source);
             clonedIdsBySourceId[source.id] = clone.id;
             client.CaptureAuthoredListenerDefaults(
                 source.changeListeners, source.changeListenerEndpoints,

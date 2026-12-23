@@ -2093,9 +2093,9 @@ namespace NeoCompose.Runtime
             // A pending collection's row is the one replaced, and preparing
             // the batch must not restage it over the replacement.
             MemberValue? previous = plan.HeldBy?.PendingRow(ownership, next.id) ?? plan.Resolve(ownership, next.id);
-            // Retained implicit listeners still capture the initializer's owner.
-            if (next is ActionMemberValue && previous is ActionMemberValue)
-                next.sourceValueId ??= previous.sourceValueId;
+            // The replacement keeps the slot's lineage, which its derived id
+            // follows. Implicit listeners capture their initializer's owner.
+            next.sourceValueId ??= previous?.sourceValueId;
             // The replacement keeps the slot, so it reads its children from
             // the slot's placement until the caller places it again (P127 §12.1).
             if (previous is not null && next.genericBindings is null && next.typeSource is null)

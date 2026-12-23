@@ -163,9 +163,11 @@ namespace NeoCompose.Runtime
                 return;
             VirtualExpansionNode? graph = null;
             using var replayIdHash = SHA1.Create();
-            ResolveConstructedListenerProjections(projections, () => graph ??= IndexVirtualExpansion(root as ObjectMemberValue ?? new ObjectMemberValue { id = root.id }, root, member, "$",
+            var instanceRoot = root as ObjectMemberValue ?? new ObjectMemberValue { id = root.id };
+            ResolveConstructedListenerProjections(projections, () => graph ??= IndexVirtualExpansion(instanceRoot, root, member, "$",
                 new Dictionary<string, string>(StringComparer.Ordinal), replayIdHash,
-                new Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>>()));
+                new Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>>(),
+                arguments: ConstructorArguments.Of(this, instanceRoot)));
         }
 
         private void ResolveConstructedListenerProjections(List<DefaultListenerProjection> projections, Func<VirtualExpansionNode> graph)
@@ -219,7 +221,7 @@ namespace NeoCompose.Runtime
                     int start = sequence++;
                     ById[node.row.id] = node;
                     byPath[node.path] = node;
-                    if (node.row.sourceValueId is { } source)
+                    if (node.source is { } source)
                     {
                         if (!sources.TryGetValue(source, out var entries))
                             sources[source] = entries = new();
@@ -241,11 +243,21 @@ namespace NeoCompose.Runtime
             internal bool Contains(VirtualExpansionNode root, VirtualExpansionNode node) =>
                 spans[node].start >= spans[root].start && spans[node].start < spans[root].end;
 
-            private VirtualExpansionNode? FirstSource(VirtualExpansionNode root, string source)
+            /// <summary>
+            /// The row below <paramref name="within"/> whose identity in that row's
+            /// scope is <paramref name="name"/> followed by <paramref name="position"/>.
+            /// A bare source has no position. The scope's own row has an empty one.
+            /// </summary>
+            private VirtualExpansionNode? Locate(VirtualExpansionNode within, string name, string? position)
             {
-                if (!sources.TryGetValue(source, out var entries))
+                string path = within.path + position;
+                if (name.StartsWith(PositionPrefix, StringComparison.Ordinal))
+                    return byPath.TryGetValue(path, out var node) && Contains(within, node)
+                        && node.source is null
+                        && PersistsUnder(node.member.id, name.Substring(PositionPrefix.Length)) ? node : null;
+                if (!sources.TryGetValue(name, out var entries))
                     return null;
-                var span = spans[root];
+                var span = spans[within];
                 int low = 0, high = entries.Count;
                 while (low < high)
                 {
@@ -255,43 +267,77 @@ namespace NeoCompose.Runtime
                     else
                         high = middle;
                 }
-                return low < entries.Count && entries[low].index < span.end ? entries[low].node : null;
+                // Replay the claims: the scope's first row takes the bare source unless
+                // an entry with no source lies between, and each list's next entry
+                // takes the list's position.
+                string? list = ListEntryPosition(path);
+                bool ownsSource = false, ownsList = false;
+                for (; low < entries.Count && entries[low].index < span.end; low++)
+                {
+                    var candidate = entries[low].node;
+                    if (candidate.identityScope.Id != within.childScope.Id)
+                        continue;
+                    if (!ownsSource && candidate.identityScope.PositionalLength == within.childScope.PositionalLength)
+                    {
+                        if (position is null)
+                            return candidate;
+                        ownsSource = true;
+                        continue;
+                    }
+                    string? candidateList = ListEntryPosition(candidate.path);
+                    if (candidateList is not null && candidateList == path)
+                        return candidate;
+                    if (!ownsList && candidateList is not null && candidateList == list)
+                    {
+                        ownsList = true;
+                        continue;
+                    }
+                    if (candidate.path == path)
+                        return candidate;
+                }
+                return null;
             }
+
+            private VirtualExpansionNode? Locate(VirtualExpansionNode within, string identity)
+            {
+                int start = identity.IndexOf(":$", StringComparison.Ordinal);
+                return start < 0
+                    ? Locate(within, identity, null)
+                    : Locate(within, identity.Substring(0, start), identity.Substring(start + 2));
+            }
+
+            /// <summary>The path of the list a list entry's path is in.</summary>
+            private static string? ListEntryPosition(string path)
+            {
+                int start = path.LastIndexOf('/');
+                return start >= 0 && string.CompareOrdinal(path, start, ListSegmentStart, 0, ListSegmentStart.Length) == 0
+                    ? path.Substring(0, start) : null;
+            }
+
+            private const string ListSegmentStart = "/{\"kind\":\"list\",\"index\":";
 
             internal VirtualExpansionNode? Resolve(VirtualExpansionNode root, string sourceRootId, string id, NeoChangeListenerEndpoint descriptor)
             {
                 descriptor.Validate();
-                VirtualExpansionNode? first = null;
-                if (descriptor.sourceValueId is { } source)
+                string scopeId = sourceRootId;
+                VirtualExpansionNode? within = root;
+                foreach (string entry in descriptor.entryIdentities ?? Array.Empty<string>())
                 {
-                    first = FirstSource(root, source);
-                    if (first is null)
+                    within = Locate(within, entry);
+                    if (within is null)
                         return null;
-                    if (VirtualValueId(sourceRootId, source) == id)
-                        return first;
+                    scopeId = VirtualValueId(scopeId, entry);
                 }
-                string basePath = root.path;
-                if (descriptor.anchorValueId is { } anchorId)
-                {
-                    if (FirstSource(root, anchorId) is not { } anchor)
-                        return null;
-                    basePath = anchor.path;
-                }
-                if (!byPath.TryGetValue(basePath + descriptor.pathKey.Substring(1), out var node)
-                    || !Contains(root, node) || node.row.sourceValueId != descriptor.sourceValueId)
-                    return null;
-                if (descriptor.sourceValueId is null)
-                {
-                    if (!PersistsUnder(node.member.id, descriptor.memberId))
-                        return null;
-                }
-                else if (ReferenceEquals(first, node))
-                    return null;
-                string identity = descriptor.sourceValueId ?? PositionPrefix + descriptor.memberId;
-                if (descriptor.anchorValueId is not null)
-                    identity += "@" + descriptor.anchorValueId;
-                identity += ":" + descriptor.pathKey;
-                return VirtualValueId(sourceRootId, identity) == id ? node : null;
+                string path = descriptor.pathKey;
+                if (descriptor.sourceValueId is not { } source)
+                    return Named(PositionPrefix + descriptor.memberId + ":" + path);
+                return Named(source)
+                    ?? (ListEntryPosition(path) is { } list ? Named(source + ":" + list) : null)
+                    ?? Named(source + ":" + path);
+
+                // The descriptor's own frame names the identity its id derives from.
+                VirtualExpansionNode? Named(string identity) =>
+                    VirtualValueId(scopeId, identity) == id ? Locate(within, identity) : null;
             }
         }
 
