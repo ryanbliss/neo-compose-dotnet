@@ -256,43 +256,8 @@ namespace NeoCompose.Tests
             Assert.IsNotNull(node);
         }
 
-        [TestCase("plain")]
-        [TestCase("observer")]
-        [TestCase("metadata")]
-        [TestCase("late-observer")]
-        public void CopiedBooleanUsesTheReplacementPathWhenRequired(string mode)
-        {
-            using var client = Client();
-            const NeoValueOwnership owner = NeoValueOwnership.Session;
-            var previous = new BoolMemberValue { id = "flag", sourceValueId = "source-flag", value = true };
-            if (mode == "metadata")
-                previous.copiedChangeListeners = new();
-            client.SetWritableValue(owner, previous);
-            var member = new BoolMember { id = "test-flag", kind = MemberKind.Bool };
-            var next = new BoolMemberValue { id = previous.id, value = false };
-            int publications = 0;
-            if (mode == "observer")
-                client.OnWritableValuesPublished += (_, _) => publications++;
-            client.EnterScriptWrites();
-            try
-            {
-                bool accepted = client.TryWriteLeaf(owner, next, member, "value");
-                Assert.AreEqual(mode is "plain" or "late-observer", accepted);
-                Assert.AreSame(previous, client.sessionValues[previous.id]);
-                if (mode == "late-observer")
-                    client.OnWritableValuesPublished += (_, _) => publications++;
-            }
-            finally
-            {
-                client.ExitScriptWrites();
-            }
-            Assert.AreEqual(mode == "late-observer" ? 1 : 0, publications);
-            Assert.AreSame(mode is "plain" or "late-observer" ? next : previous, client.sessionValues[previous.id]);
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void CopiedScalarAssignmentKeepsItsSlotAndNotifiesObservers(bool observePlan)
+        [Test]
+        public void CopiedScalarAssignmentKeepsItsSourceAndCommitsNoPlan()
         {
             using var client = Client();
             InvokeProbe(client, "Setup", 1);
@@ -307,17 +272,16 @@ namespace NeoCompose.Tests
             int changes = 0;
             int plans = 0;
             view.OnChanged += _ => changes++;
-            if (observePlan)
-                client.OnWritableValuesPublished += (_, _) => plans++;
+            client.OnWritableValuesPublished += (_, _) => plans++;
             view.SetSerializedValue("DaysGrown", NeoValueWritePayload.FromValue(4));
             var next = (NumberMemberValue)client.saveValues[days!];
             Assert.AreEqual(4, next.value);
             Assert.AreEqual("days", next.mapKey);
-            Assert.IsNull(next.sourceValueId);
+            Assert.AreEqual("template", next.sourceValueId);
             Assert.AreEqual(3, source.value);
             Assert.AreEqual("template", source.sourceValueId);
             Assert.AreEqual(1, changes);
-            Assert.AreEqual(observePlan ? 1 : 0, plans);
+            Assert.AreEqual(0, plans);
         }
 
         [Test]
@@ -361,7 +325,7 @@ namespace NeoCompose.Tests
             Assert.AreEqual(before + 1, client.WriteRevision);
             Assert.AreEqual(false, ((BoolMemberValue)client.saveValues[planted!]).value);
             Assert.AreEqual(4, ((NumberMemberValue)client.saveValues[days!]).value);
-            Assert.IsNull(client.saveValues[days!].sourceValueId);
+            Assert.AreEqual("seed-days", client.saveValues[days!].sourceValueId);
             Assert.AreEqual("seed-days", original.sourceValueId);
         }
 

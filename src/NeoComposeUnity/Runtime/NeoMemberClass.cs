@@ -1343,8 +1343,10 @@ namespace NeoCompose.Runtime
                     existingValueId,
                     existing.createdAt,
                     nowIso);
-                // A binding node keeps its stamp; the rest of its placement
-                // is derived again once it is staged.
+                // The row keeps its lineage, which its derived id follows, and
+                // a binding node keeps its stamp. The rest of its placement is
+                // derived again once it is staged.
+                next.sourceValueId = existing.sourceValueId;
                 next.mapKey = existing.mapKey;
                 next.genericBindings = existing.genericBindings;
                 // A leaf replacement with no payload rows stores in place or

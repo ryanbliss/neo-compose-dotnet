@@ -2461,6 +2461,15 @@ namespace NeoCompose.Runtime
         /// <summary>Whether <paramref name="id"/> names an authored row, which outlives every store.</summary>
         internal bool IsAuthoredValue(string id) => data.values.ContainsKey(id);
 
+        /// <summary>
+        /// The authored row a copy of <paramref name="source"/> names, which a
+        /// virtual row's derived id follows. A chain of copies names the first
+        /// one. A row an expansion filled in is not authored, whether or not
+        /// that expansion is installed yet.
+        /// </summary>
+        internal string? CopiedSourceId(MemberValue source) =>
+            source.sourceValueId ?? (IsAuthoredValue(source.id) ? source.id : null);
+
         /// <summary>The one binding view of a static member; it resolves its target live.</summary>
         internal NeoStaticBinding StaticBinding(string memberId)
         {
@@ -4790,7 +4799,7 @@ namespace NeoCompose.Runtime
             return clonedId;
         }
 
-        private MemberValue FreshCopy(MemberValue sourceRow, string id, bool clonedSpine, string? clonedContainerId = null)
+        private MemberValue FreshCopy(MemberValue sourceRow, string id, string? clonedContainerId = null)
         {
             NotePendingRead(sourceRow.id);
             MemberValue clone = CloneValueRow(sourceRow);
@@ -4799,14 +4808,13 @@ namespace NeoCompose.Runtime
             clone.changeListenerEndpoints = null;
             clone.copiedChangeListeners = null;
             clone.copiedListenersAdopted = false;
-            clone.sourceValueId = sourceRow.sourceValueId ?? (clonedSpine || !IsAuthoredValue(sourceRow.id) ? null : sourceRow.id);
+            clone.sourceValueId = CopiedSourceId(sourceRow);
             clone.containerId = clonedContainerId;
             return clone;
         }
 
-        private string ClonedGraphId(NeoValueOwnership ownership, MemberValue row, ClonedValueOccurrence copies, out bool spine)
+        private string ClonedGraphId(NeoValueOwnership ownership, MemberValue row, ClonedValueOccurrence copies)
         {
-            spine = false;
             // Keep an expansion's descendants in the copy's new namespace.
             // Giving every spine an unrelated id makes it an independent
             // constructor root, recursively replaying the same character parts.
@@ -4819,10 +4827,7 @@ namespace NeoCompose.Runtime
                 if (copies.Values.TryGetValue((rootScope, root), out var rootCopy))
                 {
                     if (placement.identity is { } knownIdentity && placement.identityScope is { } scope)
-                    {
-                        spine = true;
                         return VirtualValueId(copies.CopyScope(scope, rootCopy.id).Id, knownIdentity, copies.Hash);
-                    }
                     // DerivedValueId always emits UUIDv5. Fresh constructor
                     // UUIDv4 rows cannot match that spine, so skip hashing them.
                     int versionIndex = row.id.StartsWith("system_", System.StringComparison.Ordinal) ? 21 : 14;
@@ -4830,16 +4835,10 @@ namespace NeoCompose.Runtime
                         return NeoGeneratedTypesSupport.NewRowId();
                     string identity = VirtualSourceIdentity(row, placement.member, placement.path);
                     if (VirtualValueId(root, identity, copies.Hash) == row.id)
-                    {
-                        spine = true;
                         return VirtualValueId(rootCopy.id, identity, copies.Hash);
-                    }
                     identity += ":" + placement.path;
                     if (VirtualValueId(root, identity, copies.Hash) == row.id)
-                    {
-                        spine = true;
                         return VirtualValueId(rootCopy.id, identity, copies.Hash);
-                    }
                 }
             }
             return NeoGeneratedTypesSupport.NewRowId();
@@ -4886,8 +4885,8 @@ namespace NeoCompose.Runtime
 
                 // The copy reads the plan's pending source as-is. Track its
                 // inputs without flushing that plan while the clone is staged.
-                string freshId = ClonedGraphId(sourceOwnership, sourceRow, copies, out bool clonedSpine);
-                MemberValue clone = FreshCopy(sourceRow, freshId, clonedSpine, clonedContainerId);
+                string freshId = ClonedGraphId(sourceOwnership, sourceRow, copies);
+                MemberValue clone = FreshCopy(sourceRow, freshId, clonedContainerId);
                 copies.Values.Add((sourceOwnership, sourceValueId), (clone.id, sourceMember));
                 // P127 §12.1: a copied row reads its type from the copy of the
                 // row its source named, which the walk above it already made.

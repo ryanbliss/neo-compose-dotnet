@@ -7,6 +7,7 @@ using System;
 using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
@@ -137,6 +138,45 @@ namespace NeoCompose.Tests
             Assert.That(Invoke(reopened, "Clone"), Is.EqualTo(fixture["persists"]!.Value<string>("Clone")));
         }
 
+        // The web names an overridden field by its default too.
+        [Test]
+        public void AFieldAVariantOverridesKeepsItsDefaultsId()
+        {
+            const string placed = "7d0f1c5e-6a55-4d4c-9f0b-1d1b5d1f3a01";
+            const string size = "b1c5f0f4-6d0e-4c39-8f43-0a4e5f1c2d02";
+            JObject project = JObject.Parse(File.ReadAllText(Root + "VariantSwapInPlace/variant-swap.json"));
+            JToken Named(string records, string name) =>
+                project[records]!.Children<JProperty>().Select(entry => entry.Value).First(record => record.Value<string>("name") == name);
+            var values = (JObject)project["values"]!;
+            JToken machine = Named("classes", "Machine");
+            Named("members", "Collider")["defaultValue"]!["value"]!["Size"] = size;
+            values[size] = StoredRow(size, project, new JObject { ["x"] = 1, ["y"] = 1 });
+            JObject instance = StoredRow(placed, project, new JObject());
+            instance["classId"] = machine["id"];
+            instance["instanceConstructorId"] = machine["requiredConstructorId"];
+            instance["constructorArgs"] = new JObject { ["__arg_0__"] = Named("members", "Machine")["valueId"] };
+            values[placed] = instance;
+            var slot = (JObject)Named("members", "Machine").DeepClone();
+            slot["id"] = slot["name"] = "Placed";
+            slot["classId"] = machine["id"];
+            slot["valueId"] = placed;
+            project["members"]!["Placed"] = slot;
+            Named("classes", "Items")["schema"]!["Placed"] = "Placed";
+
+            string expected = NeoClient.VirtualValueId(placed, size);
+            Assert.That(ColliderSize(), Is.EqualTo((expected, 1d)));
+            instance["instanceVariantId"] = Named("variants", "Built")["id"];
+            Assert.That(ColliderSize(), Is.EqualTo((expected, 0.875d)));
+
+            (string? id, double x) ColliderSize()
+            {
+                using NeoClient client = Open(project.ToString(Newtonsoft.Json.Formatting.None));
+                Assert.IsTrue(client.TryGetVirtualClassChildValueId(placed, "Collider", out string? collider));
+                Assert.IsTrue(client.TryGetVirtualClassChildValueId(collider!, "Size", out string? id));
+                return (id, ((Vector2MemberValue)client.ResolveValueRow(id!)!).value!.x);
+            }
+        }
+
         [Test]
         public void ClearingDefaultsAScriptOnlyReadDoesNotCopyThem()
         {
@@ -168,6 +208,15 @@ namespace NeoCompose.Tests
             }
             return recorder.sampleBlockCount;
         }
+
+        private static JObject StoredRow(string id, JObject project, JToken value) => new()
+        {
+            ["id"] = id,
+            ["projectId"] = project["project"]!["id"],
+            ["createdAt"] = 1,
+            ["updatedAt"] = 1,
+            ["value"] = value,
+        };
 
         private static string AddListener(string export, JToken listener)
         {

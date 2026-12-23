@@ -209,7 +209,7 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
                 if (template is null || !ReferenceEquals(template.inlineFields!.client, client))
                 {
-                    template = (ObjectMemberValue)client.FreshCopy(Source, id, clonedSpine: false);
+                    template = (ObjectMemberValue)client.FreshCopy(Source, id);
                     template.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = this };
                 }
                 else
@@ -229,7 +229,7 @@ namespace NeoCompose.Runtime
                     var id = VirtualValueId(parent.id, field.identity);
                     if (client.HasReplayCollision(id))
                         throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
-                    var child = client.FreshCopy(field.value, id, clonedSpine: true);
+                    var child = client.FreshCopy(field.value, id);
                     var member = NeoGeneratedTypesSupport.ResolveRuntimeClassPlan(client, parent.classId!).membersBySchemaKey[field.key];
                     child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.classId);
                     client.InstallPrivate(client.ChildOwnership(member, store), child, departed);
@@ -243,7 +243,7 @@ namespace NeoCompose.Runtime
             internal ObjectMemberValue Stage(NeoClient client, List<MemberValue> rows)
             {
                 using var hash = CanDefer ? System.Security.Cryptography.SHA1.Create() : null;
-                var copy = (ObjectMemberValue)client.FreshCopy(Source, NeoGeneratedTypesSupport.NewRowId(), clonedSpine: false);
+                var copy = (ObjectMemberValue)client.FreshCopy(Source, NeoGeneratedTypesSupport.NewRowId());
                 if (client.HasReplayCollision(copy.id))
                     throw new InvalidOperationException($"Clone identity '{copy.id}' is already in use.");
                 copy.value!.EnsureCapacity(Fields.Length);
@@ -253,7 +253,7 @@ namespace NeoCompose.Runtime
                     if (client.HasReplayCollision(id))
                         throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
                     copy.value[field.key] = id;
-                    rows.Add(client.FreshCopy(field.value, id, clonedSpine: field.identity != null));
+                    rows.Add(client.FreshCopy(field.value, id));
                 }
                 rows.Add(copy);
                 return copy;

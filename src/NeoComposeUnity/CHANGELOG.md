@@ -2,9 +2,11 @@
 
 ## [0.106.0] - 2026-12-23
 
-- **Breaking.** No edit to an authored list moves the saved values of an element that is still in it. 0.103.0 had one exception: the first element to use a nested list, tuple or dictionary from a class default. Every list element and dictionary entry with its own id now names all the defaulted values inside it, and a class default two elements share has no first user. The ids of all defaulted values inside such an entry change once. Saves that changed one of them need their ids remapped, and the SDK doesn't do that. A defaulted value the project already stores as its own row keeps its id until an edit rebuilds the object that owns it, such as changing that object's constructor arguments. It then gets its new id, once. An element with no authored id, such as one a constructor body adds, is still keyed by position.
+- **Breaking.** No edit to an authored list moves the saved values of an element that is still in it. 0.103.0 had one exception: the first element to use a nested list, tuple or dictionary from a class default. Every list element and dictionary entry with its own id now names all the defaulted values inside it, and a class default two elements share has no first user. The ids of all defaulted values inside such an entry change once. Saves that changed one of them need their ids remapped, and the SDK doesn't do that. A defaulted value the project already stores as its own row keeps its id. An element with no authored id, such as one a constructor body adds, is still keyed by position.
 - The id of a value that a nested object's class fills in no longer depends on which object loads first. It could differ from the id the CLI gives the same value.
-- Values saved on a row that a constructor clones, as in `Kits.Add(Kits[0].Clone())`, are kept after the save is loaded again. The clone's fields got new ids on every launch, which lost them.
+- Values saved on a row that `Clone()` copies in a constructor, as in `Kits.Add(Kits[0].Clone())`, or in a class default are kept after the save is loaded again. The clone's fields got new ids on every launch, which lost them.
+- A field that a variant overrides keeps the id its class default gives it, as in the CLI. It used to get one of its own.
+- Assigning a scalar to a field of a copied object no longer drops the row the field was copied from.
 - Requires `@neocompose/cli` 0.123.0 or later, which exports listener paths with the same ids.
 
 ## [0.105.1] - 2026-12-23

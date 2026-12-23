@@ -7431,9 +7431,7 @@ namespace NeoCompose.Runtime
                     return false;
                 client.RequireStoredValue(member, value, script: true);
                 client.RequireStoredValue(member, value, script: true, environment: targetEnv);
-                MemberValue replaced = MemberValueFactory.Create(
-                    member, value, existingId, existing.createdAt, NeoTimestamp.Now());
-                replaced.classId = replaced.valueType is null ? existing.classId : null;
+                MemberValue replaced = ReplacementLeaf(member, value, existingId, existing);
                 if (IsScalarRow(existing) && IsScalarRow(replaced))
                     return client.TryReplaceStoredLeaf(ownership, replaced, member, baseRevision);
                 committedRow = replaced;
@@ -8090,6 +8088,7 @@ namespace NeoCompose.Runtime
         {
             MemberValue next = MemberValueFactory.Create(member, value, id, existing.createdAt, NeoTimestamp.Now());
             next.classId = next.valueType is null ? existing.classId : null;
+            next.sourceValueId = existing.sourceValueId;
             return next;
         }
 
