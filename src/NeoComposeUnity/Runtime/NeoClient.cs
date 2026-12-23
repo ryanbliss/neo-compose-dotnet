@@ -4799,7 +4799,7 @@ namespace NeoCompose.Runtime
             clone.changeListenerEndpoints = null;
             clone.copiedChangeListeners = null;
             clone.copiedListenersAdopted = false;
-            clone.sourceValueId = sourceRow.sourceValueId ?? (clonedSpine || TryVirtualValue(sourceRow.id, out _) ? null : sourceRow.id);
+            clone.sourceValueId = sourceRow.sourceValueId ?? (clonedSpine || !IsAuthoredValue(sourceRow.id) ? null : sourceRow.id);
             clone.containerId = clonedContainerId;
             return clone;
         }

@@ -123,6 +123,21 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ValuesSavedOnRowsAConstructorClonesSurviveAReload()
+        {
+            JObject fixture = JObject.Parse(File.ReadAllText(Root + "listener-below-list-element-parity-fixture.json"));
+            string export = File.ReadAllText(Root + "listener-below-list-element-parity-export.json");
+            using NeoClient client = Open(export);
+            Invoke(client, "CloneWrite");
+            string saved = client.SerializeSaveData();
+            foreach (JProperty place in ((JObject)fixture["cloneIds"]!).Properties())
+                StringAssert.Contains($"\"{place.Value.Value<string>()}\"", saved, place.Name);
+
+            using NeoClient reopened = Open(export, saved);
+            Assert.That(Invoke(reopened, "Clone"), Is.EqualTo(fixture["persists"]!.Value<string>("Clone")));
+        }
+
+        [Test]
         public void ClearingDefaultsAScriptOnlyReadDoesNotCopyThem()
         {
             string export = File.ReadAllText(Root + "list-element-identity-parity-export.json");

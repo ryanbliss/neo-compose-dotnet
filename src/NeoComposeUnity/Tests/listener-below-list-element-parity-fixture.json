@@ -4,7 +4,8 @@
     "@storage(allowed: .Save) class Kit { public List<Rank> Ranks = [new(), new()]; }",
     "@storage(allowed: .Save) class Bag { public List<Kit> Made = []; public Kit After = new(); public Bag() { Made.Add(new Kit()); } }",
     "@storage(allowed: .Save) class Shift { public Bag Own = new(); }",
-    "@storage(allowed: .Save) class Crew { public List<List<Rank>> Rows = [[new()]]; public Crew() { Rows[0].Add(Rows[0][0].Clone()); } }",
+    "@storage(allowed: .Save) class Twin { public Rank One = new(); }",
+    "@storage(allowed: .Save) class Crew { public List<List<Rank>> Rows = [[new()]]; public List<Twin> Twins = [new()]; public Crew() { Rows[0].Add(Rows[0][0].Clone()); Twins.Add(Twins[0].Clone()); } }",
     "@storage(allowed: .Save) class Camp { public Shift Direct = new(); public Crew Lead = new(); public List<Shift> Shifts = []; public Camp() { Shifts.Add(new Shift()); } }",
     "class Probe {",
     " @storage(allowed: .Save) public static Camp Base = new();",
@@ -12,31 +13,33 @@
     " public static void Heard(int level) { Log += $\"{level} \"; }",
     " public static void Write() { Base.Direct.Own.Made[0].Ranks[0].Level = 5; Base.Direct.Own.After.Ranks[0].Level = 6; Base.Shifts[0].Own.Made[0].Ranks[0].Level = 7; Base.Shifts[0].Own.After.Ranks[0].Level = 8; Base.Lead.Rows[0][0].Level = 9; Base.Lead.Rows[0][1].Level = 4; }",
     " public static string ReadLog() => Log;",
+    " public static void CloneWrite() { Crew lead = Base.Lead; lead.Rows[0][0].Level = 5; lead.Rows[0][1].Level = 6; lead.Twins[0].One.Level = 7; lead.Twins[1].One.Level = 8; }",
+    " public static string Clone() => $\"{Base.Lead.Rows[0][0].Level} {Base.Lead.Rows[0][1].Level} {Base.Lead.Twins[0].One.Level} {Base.Lead.Twins[1].One.Level}\";",
     "}"
   ],
   "returns": {},
   "listeners": [
     {
       "member": "7b2856a4-ea87-4fbe-aae2-d2cc29283cfd",
-      "owner": "1f041dc1-68f7-5f9b-a92d-f626641ba237",
+      "owner": "9b42d788-c300-5b8b-bccf-c757bb322c85",
       "field": "4e13b05b-dfeb-4dab-b1af-4108be294b00",
-      "handler": "0d73c29d-8808-4e23-b367-f09ebcaa7d23",
+      "handler": "e4b1527a-0c29-4007-8a04-70229202881d",
       "endpoint": {
         "pathKey": "$/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}",
         "memberId": "48506b40-cf68-59c8-874a-895ab9fffecf",
-        "sourceValueId": "99ecb71c-3191-44ba-8b78-b4e8a1889783"
+        "sourceValueId": "1a34d742-3dca-45ec-b474-519d2f3544ff"
       }
     },
     {
-      "member": "21e9e9a1-913c-40c2-9a1a-126f84164f16",
-      "owner": "6ff5fea4-0ec0-58bc-b2ae-87f002ac0ed1",
+      "member": "e46ce0f5-3584-41b5-a282-e6d3d7dafa47",
+      "owner": "e42cc6f3-668e-55a9-9835-be0ad9fd5d50",
       "field": "4e13b05b-dfeb-4dab-b1af-4108be294b00",
-      "handler": "0d73c29d-8808-4e23-b367-f09ebcaa7d23",
+      "handler": "e4b1527a-0c29-4007-8a04-70229202881d",
       "endpoint": {
         "pathKey": "$/{\"kind\":\"list\",\"index\":1}",
-        "memberId": "53ca46ad-997f-57f0-a4d3-6a71a33727d9",
-        "sourceValueId": "d7a0d71a-1bc4-429c-96f9-8bb9eea4d8c2",
-        "entryIdentities": ["303807f6-5d9d-47d0-ade2-06df9caf88a7"]
+        "memberId": "a0efe9f1-b1c7-5e21-8510-faa372eca79c",
+        "sourceValueId": "663e1bb2-43cf-47c4-a377-c1deab6b4245",
+        "entryIdentities": ["5c46daec-3213-4de1-b36c-da99596ed52c"]
       }
     }
   ],
@@ -45,5 +48,14 @@
     "$/{\"kind\":\"class\",\"schemaKey\":\"Lead\"}/{\"kind\":\"class\",\"schemaKey\":\"Rows\"}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"list\",\"index\":1}",
     "$/{\"kind\":\"class\",\"schemaKey\":\"Shifts\"}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"class\",\"schemaKey\":\"Own\"}/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}"
   ],
-  "log": "6 8 4 "
+  "log": "6 8 4 ",
+  "persists": {
+    "Clone": "5 6 7 8"
+  },
+  "cloneIds": {
+    "$/{\"kind\":\"class\",\"schemaKey\":\"Lead\"}/{\"kind\":\"class\",\"schemaKey\":\"Rows\"}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"class\",\"schemaKey\":\"Level\"}": "52a30c61-323f-5ce1-b68f-694e92b17420",
+    "$/{\"kind\":\"class\",\"schemaKey\":\"Lead\"}/{\"kind\":\"class\",\"schemaKey\":\"Rows\"}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"list\",\"index\":1}/{\"kind\":\"class\",\"schemaKey\":\"Level\"}": "7c2778d7-5de3-52d5-8fc6-de4a3013db6f",
+    "$/{\"kind\":\"class\",\"schemaKey\":\"Lead\"}/{\"kind\":\"class\",\"schemaKey\":\"Twins\"}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"class\",\"schemaKey\":\"One\"}/{\"kind\":\"class\",\"schemaKey\":\"Level\"}": "ae8f2857-fb2a-5fc6-90a1-8ae3403b9fba",
+    "$/{\"kind\":\"class\",\"schemaKey\":\"Lead\"}/{\"kind\":\"class\",\"schemaKey\":\"Twins\"}/{\"kind\":\"list\",\"index\":1}/{\"kind\":\"class\",\"schemaKey\":\"One\"}/{\"kind\":\"class\",\"schemaKey\":\"Level\"}": "ea63dd17-36c6-5dac-bdd1-5833d6d16fdd"
+  }
 }
