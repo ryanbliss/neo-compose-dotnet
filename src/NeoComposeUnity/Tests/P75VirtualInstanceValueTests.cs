@@ -7593,6 +7593,13 @@ namespace NeoCompose.Tests
 
             Assert.AreEqual(constructions + 1, client.VirtualConstructionCount);
             Assert.IsFalse(heldOtherPayload.isDisposed);
+            Assert.AreEqual("from constructor argument", PayloadName(thing), "A saved value wins over a rebuild from another argument.");
+            Assert.AreEqual("from constructor argument", PayloadName(other));
+
+            incoming = JObject.Parse(client.SerializeSaveData());
+            RemovePayloadName(incoming, thing);
+            client.ApplyExternalSaveContent(incoming.ToString());
+
             Assert.AreEqual("alternate", PayloadName(thing));
             Assert.AreEqual("from constructor argument", PayloadName(other));
 
@@ -7689,6 +7696,12 @@ namespace NeoCompose.Tests
             root.Get<NeoMemberClassWritable>("Payload")
                 .Get<NeoMemberStringWritable>("Name")
                 .value!.value;
+
+        private static void RemovePayloadName(JObject save, NeoMemberClassWritable root)
+        {
+            var name = root.Get<NeoMemberClassWritable>("Payload").Get<NeoMemberStringWritable>("Name");
+            Assert.IsTrue(((JObject)save["values"]!).Remove(name.value!.id), "The save holds the name.");
+        }
 
         private static void ReplacePayload(
             JObject save,

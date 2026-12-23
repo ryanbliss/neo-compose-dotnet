@@ -137,9 +137,8 @@ namespace NeoCompose.Runtime
                 graph.Root = root;
                 graph.Parent = client.replayDefaultGraph;
                 graph.namespaceRoot = namespaceRoot;
-                graph.Arguments = ReferenceEquals(graph.Parent?.namespaceRoot, namespaceRoot)
-                    ? graph.Parent!.Arguments
-                    : ConstructorArguments.Of(client, namespaceRoot);
+                graph.Arguments = ConstructorArguments.Of(
+                    client, namespaceRoot, graph.Parent?.Arguments, client.replayingVirtualInstanceAllocatedSessionValueIds);
                 graph.RootPath = rootPath;
                 graph.RootScope = rootScope;
                 graph.RootOwnership = ownership;
