@@ -20,6 +20,16 @@ namespace NeoCompose.Runtime.NeoScript
             // For owned keys, keep only the first of each equal group in the runtime view.
             internal readonly Dictionary<string, object?>? VisibleKeys;
             private readonly long localizationRevision;
+            private bool readsLocale;
+
+            // A warm lookup skips resolving and hashing every stored entry.
+            // Replay its locale input even when the probe finds no match.
+            internal StoredEqualityIndex Observe()
+            {
+                if (readsLocale)
+                    client.ReadLocalization();
+                return this;
+            }
             private bool valid = true;
             // Localized values can change equality and hashes without a row write.
             internal bool Valid
@@ -107,6 +117,25 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal void Build(IEnumerable<string> ids, Func<string, object?> resolve)
             {
+                // Per-entry captures already cover composite keys and authored
+                // hash functions. For scalar strings, one capture sees both
+                // direct localization and a memoized template's replayed reads.
+                if (entryReads is null && equality.Default.Type.Head?.Type == MemberKind.String)
+                {
+                    var previous = client.BeginGetterReadCapture(edges: false, readsOnly: true);
+                    try
+                    {
+                        foreach (string id in ids)
+                            Add(id, resolve(id));
+                    }
+                    finally
+                    {
+                        var capture = client.EndGetterReadCapture(previous);
+                        readsLocale = capture.reads!.Contains(NeoClient.LocaleDependency);
+                        client.RecycleGetterCapture(capture);
+                    }
+                    return;
+                }
                 foreach (string id in ids)
                 {
                     if (entryReads is null)
@@ -123,6 +152,8 @@ namespace NeoCompose.Runtime.NeoScript
 
             private void RememberInputs(string id, HashSet<string> reads)
             {
+                // An incremental insert can introduce a localized comparer input.
+                readsLocale |= reads.Remove(NeoClient.LocaleDependency);
                 reads.Remove(Key.Id);
                 if (ownedEntries)
                     reads.Remove(id);
@@ -436,7 +467,7 @@ namespace NeoCompose.Runtime.NeoScript
             var cache = ComparerCache(ctx);
             var key = (ownership, row.id);
             if (cache.StoredIndexes.TryGetValue(key, out var index) && index.Valid)
-                return index;
+                return index.Observe();
             index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx, row, ownership, valueKeys);
             // Publish only after every entry hashes successfully.
             index.Build(ids, resolve);
@@ -454,7 +485,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static StoredEqualityIndex? CachedStoredEquality(NeoClient client, NeoValueOwnership ownership, string rowId) =>
             client.Comparers is { } cache && cache.StoredIndexes.TryGetValue((ownership, rowId), out var index) && index.Valid
-                ? index : null;
+                ? index.Observe() : null;
 
         internal static void PreserveStoredEquality(StoredEqualityIndex? index, MemberValue row, NeoWritePlan plan)
         {

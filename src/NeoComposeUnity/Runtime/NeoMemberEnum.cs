@@ -56,7 +56,7 @@ namespace NeoCompose.Runtime
 
         public string GetOptionText(string optionId)
         {
-            return client.Localization.ResolveText(GetOption(optionId).text);
+            return client.ReadLocalization().ResolveText(GetOption(optionId).text);
         }
 
         private JsonEnum ResolveEnum()

@@ -790,6 +790,19 @@ namespace NeoCompose.Runtime
                 CaptureRowRead(id, node);
         }
 
+        // Like the random seed, localization is one input to the read index.
+        // Reuse its dependency edges so nested readers and their watchers
+        // follow locale changes without checking a revision on every memo hit.
+        internal const string LocaleDependency = "\0localization";
+
+        internal NeoLocalization ReadLocalization()
+        {
+            NoteRowRead(LocaleDependency);
+            return Localization;
+        }
+
+        private void InvalidateLocalizedReads() => InvalidateGetterMemoForRow(LocaleDependency);
+
         private void CaptureRowRead(string id, NeoValueNode? node)
         {
             if (getterReadCapture is { } reads && (node == null || node.capturedIn != getterCaptureId))

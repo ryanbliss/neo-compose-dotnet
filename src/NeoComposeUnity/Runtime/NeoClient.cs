@@ -1192,6 +1192,7 @@ namespace NeoCompose.Runtime
                 liveContentSource = liveSource;
                 liveSource.OnLiveContentChanged += HandleLiveContentChanged;
             }
+            Localization.RevisionChanged += InvalidateLocalizedReads;
             activeClients.Add(this);
         }
 
@@ -1210,6 +1211,7 @@ namespace NeoCompose.Runtime
             StopScriptRuntime();
             isDisposed = true;
             ReleaseReplayScratch();
+            Localization.RevisionChanged -= InvalidateLocalizedReads;
             activeClients.Remove(this);
             ForgetParkedEvaluation();
             DisposeGridLookupCaches();

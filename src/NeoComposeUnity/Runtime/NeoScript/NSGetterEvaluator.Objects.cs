@@ -512,7 +512,7 @@ namespace NeoCompose.Runtime.NeoScript
             string optionId = EnumOptionId(payload);
             if (!ctx.client.TryGetEnum(head.EnumId!, out JsonEnum? enumType) || !enumType.options.TryGetValue(optionId, out EnumOption? option))
                 return optionId;
-            return ctx.client.Localization.TryResolveText(option.text, out string localized) ? localized : option.text;
+            return ctx.client.ReadLocalization().TryResolveText(option.text, out string localized) ? localized : option.text;
         }
 
         /// <summary><c>object.ReferenceEquals</c> (§1.2): one row, one box, string boxes of equal strings, or both null.</summary>

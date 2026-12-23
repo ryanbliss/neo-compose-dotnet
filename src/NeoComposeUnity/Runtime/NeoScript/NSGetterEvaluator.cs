@@ -15583,7 +15583,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return ResolveStringVariables(value, member, ctx, ownership);
             }
             if (member.textVariables == null)
-                return ctx.client.Localization.ResolveTextTemplate(value.value);
+                return ctx.client.ReadLocalization().ResolveTextTemplate(value.value);
             return ResolveStringVariables(value, member, ctx, ownership);
         }
 
@@ -16495,7 +16495,7 @@ namespace NeoCompose.Runtime.NeoScript
                         continue;
                     string label = id;
                     if (schema != null && schema.options.TryGetValue(id, out var option))
-                        label = ctx.client.Localization.TryResolveText(option.text, out var localized) ? localized : option.text;
+                        label = ctx.client.ReadLocalization().TryResolveText(option.text, out var localized) ? localized : option.text;
                     if (text.Length != 0)
                         text.Append(", ");
                     text.Append(label, 0, Math.Min(label.Length, Math.Max(0, 4097 - text.Length)));
@@ -16546,7 +16546,7 @@ namespace NeoCompose.Runtime.NeoScript
                             {
                                 labels.Add(id);
                             }
-                            else if (ctx.client.Localization.TryResolveText(opt.text, out var localized))
+                            else if (ctx.client.ReadLocalization().TryResolveText(opt.text, out var localized))
                             {
                                 labels.Add(localized);
                             }

@@ -671,6 +671,172 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void LocalizedGetterMemo_ReplaysGeneratorReadsForWatchersAndEnclosingGetters()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var names = (NSPropertyMember)data.members["m-template-greeting-getter"];
+                names.returnTypeInfo = names.getter!.typeInfo = new InterfaceTypeInfo
+                {
+                    type = MemberKind.Interface,
+                    required = true,
+                    interfaceId = NeoSequenceContract.Enumerable,
+                    typeArguments = new() { [NeoSequenceContract.EnumerableElement] = StringType },
+                };
+                names.getter.generator = new GeneratorBody { kind = "enumerable", elementType = StringType };
+                names.getter.instructions = new Instruction[] {
+                    new YieldReturnInstruction { type = InstructionKind.YieldReturn, yields = true, pointer = KeyOf(ThisPointer(), "Name") }
+                };
+            });
+            const string root = "v-template-root";
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, root);
+            var getter = node.Get<NeoMemberNSProperty>("GreetingGetter");
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
+            void Check(string expected)
+            {
+                var sequence = (NSGetterEvaluator.ScriptSequence)getter.Compute(root).value!;
+                var cursor = sequence.GetEnumerator(ctx);
+                try
+                {
+                    Assert.IsTrue(cursor.MoveNext(ctx));
+                    Assert.AreEqual(expected, cursor.Current(ctx));
+                    Assert.IsFalse(cursor.MoveNext(ctx));
+                }
+                finally { cursor.Dispose(ctx); }
+            }
+            using var watch = client.WatchGetters(root, node);
+            int changes = 0;
+            node.OnChanged += child => { if (child == getter) changes++; };
+            Check("Lotus");
+            var previous = client.BeginGetterReadCapture(edges: false);
+            Check("Lotus");
+            var capture = client.EndGetterReadCapture(previous);
+            bool replayed = capture.reads!.Contains(NeoClient.LocaleDependency);
+            client.RecycleGetterCapture(capture);
+            client.Localization.SetLocale("fr");
+            Check("Lotus-fr");
+            Assert.AreEqual(1, changes);
+            Assert.IsTrue(replayed);
+            client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "fr", new Dictionary<string, string?> { ["text-name"] = "Lys" }));
+            Check("Lys");
+            Assert.AreEqual(2, changes);
+        }
+
+        [Test]
+        public void LocalizedGetterMemo_WarmIndexBuiltFromAnAlreadyMemoizedPlainTemplate()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var greeting = (StringMember)data.members["m-template-greeting"];
+                greeting.Format = NeoStringFormatKind.Plain;
+                data.values["v-template-greeting"] = StringValue("v-template-greeting", "Hi {{neo-var:v-name}}");
+            });
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            var greeting = node.Get<NeoMemberString>("Greeting");
+            Assert.AreEqual("Hi Lotus", greeting.Text);
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
+            var row = new ArrayMemberValue { id = "names", value = new[] { "v-template-greeting" } };
+            NSGetterEvaluator.StoredEqualityIndex Build() => NSGetterEvaluator.GetStoredEqualityIndex(row,
+                NeoTypeBindings.FromTypeInfo(StringType), NeoValueOwnership.Asset, ctx, row.value, _ => greeting.Text);
+            Assert.IsNotNull(Build().Find("Hi Lotus"));
+            var previous = client.BeginGetterReadCapture();
+            Assert.IsNull(Build().Find("Hi Lotus-fr"));
+            var capture = client.EndGetterReadCapture(previous);
+            Assert.IsTrue(capture.reads!.Contains(NeoClient.LocaleDependency));
+            client.RecycleGetterCapture(capture);
+            client.Localization.SetLocale("fr");
+            Assert.IsNotNull(Build().Find("Hi Lotus-fr"));
+        }
+
+        [TestCase(false, false, false)]
+        [TestCase(false, true, false)]
+        [TestCase(false, true, true)]
+        [TestCase(true, true, false)]
+        public void LocalizedGetterMemo_WarmEqualityProbesReplayOnlyActualLocaleReads(bool dictionary, bool localized, bool useComparer)
+        {
+            using var client = MemberTemplateClient(out _);
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
+            var type = NeoTypeBindings.FromTypeInfo(StringType);
+            var map = new ObjectMemberValue { id = "localized-map", value = new() { ["name"] = "item" } };
+            MemberValue row = dictionary ? map : new ArrayMemberValue { id = "localized-set", value = new[] { "name" } };
+            if (useComparer)
+            {
+                var comparer = new NSGetterEvaluator.NeoBuiltInComparer(NeoBuiltInComparerKind.Default, NeoComparerFamilyKind.Equality, type);
+                row.comparer = new NeoCollectionComparer { kind = NeoCollectionComparerKind.BuiltIn, comparer = comparer.StoredPayload(), runtimeIdentity = comparer };
+            }
+            const NeoValueOwnership store = NeoValueOwnership.Asset;
+            NSGetterEvaluator.StoredEqualityIndex Build() => NSGetterEvaluator.GetStoredEqualityIndex(row, type, store, ctx, new[] { "name" },
+                _ => localized ? client.ReadLocalization().ResolveText("text-name") : "Lotus", valueKeys: dictionary);
+            var index = Build();
+            Assert.IsNull(index.Find("Lotus-fr"));
+            var previous = client.BeginGetterReadCapture();
+            var cached = dictionary ? NSGetterEvaluator.DictionaryIndex(map, store, new DictionaryMember(), ctx) : Build();
+            Assert.AreSame(index, cached);
+            Assert.IsNull(cached.Find("Lotus-fr"));
+            var capture = client.EndGetterReadCapture(previous);
+            bool observed = capture.reads!.Contains(NeoClient.LocaleDependency);
+            client.RecycleGetterCapture(capture);
+            Assert.AreEqual(localized, observed);
+            client.Localization.SetLocale("fr");
+            Assert.AreEqual(localized ? "name" : null, Build().Find("Lotus-fr"));
+        }
+
+        [Test]
+        public void LocalizedGetterMemo_FollowsLocaleChangesAndLoadsWithoutEvictingUnrelatedGetters()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var outer = NSPropertyMember("m-template-outer", "Outer");
+                outer.getter = ReturnFunction(KeyOf(ThisPointer(), "GreetingGetter"), MemberKind.String);
+                data.members[outer.id] = outer;
+                data.classes["class-template"].schema["Outer"] = outer.id;
+            });
+            const string root = "v-template-root";
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, root);
+            var greeting = node.Get<NeoMemberNSProperty>("GreetingGetter");
+            var outer = node.Get<NeoMemberNSProperty>("Outer");
+            var score = node.Get<NeoMemberNSProperty>("ScoreLineGetter");
+            object? previousScore = score.Compute(root).value;
+            object? previousGreeting = greeting.Compute(root).value;
+            Assert.AreEqual("Hi Lotus, score 7.", previousGreeting);
+            Assert.AreEqual(previousGreeting, outer.Compute(root).value);
+            client.Localization.SetLocale("en-US");
+            Assert.AreSame(previousGreeting, greeting.Compute(root).value, "an unchanged locale keeps the memo");
+
+            client.Localization.SetLocale("fr");
+            Assert.AreEqual("Hi Lotus-fr, score 7.", outer.Compute(root).value);
+            Assert.AreEqual("Hi Lotus-fr, score 7.", greeting.Compute(root).value);
+            Assert.IsTrue(client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "fr", new Dictionary<string, string?>
+            {
+                ["text-name"] = "Lys",
+            })));
+            Assert.AreEqual("Hi Lys, score 7.", outer.Compute(root).value);
+            Assert.AreSame(previousScore, score.Compute(root).value, "a getter that reads only numbers stays cached");
+        }
+
+        [Test]
+        public void LocalizedGetterMemo_CapturesAnAlreadyCachedTemplate()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var shout = NSPropertyMember("m-template-shout", "Shout");
+                shout.getter = ReturnFunction(KeyOf(ThisPointer(), "Greeting"), MemberKind.String);
+                data.members[shout.id] = shout;
+                data.classes["class-template"].schema["Shout"] = shout.id;
+            });
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            var shout = node.Get<NeoMemberNSProperty>("Shout");
+            Assert.AreEqual("Hi Lotus, score 7.", node.Get<NeoMemberString>("Greeting").Text);
+            Assert.AreEqual("Hi Lotus, score 7.", shout.Compute("v-template-root").value);
+            using IDisposable watch = client.WatchGetters("v-template-root", node);
+            NeoMember? changed = null;
+            node.OnChanged += child => changed = child;
+            client.Localization.SetLocale("fr");
+            Assert.AreSame(shout, changed);
+            Assert.AreEqual("Salut Lotus-fr.", shout.Compute("v-template-root").value);
+        }
+
+        [Test]
         public void MemberTextVariables_FollowTheLocale()
         {
             using var client = MemberTemplateClient(out _);

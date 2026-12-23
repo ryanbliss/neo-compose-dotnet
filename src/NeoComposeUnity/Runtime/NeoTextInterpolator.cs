@@ -66,7 +66,10 @@ namespace NeoCompose.Runtime
             StringMemberValue row,
             in NeoTextOwner owner)
         {
-            long revision = client.Localization.Revision;
+            // A warm parse skips text resolution but still depends on its locale.
+            long revision = member.Format == NeoStringFormatKind.Plain
+                ? client.Localization.Revision
+                : client.ReadLocalization().Revision;
             bool keeps = owner.Stored && !string.IsNullOrEmpty(row.id) && client.CanMemoizeGetters;
             string? ownerId = null;
             NeoValueOwnership ownerOwnership = default;
@@ -159,6 +162,8 @@ namespace NeoCompose.Runtime
             string? result = null;
             try
             {
+                if (member.Format != NeoStringFormatKind.Plain)
+                    client.ReadLocalization();
                 result = owner.Reader is { } reader
                     ? FillInReader(client, memo, owner, reader, member.name)
                     : FillRented(client, memo, owner, member.name);
