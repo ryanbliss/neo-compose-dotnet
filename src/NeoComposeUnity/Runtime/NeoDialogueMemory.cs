@@ -3,6 +3,8 @@
 
 #nullable enable
 
+using System;
+
 namespace NeoCompose.Runtime
 {
     internal readonly struct NeoDialogueMemoryPointer
@@ -35,9 +37,9 @@ namespace NeoCompose.Runtime
     {
         public static int VisitCount(INeoDialogueMemoryStore? memoryStore, string pointer)
         {
-            if (!TryParsePointer(pointer, out var parsed))
+            if (memoryStore == null || !TryParsePointer(pointer, out var parsed))
                 return 0;
-            var dialogueMemory = memoryStore?.FindDialogueMemory(parsed.dialogueId);
+            var dialogueMemory = memoryStore.FindDialogueMemory(parsed.dialogueId);
             if (dialogueMemory is null)
                 return 0;
             if (parsed.textNodeId is null)
@@ -62,21 +64,31 @@ namespace NeoCompose.Runtime
             parsed = default;
             if (pointer is not string text)
                 return false;
-            var parts = text.Split(',');
-            if (parts.Length < 1 || parts.Length > 3)
+            int first = text.IndexOf(',');
+            if (first < 0)
+            {
+                string id = text.Trim();
+                if (id.Length == 0)
+                    return false;
+                parsed = new NeoDialogueMemoryPointer(id, null, null);
+                return true;
+            }
+
+            var dialogue = text.AsSpan(0, first).Trim();
+            var node = text.AsSpan(first + 1);
+            int second = node.IndexOf(',');
+            ReadOnlySpan<char> option = default;
+            if (second >= 0)
+            {
+                option = node.Slice(second + 1).Trim();
+                node = node.Slice(0, second);
+            }
+            node = node.Trim();
+            if (dialogue.IsEmpty || option.IndexOf(',') >= 0 || (!option.IsEmpty && node.IsEmpty))
                 return false;
-            string dialogueId = parts[0].Trim();
-            if (dialogueId.Length == 0)
-                return false;
-            string? textNodeId = parts.Length > 1 && parts[1].Trim().Length > 0
-                ? parts[1].Trim()
-                : null;
-            string? optionId = parts.Length > 2 && parts[2].Trim().Length > 0
-                ? parts[2].Trim()
-                : null;
-            if (optionId is not null && textNodeId is null)
-                return false;
-            parsed = new NeoDialogueMemoryPointer(dialogueId, textNodeId, optionId);
+            parsed = new NeoDialogueMemoryPointer(dialogue.ToString(),
+                node.IsEmpty ? null : node.ToString(),
+                option.IsEmpty ? null : option.ToString());
             return true;
         }
     }

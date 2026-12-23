@@ -783,11 +783,15 @@ namespace NeoCompose.Runtime
             }
         }
 
-        internal System.IDisposable RegisterDialogue(NeoDialogue dialogue)
+        internal void RegisterDialogue(NeoDialogue dialogue)
         {
             EnsureNotDisposed();
             activeDialogues.Add(dialogue);
-            return new NeoDisposableAction(() => activeDialogues.Remove(dialogue));
+        }
+
+        internal void UnregisterDialogue(NeoDialogue dialogue)
+        {
+            activeDialogues.Remove(dialogue);
         }
 
         protected ProjectData data;

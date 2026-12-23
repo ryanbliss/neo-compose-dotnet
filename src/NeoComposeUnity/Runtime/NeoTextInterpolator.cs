@@ -31,13 +31,16 @@ namespace NeoCompose.Runtime
             NeoDialogueContext dialogueContext,
             INeoDialogueMemoryStore? memoryStore,
             string ownerKind,
-            string ownerId)
+            string ownerId,
+            string? optionId = null)
         {
             if (string.IsNullOrEmpty(text) || text.IndexOf(VariableTokenPrefix, StringComparison.Ordinal) < 0)
             {
                 return text;
             }
 
+            if (optionId != null)
+                ownerId = $"{ownerId}/{optionId}";
             NeoTextTemplate template = Template(client, text, textId, ownerKind, ownerId);
             if (template.variables.Length == 0)
                 return text;

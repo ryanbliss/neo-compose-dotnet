@@ -129,6 +129,125 @@ namespace NeoCompose.Tests
             TextBench.Run(probes);
         }
 
+        [Test]
+        [Explicit("Run serially by name in EditMode on both revisions.")]
+        public void Performance_DialogueRuntime()
+        {
+            const int size = 256;
+            using var client = CreateClientWithLocalization(new Dictionary<string, string?>
+            {
+                ["Hello there."] = "Hello there.",
+                ["Pick one."] = "Pick one.",
+                ["A"] = "A",
+                ["B"] = "B",
+                ["You picked A."] = "You picked A.",
+            }, data =>
+            {
+                string? parent = null;
+                for (int i = 0; i < 8; i++)
+                {
+                    string id = $"folder-{i}";
+                    data.dialogueGroups[id] = new FolderDialogueGroup { id = id, parentDialogueGroupId = parent };
+                    parent = id;
+                }
+                foreach (string id in new[] { "ordered", "limited", "conditional", "last", "tied" })
+                    data.dialogueGroups[id] = new StandardDialogueGroup { id = id, parentDialogueGroupId = parent };
+                for (int i = 0; i < size; i++)
+                {
+                    Add(Dialogue($"ordered-{i}", "Ordered", "ordered", relativeOrder: size - i));
+                    Add(Dialogue($"limited-{i}", "Limited", "limited", occurrenceLimit: 1));
+                    Add(Dialogue($"conditional-{i}", "Conditional", "conditional",
+                        conditions: new[] { Condition(ContextEquals("groupId", "conditional")) }));
+                    Add(Dialogue($"last-{i}", "Last", "last",
+                        conditions: new[] { Condition(ContextEquals("dialogueId", $"last-{size - 1}")) }));
+                    Add(Dialogue($"lookup-{i}", "Lookup", "group-lookup", "npc", relativeOrder: i));
+                    Add(Dialogue($"tied-{i}", "Tied", "tied"));
+                }
+
+                void Add(Dialogue dialogue) => data.dialogues.Add(dialogue.id, dialogue);
+            });
+            var memory = new TestMemoryStore();
+            for (int i = 0; i < size; i++)
+            {
+                memory.GetOrCreateDialogueMemory($"limited-{i}").VisitCount = 1;
+                memory.GetOrCreateDialogueMemory($"tied-{i}").LastVisitedAt = Now;
+            }
+            var root = new TestDialogues(client, new NeoDialogueRuntimeOptions
+            {
+                UtcNow = () => new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                RandomDouble = () => 0.5,
+            }, memory);
+            var ordered = new TestStandardDialogueGroup(root, "ordered");
+            var limited = new TestStandardDialogueGroup(root, "limited");
+            var conditional = new TestStandardDialogueGroup(root, "conditional");
+            var last = new TestStandardDialogueGroup(root, "last");
+            var tied = new TestStandardDialogueGroup(root, "tied");
+            var lookup = new TestLookupDialogueGroup(root, "group-lookup");
+            var npc = new TestLookupValue("npc");
+            var missing = new TestLookupValue("absent");
+            SampleDialogue("literal", 10000, () => client.Localization.FormatResolvedText("Hello there.") == "Hello there.");
+            SampleDialogue("direct", 10000, () => root.CanTrigger("ordered-0"));
+            SampleDialogue("standard", 1000, ordered.CanTrigger);
+            SampleDialogue("conditional", 500, conditional.CanTrigger);
+            SampleDialogue("conditional-last", 100, last.CanTrigger);
+            SampleDialogue("limited-miss", 1000, () => !limited.CanTrigger());
+            SampleDialogue("lookup", 1000, () => lookup.CanTrigger(npc));
+            SampleDialogue("lookup-miss", 10000, () => !lookup.CanTrigger(missing));
+
+            root.OnTrigger -= root.Present;
+            root.OnTrigger += dialogue => dialogue.OnShow += Advance;
+            var small = new TestStandardDialogueGroup(root, "group-priority");
+            SampleDialogue("small", 5000, () => small.TryTrigger());
+            SampleDialogue("ranked", 500, () => ordered.TryTrigger());
+            SampleDialogue("ranked-lookup", 500, () => lookup.TryTrigger(npc));
+            SampleDialogue("recency", 256, () => tied.TryTrigger());
+            client.SetSaveValue(new NumberMemberValue { id = "score-value", createdAt = Now, updatedAt = Now, value = 1 });
+            SampleDialogue("action", 3000, () => root.TryTrigger("dialogue-action-assign"));
+            Assert.IsTrue(client.TryGetValue("score-value", out NumberMemberValue? score));
+            Assert.AreEqual(5, score!.value);
+            SampleDialogue("choice", 10000, () => root.TryTrigger("dialogue-options"));
+            SampleDialogue("history", 10000, () => root.HasVisited("dialogue-options,text-choice,option-a"));
+            NeoDialogueTextNode? choice = null;
+            var instance = root.Create("dialogue-options");
+            instance.OnShow += node => choice = node;
+            instance.Start();
+            SampleDialogue("node-visited", 10000, () => choice!.HasVisited());
+            SampleDialogue("option-chosen", 10000, () => choice!.Options[0].HasChosen());
+            instance.Dispose();
+            Assert.Zero(client.ActiveDialogueCount);
+
+            using var project = new global::Assets.Scripts.Neo.TestProjectNeo(
+                NeoTestSaveStack.LoadClient(LoadFixture("synth-example.json")));
+            project.Dialogues.OnTrigger += dialogue => dialogue.OnShow += Advance;
+            SampleDialogue("generated-can", 1000, () => project.Dialogues.CanTrigger("dialogue-linked-hero"));
+            SampleDialogue("generated-play", 1000, () => project.Dialogues.TryTrigger("dialogue-linked-hero"));
+            SampleDialogue("generated-history", 1000, () => project.Dialogues.HasVisited("dialogue-linked-hero"));
+            Assert.Zero(project.Client.ActiveDialogueCount);
+
+            static void Advance(NeoDialogueTextNode node)
+            {
+                if (node.Options.Count == 0)
+                    node.Next();
+                else
+                    node.Options[0].Select();
+            }
+        }
+
+        private static void SampleDialogue(string name, int count, Func<bool> probe)
+        {
+            void Batch()
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (!probe())
+                        throw new InvalidOperationException(name);
+                }
+            }
+
+            Batch();
+            PerformanceSampling.Report("Dialogue", name, "warm", PerformanceSampling.Repeat(7, Batch), count);
+        }
+
         private static string GetterText(FunctionWithReturnType getter, NSGetterEvaluator.Context ctx)
         {
             return (string)NSGetterEvaluator.Evaluate(getter, ctx, Array.Empty<object?>(), handlerFrame: -1)!;

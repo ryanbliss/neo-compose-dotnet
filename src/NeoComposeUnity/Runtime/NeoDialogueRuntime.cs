@@ -62,12 +62,12 @@ namespace NeoCompose.Runtime
 
         internal DateTime ResolveUtcNow()
         {
-            return (UtcNow ?? (() => DateTime.UtcNow))().ToUniversalTime();
+            return UtcNow?.Invoke().ToUniversalTime() ?? DateTime.UtcNow;
         }
 
         internal double ResolveRandomDouble()
         {
-            var value = (RandomDouble ?? DefaultNextDouble)();
+            var value = RandomDouble?.Invoke() ?? DefaultNextDouble();
             if (double.IsNaN(value) || double.IsInfinity(value))
                 return 0;
             if (value < 0)
@@ -176,32 +176,6 @@ namespace NeoCompose.Runtime
         Disposed,
     }
 
-    internal sealed class NeoDialogueTriggerWarning
-    {
-        public string Message
-        {
-            get;
-        }
-        public string? DialogueId
-        {
-            get;
-        }
-        public string? GroupId
-        {
-            get;
-        }
-
-        public NeoDialogueTriggerWarning(
-            string message,
-            string? dialogueId = null,
-            string? groupId = null)
-        {
-            Message = message;
-            DialogueId = dialogueId;
-            GroupId = groupId;
-        }
-    }
-
     public sealed class NeoDialogueEligibilityError
     {
         public Exception Exception
@@ -232,7 +206,8 @@ namespace NeoCompose.Runtime
 
     public sealed class NeoDialogueContext
     {
-        private readonly Dictionary<(string? nodeId, string? optionId), Dictionary<string, object?>> scriptValues = new();
+        private object? triggerValue;
+        private Dictionary<(string? nodeId, string? optionId), Dictionary<string, object?>>? scriptValues;
 
         internal object? CurrentPrimary
         {
@@ -248,22 +223,50 @@ namespace NeoCompose.Runtime
         {
             get
             {
+                // Trigger evaluations never move to a body node.
+                if (NodeId == null && OptionId == null)
+                    return triggerValue ??= Snapshot();
+                scriptValues ??= new();
                 var position = (NodeId, OptionId);
-                if (!scriptValues.TryGetValue(position, out Dictionary<string, object?>? value))
-                {
-                    scriptValues[position] = value = new Dictionary<string, object?>(7)
-                    {
-                        ["dialogueId"] = DialogueId,
-                        ["groupId"] = GroupId,
-                        ["nodeId"] = NodeId,
-                        ["optionId"] = OptionId,
-                        ["primary"] = Primary,
-                        ["trigger"] = Trigger,
-                        ["linkedValues"] = LinkedValues,
-                    };
-                }
+                if (!scriptValues.TryGetValue(position, out var value))
+                    scriptValues[position] = value = Snapshot();
                 return value;
             }
+        }
+
+        private Dictionary<string, object?> Snapshot() => new(7)
+        {
+            ["dialogueId"] = DialogueId,
+            ["groupId"] = GroupId,
+            ["nodeId"] = NodeId,
+            ["optionId"] = OptionId,
+            ["primary"] = Primary,
+            ["trigger"] = Trigger,
+            ["linkedValues"] = LinkedValues,
+        };
+
+        internal static readonly IReadOnlyDictionary<string, object?> EmptyLinks =
+            new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>());
+
+        internal static NeoDialogueContext UnlinkedTrigger(string id, string? groupId)
+        {
+            var context = new NeoDialogueContext(id, groupId, null, null, EmptyLinks);
+            context.triggerValue = new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(context.Snapshot());
+            return context;
+        }
+
+        internal static IReadOnlyDictionary<string, object?> ResolveLinks(
+            DialogueLinkedValue[]? links, NeoDialogueValueResolver? resolver)
+        {
+            if (links is not { Length: > 0 })
+                return EmptyLinks;
+            var values = new Dictionary<string, object?>(links.Length);
+            foreach (var link in links)
+            {
+                if (!string.IsNullOrEmpty(link.valueId))
+                    values[link.valueId] = resolver?.Invoke(link.valueId);
+            }
+            return values;
         }
 
         public string DialogueId

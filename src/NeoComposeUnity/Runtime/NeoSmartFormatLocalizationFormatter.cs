@@ -15,6 +15,7 @@ namespace NeoCompose.Runtime
     public sealed class NeoSmartFormatLocalizationFormatter : INeoLocalizationFormatter
     {
         private readonly SmartFormatter? formatter;
+        private readonly bool defaultSyntax;
 #if UNITY_7000_0_OR_NEWER
         private readonly System.Func<string, IReadOnlyDictionary<string, object?>?, string>? legacyFormat;
 
@@ -30,6 +31,7 @@ namespace NeoCompose.Runtime
         public NeoSmartFormatLocalizationFormatter()
             : this(Smart.CreateDefaultSmartFormat())
         {
+            defaultSyntax = true;
         }
 
         public NeoSmartFormatLocalizationFormatter(SmartFormatter formatter)
@@ -39,6 +41,11 @@ namespace NeoCompose.Runtime
 
         public string Format(string value, IReadOnlyDictionary<string, object?>? arguments = null)
         {
+            // A custom formatter can change delimiters. Only the default
+            // grammar guarantees these argument-free strings are literals.
+            if (defaultSyntax && arguments == null
+                && value.IndexOf('{') < 0 && value.IndexOf('}') < 0 && value.IndexOf('\\') < 0)
+                return value;
 #if UNITY_7000_0_OR_NEWER
             if (legacyFormat is not null)
                 return legacyFormat(value, arguments);

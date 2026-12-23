@@ -32,7 +32,6 @@ namespace NeoCompose.Runtime
         private readonly NeoDialogueRuntimeOptions options;
         private readonly INeoDialogueMemoryStore? memoryStore;
         private readonly NeoDialogueValueResolver? valueResolver;
-        private readonly IDisposable clientRegistration;
         private NeoDialoguePauseAction? activePauseAction;
         private NeoDeferredFunctionBase? activeDeferredFunction;
         private bool started;
@@ -192,7 +191,7 @@ namespace NeoCompose.Runtime
             LookupValueId = data.triggerNode?.dialogueGroupSettings?.lookupValueId;
             Primary = context.Primary;
             LinkedValues = context.LinkedValues;
-            clientRegistration = client.RegisterDialogue(this);
+            client.RegisterDialogue(this);
         }
 
         /// <summary>
@@ -310,8 +309,8 @@ namespace NeoCompose.Runtime
                 ?? Data.settings?.defaultSaveOptionChoices
                 ?? false;
             var optionModels = node.optionSettings?.options ?? Array.Empty<DialogueTextOptionModel>();
-            var options = new List<NeoDialogueTextOption>(optionModels.Length);
-            var hiddenOptions = new List<NeoDialogueHiddenTextOption>();
+            List<NeoDialogueTextOption>? options = null;
+            List<NeoDialogueHiddenTextOption>? hiddenOptions = null;
             foreach (var optionModel in optionModels)
             {
                 bool visible;
@@ -333,7 +332,7 @@ namespace NeoCompose.Runtime
                 }
                 if (!visible)
                 {
-                    hiddenOptions.Add(new NeoDialogueHiddenTextOption(
+                    (hiddenOptions ??= new()).Add(new NeoDialogueHiddenTextOption(
                         optionModel.id,
                         client.Localization.ResolveText(optionModel.text),
                         optionModel.name));
@@ -349,7 +348,7 @@ namespace NeoCompose.Runtime
                     Fail(ex);
                     return;
                 }
-                options.Add(new NeoDialogueTextOption(
+                (options ??= new(optionModels.Length)).Add(new NeoDialogueTextOption(
                     Id,
                     node.id,
                     optionModel.id,
@@ -390,11 +389,11 @@ namespace NeoCompose.Runtime
                 text,
                 node.name,
                 Context.CurrentPrimary,
-                ResolveLinkedValues(node.linkedValues),
+                NeoDialogueContext.ResolveLinks(node.linkedValues, valueResolver),
                 saveChoice,
                 memoryStore,
-                options,
-                hiddenOptions,
+                options is null ? Array.Empty<NeoDialogueTextOption>() : options,
+                hiddenOptions is null ? Array.Empty<NeoDialogueHiddenTextOption>() : hiddenOptions,
                 () => EnterNode(node.toNodeId),
                 EnsureActive));
         }
@@ -429,7 +428,8 @@ namespace NeoCompose.Runtime
                     Context,
                     memoryStore,
                     "text option",
-                    $"{textNodeId}/{optionModel.id}");
+                    textNodeId,
+                    optionModel.id);
                 return client.Localization.FormatResolvedText(interpolated);
             }
             finally
@@ -442,6 +442,8 @@ namespace NeoCompose.Runtime
             DialogueTextOptionModel optionModel,
             NeoCompose.Runtime.Json.LogicCondition[]? conditions)
         {
+            if (conditions is not { Length: > 0 })
+                return true;
             string? previousOptionId = Context.OptionId;
             try
             {
@@ -734,21 +736,6 @@ namespace NeoCompose.Runtime
             return valueResolver?.Invoke(primaryLinkedValueId!);
         }
 
-        private IReadOnlyDictionary<string, object?> ResolveLinkedValues(
-            NeoCompose.Runtime.Json.DialogueLinkedValue[]? linkedValues)
-        {
-            var result = new Dictionary<string, object?>();
-            if (linkedValues == null || linkedValues.Length == 0)
-                return result;
-            foreach (var linkedValue in linkedValues)
-            {
-                if (string.IsNullOrEmpty(linkedValue.valueId))
-                    continue;
-                result[linkedValue.valueId] = valueResolver?.Invoke(linkedValue.valueId);
-            }
-            return result;
-        }
-
         private string CurrentUtcIso()
         {
             return options.ResolveUtcNow().ToString("o");
@@ -780,7 +767,7 @@ namespace NeoCompose.Runtime
             {
                 endHandlerRunning = false;
                 ClearListeners();
-                clientRegistration.Dispose();
+                client.UnregisterDialogue(this);
                 NotifyEnded();
             }
         }
@@ -823,7 +810,7 @@ namespace NeoCompose.Runtime
             activeDeferredFunction = null;
             State = NeoDialogueState.Disposed;
             ClearListeners();
-            clientRegistration.Dispose();
+            client.UnregisterDialogue(this);
             if (!endHandlerRunning)
                 NotifyEnded();
         }
@@ -840,7 +827,7 @@ namespace NeoCompose.Runtime
             activeDeferredFunction = null;
             State = NeoDialogueState.Disposed;
             ClearListeners();
-            clientRegistration.Dispose();
+            client.UnregisterDialogue(this);
         }
 
         private void NotifyEnded()
@@ -1089,7 +1076,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         public int VisitCount()
         {
-            return NeoDialogueMemoryQueries.VisitCount(memoryStore, $"{dialogueId},{Id}");
+            return memoryStore?.FindDialogueMemory(dialogueId)?.FindTextNodeMemory(Id)?.VisitCount ?? 0;
         }
 
         /// <summary>
@@ -1211,7 +1198,7 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Dialogue option '{Id}' belongs to text node '{textNodeId}', but SaveChoice is disabled. Enable SaveChoice for that text node before calling HasChosen().");
             }
-            return NeoDialogueMemoryQueries.HasVisited(memoryStore, $"{dialogueId},{textNodeId},{Id}");
+            return memoryStore?.FindDialogueMemory(dialogueId)?.FindTextNodeMemory(textNodeId)?.HasChoice(Id) ?? false;
         }
 
         /// <summary>
