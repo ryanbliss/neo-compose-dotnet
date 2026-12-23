@@ -17,7 +17,7 @@ namespace NeoCompose.Tests
     /// element through every edit to its list. The fixture is a copy of
     /// neo-compose's <c>list-element-identity.json</c>, and that repository's
     /// <c>list-element-identity.test.ts</c> writes the export and pins the
-    /// same ids.
+    /// same ids. <c>listener-below-list-element.json</c> is shared the same way.
     /// </summary>
     public class ListElementIdentityTests
     {
@@ -108,6 +108,16 @@ namespace NeoCompose.Tests
                 bool heard = edit["order"]!.Last!.Value<string>() == "second";
                 Assert.That(Invoke(edited, "LastLevel"), Is.EqualTo(heard ? 3 : 0), edit.Value<string>("name"));
             }
+        }
+
+        [Test]
+        public void ADefaultListenerKeepsItsOwnRowBelowAnEntryWithNoSource()
+        {
+            JObject fixture = JObject.Parse(File.ReadAllText(Root + "listener-below-list-element-parity-fixture.json"));
+            using NeoClient client = Open(AddListener(
+                File.ReadAllText(Root + "listener-below-list-element-parity-export.json"), fixture["listener"]!));
+            Invoke(client, "Write");
+            Assert.That(Invoke(client, "ReadLog"), Is.EqualTo(fixture.Value<string>("log")));
         }
 
         [Test]

@@ -2608,7 +2608,7 @@ namespace NeoCompose.Runtime
                 // A source two rows of a scope share cannot own one id, so the
                 // second adds its position. A list entry first tries its list's
                 // position alone: its index moves when its siblings do.
-                if ((source is not null && scope.Positional || !Claim(sourceIdentity, out virtualId!))
+                if ((source is not null && scope.PositionalLength != 0 || !Claim(sourceIdentity, out virtualId!))
                     && (source is null || edge != ReplayEdge.ListEntry
                         || !Claim(PositionName(string.Empty, source, parent!.path, scope), out virtualId!)))
                 {
@@ -4355,11 +4355,12 @@ namespace NeoCompose.Runtime
             /// <summary>The entry's identity in <see cref="Outer"/>.</summary>
             internal readonly string? Identity;
             /// <summary>
-            /// Below an entry with no source of its own. Every id there is
-            /// positional, so its rows never claim a source ahead of a row
-            /// whose place is stable.
+            /// The path length of the nearest entry with no source of its own;
+            /// zero when the scope has none. Every id below it is positional,
+            /// so its rows never claim a source ahead of a row whose place is
+            /// stable.
             /// </summary>
-            internal readonly bool Positional;
+            internal readonly int PositionalLength;
             private IdentityScope? positional;
 
             internal IdentityScope(string instanceRootId)
@@ -4379,14 +4380,14 @@ namespace NeoCompose.Runtime
                 Identity = identity;
             }
 
-            private IdentityScope(IdentityScope scope)
+            private IdentityScope(IdentityScope scope, int positionalLength)
             {
                 Id = scope.Id;
                 PathLength = scope.PathLength;
                 Root = scope.Root;
                 Outer = scope.Outer;
                 Identity = scope.Identity;
-                Positional = true;
+                PositionalLength = positionalLength;
             }
 
             /// <summary>The scope of an entry's children. A null identity is an entry with no source.</summary>
@@ -4394,7 +4395,10 @@ namespace NeoCompose.Runtime
             {
                 if (identity is not null)
                     return new IdentityScope(this, identity, id, path.Length);
-                return Positional ? this : positional ??= new IdentityScope(this);
+                // Entries at one depth mostly share a length, and so a scope.
+                if (positional?.PositionalLength != path.Length)
+                    positional = new IdentityScope(this, path.Length);
+                return positional;
             }
         }
 

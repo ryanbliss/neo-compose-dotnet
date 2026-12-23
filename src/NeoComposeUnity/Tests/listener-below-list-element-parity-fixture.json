@@ -1,0 +1,32 @@
+{
+  "source": [
+    "@storage(allowed: .Save) class Rank { public int Level = 1; }",
+    "@storage(allowed: .Save) class Kit { public List<Rank> Ranks = [new(), new()]; }",
+    "@storage(allowed: .Save) class Bag { public List<Kit> Made = []; public Kit After = new(); public Bag() { Made.Add(new Kit()); } }",
+    "@storage(allowed: .Save) class Shift { public Bag Own = new(); }",
+    "@storage(allowed: .Save) class Camp { public Shift Direct = new(); public List<Shift> Shifts = []; public Camp() { Shifts.Add(new Shift()); } }",
+    "class Probe {",
+    " @storage(allowed: .Save) public static Camp Base = new();",
+    " @storage(allowed: .Save) public static string Log = \"\";",
+    " public static void Heard(int level) { Log += $\"{level} \"; }",
+    " public static void Write() { Base.Direct.Own.Made[0].Ranks[0].Level = 5; Base.Direct.Own.After.Ranks[0].Level = 6; Base.Shifts[0].Own.Made[0].Ranks[0].Level = 7; Base.Shifts[0].Own.After.Ranks[0].Level = 8; }",
+    " public static string ReadLog() => Log;",
+    "}"
+  ],
+  "listener": {
+    "member": "7b2856a4-ea87-4fbe-aae2-d2cc29283cfd",
+    "owner": "dc2475f5-1714-5ed0-97bd-bcd8b82bb257",
+    "field": "4e13b05b-dfeb-4dab-b1af-4108be294b00",
+    "handler": "4b166c54-fef6-46d9-a81d-24ffb434765c",
+    "endpoint": {
+      "pathKey": "$/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}",
+      "memberId": "48506b40-cf68-59c8-874a-895ab9fffecf",
+      "sourceValueId": "0d73c29d-8808-4e23-b367-f09ebcaa7d23"
+    }
+  },
+  "heard": [
+    "$/{\"kind\":\"class\",\"schemaKey\":\"Direct\"}/{\"kind\":\"class\",\"schemaKey\":\"Own\"}/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}",
+    "$/{\"kind\":\"class\",\"schemaKey\":\"Shifts\"}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"class\",\"schemaKey\":\"Own\"}/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}"
+  ],
+  "log": "6 8 "
+}

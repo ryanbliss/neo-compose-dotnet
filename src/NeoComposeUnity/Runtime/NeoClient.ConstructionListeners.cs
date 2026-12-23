@@ -264,8 +264,9 @@ namespace NeoCompose.Runtime
                     else
                         high = middle;
                 }
-                // Replay the claims: the scope's first row takes the bare source, and
-                // each list's next entry takes the list's position.
+                // Replay the claims: the scope's first row takes the bare source unless
+                // an entry with no source lies between, and each list's next entry
+                // takes the list's position.
                 string? list = ListEntryPosition(path);
                 bool ownsSource = false, ownsList = false;
                 for (; low < entries.Count && entries[low].index < span.end; low++)
@@ -273,7 +274,7 @@ namespace NeoCompose.Runtime
                     var candidate = entries[low].node;
                     if (candidate.identityScope.Id != within.childScope.Id)
                         continue;
-                    if (!ownsSource && (!candidate.identityScope.Positional || within.childScope.Positional))
+                    if (!ownsSource && candidate.identityScope.PositionalLength == within.childScope.PositionalLength)
                     {
                         if (position.Length == 0)
                             return candidate;
