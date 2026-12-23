@@ -9871,6 +9871,18 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        private static string? DialogueLookupId(Pointer input, NeoScriptScope scope, Context ctx)
+        {
+            // Dialogue primaries are generated views. Pinned references are script rows.
+            // Neither kind of lookup should attach a temporary just to test eligibility.
+            object? value = EvalPointer(input, scope, ctx);
+            if (value is not NeoGeneratedClassValue view)
+                return FindRowIdByReference(value, ctx);
+            if (view.IsDisposed || !ReferenceEquals(view.Client, ctx.client))
+                return null;
+            return view.PendingValue is { } pending ? pending.attachedId : view.valueId;
+        }
+
         /// <summary>
         /// P105 §2.5. A <c>root.Dialogues.&lt;Group&gt;</c> request. Selection
         /// sees the generated view of a lookup entry, the value C# passes.
@@ -9886,7 +9898,7 @@ namespace NeoCompose.Runtime.NeoScript
                     throw new NSGetterRuntimeError($"Dialogue group '{info.groupId}' has mixed lookup encodings.");
                 var ids = new string?[inputs.Length];
                 for (int i = 0; i < inputs.Length; i++)
-                    ids[i] = FindRowReference(EvalPointer(inputs[i], scope, ctx), ctx)?.valueId;
+                    ids[i] = DialogueLookupId(inputs[i], scope, ctx);
                 var callback = DialogueOnFinish(info.onFinishPointer, scope, ctx);
                 var root = ctx.client.DialoguesApi;
                 if (root == null)
@@ -9904,7 +9916,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             string? lookupValueId = info.valuePointer is null
                 ? null
-                : FindRowReference(EvalPointer(info.valuePointer, scope, ctx), ctx)?.valueId;
+                : DialogueLookupId(info.valuePointer, scope, ctx);
             Action? onFinish = DialogueOnFinish(info.onFinishPointer, scope, ctx);
             NeoDialoguesBase? dialogues = ctx.client.DialoguesApi;
             if (dialogues is null)

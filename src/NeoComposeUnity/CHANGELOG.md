@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.105.1] - 2026-12-23
+
+- Fixed dialogue actions that pass the current primary to a lookup group. Single and nested lookups now recognize generated records, including after a deferred action resumes.
+
 ## [0.105.0] - 2026-12-23
 
 - Dialogue groups below a lookup now match the exact ordered set of records. Generated methods take one typed argument per lookup. Direct requests use the stored bindings, and queued lines retain the selected records.

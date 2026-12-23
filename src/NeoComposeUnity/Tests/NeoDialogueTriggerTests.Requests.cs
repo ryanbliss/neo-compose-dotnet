@@ -10,6 +10,7 @@ using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using Synth = global::Assets.Scripts.Neo;
 
 namespace NeoCompose.Tests
 {
@@ -740,6 +741,120 @@ namespace NeoCompose.Tests
             client.Dispose();
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TriggerActionUsesGeneratedPrimaryAfterDeferredCall(bool nested)
+        {
+            const string primary = "v-dict";
+            const string speaker = "v-elem-champion-fire";
+            var client = NeoTestSaveStack.LoadClient(LoadFixture("synth-example.json"));
+            var data = client.ProjectDataForRuntime;
+            var wait = DeferredScoreMember();
+            data.members.Add(wait.id, wait);
+            data.classes["class-root"].schema!.Add(wait.name, wait.id);
+            data.dialogueGroups["heroes"] = new LookupDialogueGroup { id = "heroes" };
+            var response = nested
+                ? Dialogue("response", "Response", "pairs", linkedValueIds: new[] { speaker, primary })
+                : Dialogue("response", "Response", "heroes", primary);
+            if (nested)
+            {
+                data.dialogueGroups["pairs"] = new LookupDialogueGroup { id = "pairs", parentDialogueGroupId = "heroes" };
+                response.triggerNode!.dialogueGroupSettings!.route = new[]
+                {
+                    new DialogueRouteBinding { groupId = "heroes", valueId = speaker },
+                    new DialogueRouteBinding { groupId = "pairs", valueId = primary },
+                };
+            }
+            data.dialogues.Add(response.id, response);
+
+            Pointer RequestResponse(string op) => nested
+                ? GroupRequest(op, "pairs", inputs: new[]
+                {
+                    new ReferencePointer { type = PointerKind.Reference, valueId = speaker },
+                    ThisPointer(),
+                })
+                : GroupRequest(op, "heroes", ThisPointer());
+            DialogueLogicEditMemberAction Call(string id, Pointer call) => EditAction(id, ActionFunction(new Instruction[]
+            {
+                new FunctionCallInstruction { type = InstructionKind.FunctionCall, call = call },
+            }));
+            var source = Dialogue("source", "Source", "dialogue-group-standard",
+                primaryLinkedValueId: primary, textPrimaryLinkedValueId: speaker,
+                linkedValueIds: new[] { primary, speaker });
+            source.nodes["text-start"].toNodeId = "actions";
+            source.nodes["actions"] = new DialogueActionsNode
+            {
+                id = "actions",
+                type = DialogueNodeType.Actions,
+                actions = new DialogueAction[] { Call("wait", DeferredScoreCall()), Call("request", RequestResponse(DialogueOp.TryTrigger)) },
+            };
+            data.dialogues.Add(source.id, source);
+
+            var logger = new TestDialogueLogger();
+            using var project = new Synth.TestProjectNeo(client, new NeoDialogueRuntimeOptions { Logger = logger });
+            var presented = new List<NeoDialogue>();
+            var check = Condition(ScriptBody(BoolTypeInfo(), Return(RequestResponse(DialogueOp.CanTrigger))));
+            bool eligible = false;
+            NeoDeferredFunction<int>? pending = null;
+            client.RegisterDeferredNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
+            {
+                ["member-deferred-score"] = (_, _, _, _, deferred) =>
+                {
+                    // Reenter the evaluator while the first action owns the outer scope.
+                    eligible = NeoDialogueConditionEvaluator.EvaluateAll(client, new[] { check }, presented[0].Context);
+                    pending = NeoDeferredFunction<int>.From(deferred);
+                },
+            });
+            NeoDialogueTextNode? text = null;
+            project.Dialogues.OnTrigger += dialogue =>
+            {
+                presented.Add(dialogue);
+                dialogue.OnShow += node => text = node;
+            };
+            Assert.IsTrue(project.Dialogues.TryTrigger(source.id));
+            Assert.IsEmpty(logger.Exceptions);
+            Assert.IsNotNull(text);
+            Assert.IsInstanceOf<Synth.Hero>(text!.Primary);
+            Assert.AreEqual(speaker, ((Synth.Hero)text.Primary!).valueId);
+            text.Next();
+            Assert.IsEmpty(logger.Exceptions);
+            Assert.AreEqual(NeoDialogueState.Paused, presented[0].State);
+            Assert.AreEqual(primary, ((Synth.Hero)presented[0].Context.CurrentPrimary!).valueId);
+            Assert.AreEqual(1, presented.Count);
+            pending!.Complete(0);
+
+            Assert.IsEmpty(logger.Exceptions);
+            Assert.IsTrue(eligible);
+            Assert.IsEmpty(logger.Warnings);
+            CollectionAssert.AreEqual(new[] { "source", "response" }, presented.ConvertAll(d => d.Id));
+            Assert.AreEqual(primary, ((Synth.Hero)presented[1].Context.Trigger!).valueId);
+            text!.Next();
+        }
+
+        [Test]
+        public void LookupEligibilityRequiresALiveGeneratedPrimaryFromThisClient()
+        {
+            const string id = "v-dict";
+            var client = NeoTestSaveStack.LoadClient(LoadFixture("synth-example.json"));
+            var data = client.ProjectDataForRuntime;
+            data.dialogueGroups["heroes"] = new LookupDialogueGroup { id = "heroes" };
+            data.dialogues["response"] = Dialogue("response", "Response", "heroes", id);
+            using var other = new Synth.TestProjectNeo(NeoTestSaveStack.LoadClient(LoadFixture("synth-example.json")));
+            using var project = new Synth.TestProjectNeo(client);
+            var check = Condition(ScriptBody(BoolTypeInfo(), Return(GroupRequest(DialogueOp.CanTrigger, "heroes", ThisPointer()))));
+            bool Eligible(Synth.Hero primary) => NeoDialogueConditionEvaluator.EvaluateAll(client, new[] { check },
+                new NeoDialogueContext("source", null, null, primary, new Dictionary<string, object?>()));
+
+            var local = (Synth.Hero)project.ResolveValue(id)!;
+            var foreign = (Synth.Hero)other.ResolveValue(id)!;
+            Assert.AreEqual(local.valueId, foreign.valueId);
+            Assert.IsTrue(Eligible(local));
+            Assert.IsFalse(Eligible(foreign));
+            local.Dispose();
+            Assert.IsFalse(Eligible(local));
+            Assert.IsTrue(Eligible((Synth.Hero)project.ResolveValue(id)!));
+        }
+
         [Test]
         public void ThreeLookupActionPreservesTheInnermostTriggerAndResolvesTheWholeRoute()
         {
@@ -758,10 +873,12 @@ namespace NeoCompose.Tests
                 data.dialogues.Add(destination, line);
                 var node = (DialogueActionsNode)data.dialogues[source].nodes["actions-start"];
                 var logic = (UILogicAction)((DialogueLogicEditMemberAction)node.actions[0]).logic;
-                var call = (FunctionPointer)GroupRequest(DialogueOp.TryTrigger, "witness");
-                ((DialogueGroupFunction)call.function).info.valuePointers = new Pointer[]{ LookupDirectValue(),
-                   new ReferencePointer{type=PointerKind.Reference,valueId="asset-item-value"},
-                   new ReferencePointer{type=PointerKind.Reference,valueId="asset-item-value-b"}};
+                var call = GroupRequest(DialogueOp.TryTrigger, "witness", inputs: new[]
+                {
+                    LookupDirectValue(),
+                    new ReferencePointer { type = PointerKind.Reference, valueId = "asset-item-value" },
+                    new ReferencePointer { type = PointerKind.Reference, valueId = "asset-item-value-b" },
+                });
                 logic.action.instructions = new Instruction[] { new FunctionCallInstruction { type = InstructionKind.FunctionCall, call = call } };
                 node.toNodeId = null;
             });
@@ -860,7 +977,8 @@ namespace NeoCompose.Tests
             };
         }
 
-        private static Pointer GroupRequest(string op, string groupId, Pointer? value = null, Pointer? onFinish = null)
+        private static Pointer GroupRequest(
+            string op, string groupId, Pointer? value = null, Pointer? onFinish = null, Pointer[]? inputs = null)
         {
             return new FunctionPointer
             {
@@ -873,6 +991,7 @@ namespace NeoCompose.Tests
                         op = op,
                         groupId = groupId,
                         valuePointer = value,
+                        valuePointers = inputs,
                         onFinishPointer = onFinish,
                     },
                 },
