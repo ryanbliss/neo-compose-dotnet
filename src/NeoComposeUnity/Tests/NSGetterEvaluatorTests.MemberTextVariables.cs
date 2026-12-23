@@ -867,7 +867,15 @@ namespace NeoCompose.Tests
             client.Localization.SetLocale("fr");
             Assert.AreEqual("7 seeds {gold} 7.00", field.Text);
             Assert.AreEqual("0 seeds {gold} 0.00", client.Localization.ResolveText("text-score-line", new Dictionary<string, object?> { ["n"] = 0 }));
-            Assert.AreEqual("7", new NeoSmartFormatLocalizationFormatter().FormatLocalized("zz-ZZ", "{n}", new Dictionary<string, object?> { ["n"] = 7 }));
+        }
+
+        [TestCase("zz-ZZ")]
+        [TestCase("hy")]
+        public void NamedArguments_RespectExportedPluralRulesWhenTheEngineHasNone(string locale)
+        {
+            string value = new NeoSmartFormatLocalizationFormatter().FormatLocalized(locale,
+                "{n:plural(en):one seed|{n} seeds}", new Dictionary<string, object?> { ["n"] = 5 });
+            Assert.AreEqual("5 seeds", value);
         }
 
         [TestCase(MemberKind.Decimal, "12.5", "12.50")]

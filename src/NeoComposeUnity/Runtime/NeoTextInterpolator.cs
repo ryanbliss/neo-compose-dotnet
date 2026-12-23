@@ -1137,7 +1137,7 @@ namespace NeoCompose.Runtime
             if (cursor == 0)
                 return null;
             for (int i = 0; i < count; ++i)
-                if (variables[i].typeInfo is EnumTypeInfo)
+                if (variables[i].typeInfo is EnumTypeInfo or LookupTypeInfo { entryTypeInfo: EnumTypeInfo })
                     throw new FormatException($"Use .ToString() for ICU argument '{names[i]}' to select by enum name across translations.");
             if (count == slots)
                 return new NeoTextArguments(names, slots, source.Substring(cursor));
