@@ -722,6 +722,32 @@ namespace NeoCompose.Tests
             Assert.AreEqual(2, changes);
         }
 
+        [Test]
+        public void LocalizedGetterMemo_WarmIndexBuiltFromAnAlreadyMemoizedPlainTemplate()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var greeting = (StringMember)data.members["m-template-greeting"];
+                greeting.Format = NeoStringFormatKind.Plain;
+                data.values["v-template-greeting"] = StringValue("v-template-greeting", "Hi {{neo-var:v-name}}");
+            });
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            var greeting = node.Get<NeoMemberString>("Greeting");
+            Assert.AreEqual("Hi Lotus", greeting.Text);
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
+            var row = new ArrayMemberValue { id = "names", value = new[] { "v-template-greeting" } };
+            NSGetterEvaluator.StoredEqualityIndex Build() => NSGetterEvaluator.GetStoredEqualityIndex(row,
+                NeoTypeBindings.FromTypeInfo(StringType), NeoValueOwnership.Asset, ctx, row.value, _ => greeting.Text);
+            Assert.IsNotNull(Build().Find("Hi Lotus"));
+            var previous = client.BeginGetterReadCapture();
+            Assert.IsNull(Build().Find("Hi Lotus-fr"));
+            var capture = client.EndGetterReadCapture(previous);
+            Assert.IsTrue(capture.reads!.Contains(NeoClient.LocaleDependency));
+            client.RecycleGetterCapture(capture);
+            client.Localization.SetLocale("fr");
+            Assert.IsNotNull(Build().Find("Hi Lotus-fr"));
+        }
+
         [TestCase(false, false, false)]
         [TestCase(false, true, false)]
         [TestCase(false, true, true)]

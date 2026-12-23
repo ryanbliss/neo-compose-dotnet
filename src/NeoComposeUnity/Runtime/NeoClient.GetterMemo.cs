@@ -794,14 +794,9 @@ namespace NeoCompose.Runtime
         // Reuse its dependency edges so nested readers and their watchers
         // follow locale changes without checking a revision on every memo hit.
         internal const string LocaleDependency = "\0localization";
-        internal long LocalizationReads
-        {
-            get; private set;
-        }
 
         internal NeoLocalization ReadLocalization()
         {
-            LocalizationReads++;
             NoteRowRead(LocaleDependency);
             return Localization;
         }

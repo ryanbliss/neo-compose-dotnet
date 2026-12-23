@@ -117,7 +117,25 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal void Build(IEnumerable<string> ids, Func<string, object?> resolve)
             {
-                long before = client.LocalizationReads;
+                // Per-entry captures already cover composite keys and authored
+                // hash functions. For scalar strings, one capture sees both
+                // direct localization and a memoized template's replayed reads.
+                if (entryReads is null && equality.Default.Type.Head?.Type == MemberKind.String)
+                {
+                    var previous = client.BeginGetterReadCapture(edges: false, readsOnly: true);
+                    try
+                    {
+                        foreach (string id in ids)
+                            Add(id, resolve(id));
+                    }
+                    finally
+                    {
+                        var capture = client.EndGetterReadCapture(previous);
+                        readsLocale = capture.reads!.Contains(NeoClient.LocaleDependency);
+                        client.RecycleGetterCapture(capture);
+                    }
+                    return;
+                }
                 foreach (string id in ids)
                 {
                     if (entryReads is null)
@@ -130,7 +148,6 @@ namespace NeoCompose.Runtime.NeoScript
                         RememberInputs(id, capture.Reads);
                     }
                 }
-                readsLocale |= client.LocalizationReads != before;
             }
 
             private void RememberInputs(string id, HashSet<string> reads)
