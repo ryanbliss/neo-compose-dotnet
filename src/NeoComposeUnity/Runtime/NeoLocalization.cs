@@ -225,7 +225,8 @@ namespace NeoCompose.Runtime
             string template,
             IReadOnlyDictionary<string, object?>? arguments = null)
         {
-            return FormatText("<resolved>", CurrentLocale, template, arguments);
+            int start = arguments == null ? 0 : NeoTextArguments.ReadDeclarations(template);
+            return FormatText("<resolved>", CurrentLocale, template.Substring(start), arguments, start > 0);
         }
 
         internal bool TryAddLoadedLocale(ProjectLocalizationLocaleFile? file)
@@ -334,14 +335,19 @@ namespace NeoCompose.Runtime
             return TryAddLoadedLocale(file) ? file : null;
         }
 
+        internal string FormatNamedText(string? textId, string template, IReadOnlyDictionary<string, object?> arguments) =>
+            FormatText(textId ?? "<resolved>", CurrentLocale, template, arguments, true);
+
         private string FormatText(
             string textId,
             string locale,
             string template,
-            IReadOnlyDictionary<string, object?>? arguments)
+            IReadOnlyDictionary<string, object?>? arguments, bool localized)
         {
             try
             {
+                if (localized && arguments != null && formatter is NeoSmartFormatLocalizationFormatter smart)
+                    return smart.FormatLocalized(locale, template, arguments);
                 return formatter.Format(template, arguments);
             }
             catch (System.Exception ex)

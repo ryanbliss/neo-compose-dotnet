@@ -945,6 +945,37 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void NamedArguments_BindPluralAndNumberInDialogueBeforeOnShow()
+        {
+            using var client = CreateClientWithLocalization(new Dictionary<string, string?>
+            {
+                [ScoreVariablesText] = "[icu:count={{neo-var:score}}][icu:other={{neo-var:asset-score}}]{count:plural:one seed|{} seeds}, {other:plural:one seed|{} seeds} / {other:N0} / {{neo-var:score}}"
+            });
+            var dialogue = new TestDialogues(client).Create("dialogue-text-variables-root");
+            NeoDialogueTextNode? shown = null;
+            dialogue.OnShow += node => shown = node;
+            dialogue.Start();
+            Assert.AreEqual("one seed, 3 seeds / 3 / 1", shown!.Text);
+        }
+
+        [Test]
+        public void NamedArguments_SelectOnAnOptionAndRespectExplicitHostValues()
+        {
+            using var client = CreateClientWithLocalization(new Dictionary<string, string?>
+            {
+                ["text-localized-option"] = "[icu:item={{neo-var:item-name}}]{item:choose(Compass):Navigate|Take {item}}",
+            });
+            var node = (NeoCompose.Runtime.Json.DialogueTextNode)client.dialogues["dialogue-option-variable-primary"].nodes["text-option-variable"];
+            node.optionSettings!.options[0].text = "text-localized-option";
+            var dialogue = new TestDialogues(client, valueResolver: id => ResolveClientValue(client, id)).Create("dialogue-option-variable-primary");
+            NeoDialogueTextNode? shown = null;
+            dialogue.OnShow += value => shown = value;
+            dialogue.Start();
+            Assert.AreEqual("Navigate", shown!.Options[0].Text);
+            Assert.AreEqual("Take Map", client.Localization.ResolveText("text-localized-option", new Dictionary<string, object?> { ["item"] = "Map" }));
+        }
+
+        [Test]
         public void TextNodeVariables_InterpolateBeforeOnShow()
         {
             var client = CreateClient();

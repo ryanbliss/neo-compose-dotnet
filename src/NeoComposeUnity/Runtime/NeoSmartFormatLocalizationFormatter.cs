@@ -39,6 +39,13 @@ namespace NeoCompose.Runtime
             this.formatter = formatter;
         }
 
+        internal string FormatLocalized(string locale, string value, IReadOnlyDictionary<string, object?> arguments)
+        {
+            if (!defaultSyntax)
+                return Format(value, arguments);
+            return formatter!.Format(System.Globalization.CultureInfo.GetCultureInfo(locale), value, arguments);
+        }
+
         public string Format(string value, IReadOnlyDictionary<string, object?>? arguments = null)
         {
             // A custom formatter can change delimiters. Only the default

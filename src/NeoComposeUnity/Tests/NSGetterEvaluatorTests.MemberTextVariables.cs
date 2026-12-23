@@ -837,6 +837,43 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void NamedArguments_KeepValuesOutOfTheFormatAndRejectDuplicateNames()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets);
+            var greeting = ((NeoMemberClass)NeoMember.Create(client, assets, "v-template-root")).Get<NeoMemberString>("Greeting");
+            void Set(string text) => client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "en-US", new Dictionary<string, string?>
+            {
+                ["text-greeting"] = text,
+                ["text-name"] = "A{n}B",
+            }));
+            Set("[icu:n={{neo-var:v-score}}]{n} {{neo-var:v-name}}");
+            Assert.AreEqual("7 A{n}B", greeting.Text);
+            Set("[icu:n={{neo-var:v-score}}][icu:n={{neo-var:v-name}}]{n}");
+            StringAssert.Contains("duplicate ICU argument", Assert.Throws<NSGetterRuntimeError>(() => _ = greeting.Text)!.Message);
+        }
+
+        [Test]
+        public void NamedArguments_FormatMemberVariablesThroughWrappersAndScript()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets);
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            var field = node.Get<NeoMemberString>("ScoreLine");
+            Assert.AreEqual("Score 7.", field.Text);
+            client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "en-US", new Dictionary<string, string?>
+            {
+                ["text-score-line"] = "[icu:n={{neo-var:v-line-score}}]{n:plural:One seed|{} seeds} ({n:N2})"
+            }));
+            Assert.AreEqual("7 seeds (7.00)", field.Text);
+            Assert.AreEqual(field.Text, EvaluateString(client, KeyOf(AssetsRoot(), "ScoreLine")));
+            client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "fr", new Dictionary<string, string?>
+            {
+                ["text-score-line"] = "[icu:n={{neo-var:v-line-score}}]{n:N2} graines"
+            }));
+            client.Localization.SetLocale("fr");
+            Assert.AreEqual("7,00 graines", field.Text);
+        }
+
+        [Test]
         public void MemberTextVariables_FollowTheLocale()
         {
             using var client = MemberTemplateClient(out _);
