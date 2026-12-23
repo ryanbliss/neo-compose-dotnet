@@ -3,6 +3,7 @@
     "class Item { public int V=0; }",
     "class Crate<T> { public List<T> All=[]; }",
     "class Bag { public (object,int) Pair=(1,0); public object Held=1; public List<List<int>> Pairs=[]; public List<object> Items=[]; public List<(object,int)> Rows=[]; public (List<int>,int) Both=([],0); }",
+    "class Twins(List<Item> items) { public Item A = items[0]; public Item B = items[0]; }",
     "class Temp { @storage(allowed: .Session) public static List<object> Items=[]; }",
     "class Family { public Item? Pet = null; public Item? Other = null; public List<Item> Items = []; }",
     "class Home { public Family? Parent = null; public Family Default = new Family(); public Item? Child = new Item(); public List<(Item, int)> Rows = []; }",
@@ -129,6 +130,7 @@
     "public static int RefuseListAssignedAndAdded(){ List<int> l=[1]; Saved.Items.Add(0); Saved.Items[0]=l; Saved.Items.Add(l); return 1; }",
     "public static int MovedTupleElement(){ List<int> a=[1]; List<int> b=[2]; List<int> c=[3]; Saved.Held=(a,b); Saved.Held=(c,a); a.Add(9); var h=((List<int>,List<int>))Saved.Held; return h.Item2.Count*100+h.Item1.Count*10+b.Count; }",
     "public static int SwappedTupleElements(){ List<int> a=[1]; List<int> b=[2]; Saved.Held=(a,b); Saved.Held=(b,a); a.Add(9); var h=((List<int>,List<int>))Saved.Held; return h.Item2.Count*100+h.Item1.Count*10+b.Count; }",
+    "public static int RefuseClonedEntryInTwoFields(){ Item x=new(); Saved.Held=new Twins([x.Clone()]); return 1; }",
     "}"
   ],
   "returns": {
@@ -214,7 +216,8 @@
     "RefuseClassValueListed": "already owned",
     "RefuseClassValueOfHeldObject": "already owned",
     "RefuseClassValueOfTupleBoxTakenBack": "already owned",
-    "RefuseListAssignedAndAdded": "already owned"
+    "RefuseListAssignedAndAdded": "already owned",
+    "RefuseClonedEntryInTwoFields": "owned"
   },
   "persists": {
     "StoredCopy": true,
