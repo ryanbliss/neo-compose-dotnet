@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.107.0] - 2026-12-23
+
+- Changing languages now refreshes cached getters and collection lookups that depend on localized text. Unrelated cached values stay warm.
+- Dialogue lines, choices and member strings can use named variables for plurals, selections and numbers. Export with `@neocompose/cli` 0.124.0 or later to use them. The formatter follows the language of the resolved text, including fallbacks. Explicit C# arguments still take precedence.
+- For localized numbers use `{n, number}`. Some languages select different plural forms for fractions in preview and Unity.
+
 ## [0.106.0] - 2026-12-23
 
 - **Breaking.** No edit to an authored list moves the saved values of an element that is still in it. 0.103.0 had one exception: the first element to use a nested list, tuple or dictionary from a class default. Every list element and dictionary entry with its own id now names all the defaulted values inside it, and a class default two elements share has no first user. The ids of all defaulted values inside such an entry change once. Saves that changed one of them need their ids remapped, and the SDK doesn't do that. A defaulted value the project already stores as its own row keeps its id. An element with no authored id, such as one a constructor body adds, is still keyed by position.
