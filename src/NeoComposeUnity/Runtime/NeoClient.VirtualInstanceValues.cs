@@ -2642,6 +2642,7 @@ namespace NeoCompose.Runtime
 
             ReplayChildPaths? childPaths = null;
             IReadOnlyList<string>? storedEntries = null;
+            HashSet<string>? argumentIds = null;
             // Replay rows live in temporary Session storage, including immutable
             // members. Read the constructed graph directly: read-only wrappers
             // select Asset storage and can omit those temporary children.
@@ -2780,12 +2781,24 @@ namespace NeoCompose.Runtime
                 // part of an argument gets a copy.
                 if (storedChildId is not null && storedChildId == childRow.sourceValueId
                     && stored is ObjectMemberValue { classId: not null } construction
-                    && construction.constructorArgs?.ContainsValue(storedChildId) != true)
+                    && !PassesWholeArgument(construction, storedChildId))
                 {
                     storedChildId = null;
                 }
                 return IndexVirtualExpansion(instanceRoot, childRow, childMember, childPath, claimedVirtualIds,
                     replayIdHash, environments, cached, replayIndex, node, edge, storedId: storedChildId);
+            }
+            bool PassesWholeArgument(ObjectMemberValue construction, string argumentId)
+            {
+                if (construction.constructorArgs is not { Count: > 0 })
+                    return false;
+                if (argumentIds is null)
+                {
+                    argumentIds = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var argument in EnumerateTypedConstructorReferences(construction, NeoValueOwnership.Session, wholeArguments: true))
+                        argumentIds.Add(argument.id);
+                }
+                return argumentIds.Contains(argumentId);
             }
             VirtualExpansionNode NullClassChild(Member childMember, string childPath, ReplayChildPath? cached)
             {
