@@ -163,9 +163,11 @@ namespace NeoCompose.Runtime
                 return;
             VirtualExpansionNode? graph = null;
             using var replayIdHash = SHA1.Create();
-            ResolveConstructedListenerProjections(projections, () => graph ??= IndexVirtualExpansion(root as ObjectMemberValue ?? new ObjectMemberValue { id = root.id }, root, member, "$",
+            var instanceRoot = root as ObjectMemberValue ?? new ObjectMemberValue { id = root.id };
+            ResolveConstructedListenerProjections(projections, () => graph ??= IndexVirtualExpansion(instanceRoot, root, member, "$",
                 new Dictionary<string, string>(StringComparer.Ordinal), replayIdHash,
-                new Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>>()));
+                new Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>>(),
+                arguments: ConstructorArguments.Of(this, instanceRoot)));
         }
 
         private void ResolveConstructedListenerProjections(List<DefaultListenerProjection> projections, Func<VirtualExpansionNode> graph)
@@ -219,7 +221,7 @@ namespace NeoCompose.Runtime
                     int start = sequence++;
                     ById[node.row.id] = node;
                     byPath[node.path] = node;
-                    if (node.row.sourceValueId is { } source)
+                    if (node.source is { } source)
                     {
                         if (!sources.TryGetValue(source, out var entries))
                             sources[source] = entries = new();
@@ -251,7 +253,7 @@ namespace NeoCompose.Runtime
                 string path = within.path + position;
                 if (name.StartsWith(PositionPrefix, StringComparison.Ordinal))
                     return byPath.TryGetValue(path, out var node) && Contains(within, node)
-                        && node.row.sourceValueId is null
+                        && node.source is null
                         && PersistsUnder(node.member.id, name.Substring(PositionPrefix.Length)) ? node : null;
                 if (!sources.TryGetValue(name, out var entries))
                     return null;

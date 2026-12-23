@@ -357,13 +357,8 @@ namespace NeoCompose.Runtime
             TryInferMemberForValueId(id, out Member? member)
                 ? member : NeoTypeBindingViews.View(NeoTypeBindings.ArgumentOf(NeoTypeRules.Declared(type)));
 
-        /// <summary>
-        /// The rows a construction's arguments name, with their declared types.
-        /// <paramref name="wholeArguments"/> leaves out the entries of its collections.
-        /// </summary>
         private IEnumerable<(string id, TypeInfo type)> EnumerateTypedConstructorReferences(
-            MemberValue value, NeoValueOwnership ownership, NeoWritePlan? plan = null, MemberInferenceWalk? ancestors = null,
-            bool wholeArguments = false)
+            MemberValue value, NeoValueOwnership ownership, NeoWritePlan? plan = null, MemberInferenceWalk? ancestors = null)
         {
             if (value is not ObjectMemberValue { constructorArgs: { Count: > 0 } } row
                 || row.instanceConstructorId is not string constructorId
@@ -412,7 +407,7 @@ namespace NeoCompose.Runtime
                     continue;
                 var declared = NeoTypeRules.Declared(parameter);
                 // Only collections and tuples can lead to further argument ids.
-                if (wholeArguments || declared.type is not (MemberKind.List or MemberKind.Set or MemberKind.Dictionary)
+                if (declared.type is not (MemberKind.List or MemberKind.Set or MemberKind.Dictionary)
                     && TupleTypeInfo.From(declared) is null)
                 {
                     yield return (argumentId, declared);

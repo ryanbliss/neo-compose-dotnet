@@ -67,6 +67,7 @@ namespace NeoCompose.Runtime
             internal IdentityScope RootScope = null!;
             internal NeoValueOwnership RootOwnership;
             private ObjectMemberValue namespaceRoot = null!;
+            internal ConstructorArguments? Arguments;
             private readonly List<DefaultClass> builderSlots = new();
             private int used;
             internal readonly Dictionary<string, MemberValue> TemporaryRows = new(StringComparer.Ordinal);
@@ -136,6 +137,9 @@ namespace NeoCompose.Runtime
                 graph.Root = root;
                 graph.Parent = client.replayDefaultGraph;
                 graph.namespaceRoot = namespaceRoot;
+                graph.Arguments = ReferenceEquals(graph.Parent?.namespaceRoot, namespaceRoot)
+                    ? graph.Parent!.Arguments
+                    : ConstructorArguments.Of(client, namespaceRoot);
                 graph.RootPath = rootPath;
                 graph.RootScope = rootScope;
                 graph.RootOwnership = ownership;
@@ -244,7 +248,8 @@ namespace NeoCompose.Runtime
                 }
                 projection ??= new ProjectionState(Root);
                 VirtualExpansionNode node = client.IndexVirtualExpansion(namespaceRoot, indexedRow, declaration,
-                    path, projection.ClaimedIds, projection.Hash, projection.Environments, outerScope: builder.IdentityScope);
+                    path, projection.ClaimedIds, projection.Hash, projection.Environments, outerScope: builder.IdentityScope,
+                    arguments: Arguments);
                 NeoValueOwnership ownership = client.ChildOwnership(declaration, builder.Ownership);
                 client.OverlaySparseInstance(projection.Expansion, node, null, ownership, Root);
                 id = node.effectiveId ?? node.virtualId;
@@ -353,6 +358,7 @@ namespace NeoCompose.Runtime
                 Parent = null;
                 Root = null!;
                 namespaceRoot = null!;
+                Arguments = null;
                 logicalRoot = null;
                 RootFields = null;
                 RootPath = null!;

@@ -213,7 +213,7 @@ namespace NeoCompose.Runtime
                 if (scope.Outer is { } outer)
                 {
                     IdentityScope around = CopyScope(outer, rootCopyId);
-                    copy = new IdentityScope(around, scope.Identity!, VirtualValueId(around.Id, scope.Identity!, Hash), scope.PathLength);
+                    copy = new IdentityScope(around, scope.Identity!, VirtualValueId(around.Id, scope.Identity!, Hash), scope.PathLength, scope.CopiesArgument);
                 }
                 else
                     copy = new IdentityScope(rootCopyId);

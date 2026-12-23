@@ -15,6 +15,9 @@
     "@storage(allowed: .Save) class Passed(Rank rank) { public Keeper Kept = new Keeper(rank); public Rank Copy = rank.Clone(); }",
     "@storage(allowed: .Save) class PassedClone(Rank rank) { public Keeper Kept = new Keeper(rank.Clone()); public Rank Copy = rank.Clone(); }",
     "@storage(allowed: .Save) class Tagged(List<Rank> ranks, string tag) { public Rank Kept = ranks[0]; public Rank Copy = ranks[0].Clone(); public string Tag = tag; }",
+    "@storage(allowed: .Save) class Cleared(Rank rank) { public Rank? Kept = rank; public Rank Copy = rank.Clone(); }",
+    "@storage(allowed: .Save) class Entries(Rank rank) { public List<Rank> Kept = [rank, rank.Clone()]; public Rank Copy = rank.Clone(); }",
+    "@storage(allowed: .Save) class Part(Box box) { public Box Kept = box; public Rank Copy = box.Rank.Clone(); }",
     "class Probe {",
     " @storage(allowed: .Save) public static Rank Sample = new();",
     " @storage(allowed: .Save) public static Direct D = new Direct(Probe.Sample.Clone());",
@@ -29,87 +32,147 @@
     " @storage(allowed: .Save) public static Passed O = new Passed(Probe.Sample.Clone());",
     " @storage(allowed: .Save) public static PassedClone C = new PassedClone(Probe.Sample.Clone());",
     " @storage(allowed: .Save) public static Tagged T = new Tagged([@id(\"5d0c7a52-3f7e-4b1e-9a86-2f6f1f0c9e11\") new Rank()], \"5d0c7a52-3f7e-4b1e-9a86-2f6f1f0c9e11\");",
+    " @storage(allowed: .Save) public static Cleared E = new Cleared(Probe.Sample.Clone());",
+    " @storage(allowed: .Save) public static Entries I = new Entries(Probe.Sample.Clone());",
+    " @storage(allowed: .Save) public static Part R = new Part(new Box());",
+    " @storage(allowed: .Save) public static Held G = new Held([Probe.Sample.Clone(), new Rank()]);",
     " public static void PairsWrite() { D.Kept.Level = 2; D.Copy.Level = 3; L.Kept.Level = 4; L.Copy.Level = 5; S.Kept.Level = 6; S.Copy.Level = 7; B.Kept!.Level = 8; B.Copy!.Level = 9; K.Kept.Level = 10; K.Copy.Level = 11; X.Kept.Rank.Level = 12; X.Copy.Rank.Level = 13; N.Kept.Ranks[0].Level = 14; N.Copy.Level = 15; H.Kept[0].Level = 16; H.Copy.Level = 17; P.Kept.Item1.Level = 18; P.Copy.Level = 19; O.Kept.Rank.Level = 20; O.Copy.Level = 21; C.Kept.Rank.Level = 22; C.Copy.Level = 23; }",
     " public static string Pairs() => $\"{D.Kept.Level} {D.Copy.Level} {L.Kept.Level} {L.Copy.Level} {S.Kept.Level} {S.Copy.Level} {B.Kept!.Level} {B.Copy!.Level} {K.Kept.Level} {K.Copy.Level} {X.Kept.Rank.Level} {X.Copy.Rank.Level} {N.Kept.Ranks[0].Level} {N.Copy.Level} {H.Kept[0].Level} {H.Copy.Level} {P.Kept.Item1.Level} {P.Copy.Level} {O.Kept.Rank.Level} {O.Copy.Level} {C.Kept.Rank.Level} {C.Copy.Level}\";",
+    " public static void ReplacedWrite() { D.Kept = new Rank(); D.Kept.Level = 4; }",
+    " public static string Replaced() => $\"{D.Kept.Level} {D.Copy.Level}\";",
+    " public static void ReplacedBesideCloneWrite() { D.Copy.Level = 7; D.Kept = new Rank(); D.Kept.Level = 4; }",
+    " public static string ReplacedBesideClone() => $\"{D.Kept.Level} {D.Copy.Level}\";",
+    " public static void NulledWrite() { E.Kept = null; }",
+    " public static string Nulled() => $\"{E.Kept?.Level ?? 0} {E.Copy.Level}\";",
+    " public static void NulledBesideCloneWrite() { E.Copy.Level = 7; E.Kept = null; }",
+    " public static string NulledBesideClone() => $\"{E.Kept?.Level ?? 0} {E.Copy.Level}\";",
+    " public static void InsertedBesideCloneWrite() { H.Copy.Level = 7; H.Kept.Insert(0, new Rank()); H.Kept[0].Level = 4; }",
+    " public static string InsertedBesideClone() => $\"{H.Kept.Count} {H.Kept[0].Level} {H.Copy.Level}\";",
+    " public static void RemovedWrite() { G.Kept.RemoveAt(0); }",
+    " public static string Removed() => $\"{G.Kept.Count} {G.Copy.Level}\";",
+    " public static void RemovedBesideCloneWrite() { G.Copy.Level = 7; G.Kept.RemoveAt(0); }",
+    " public static string RemovedBesideClone() => $\"{G.Kept.Count} {G.Copy.Level}\";",
+    " public static void ListReplacedWrite() { H.Kept = [new Rank()]; H.Kept[0].Level = 4; }",
+    " public static string ListReplaced() => $\"{H.Kept[0].Level} {H.Copy.Level}\";",
+    " public static void ListReplacedBesideCloneWrite() { H.Copy.Level = 7; H.Kept = [new Rank()]; H.Kept[0].Level = 4; }",
+    " public static string ListReplacedBesideClone() => $\"{H.Kept[0].Level} {H.Copy.Level}\";",
+    " public static void BoxReplacedWrite() { X.Kept = new Box(); X.Kept.Rank.Level = 4; }",
+    " public static string BoxReplaced() => $\"{X.Kept.Rank.Level} {X.Copy.Rank.Level}\";",
+    " public static void BoxReplacedBesideCloneWrite() { X.Copy.Rank.Level = 7; X.Kept = new Box(); X.Kept.Rank.Level = 4; }",
+    " public static string BoxReplacedBesideClone() => $\"{X.Kept.Rank.Level} {X.Copy.Rank.Level}\";",
+    " public static void EntryInsertedWrite() { I.Kept[1].Level = 5; I.Kept.Insert(0, new Rank()); }",
+    " public static string EntryInserted() => $\"{I.Kept.Count} {I.Kept[2].Level} {I.Copy.Level}\";",
+    " public static void EntryInsertedBesideCloneWrite() { I.Copy.Level = 7; I.Kept[1].Level = 5; I.Kept.Insert(0, new Rank()); }",
+    " public static string EntryInsertedBesideClone() => $\"{I.Kept.Count} {I.Kept[2].Level} {I.Copy.Level}\";",
+    " public static void PartEditedBesideCloneWrite() { R.Copy.Level = 7; R.Kept.Rank.Level = 4; }",
+    " public static string PartEditedBesideClone() => $\"{R.Kept.Rank.Level} {R.Copy.Level}\";",
     "}"
   ],
   "returns": {},
   "persists": {
-    "Pairs": "2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23"
+    "Pairs": "2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23",
+    "Replaced": "4 1",
+    "ReplacedBesideClone": "4 7",
+    "Nulled": "0 1",
+    "NulledBesideClone": "0 7",
+    "InsertedBesideClone": "2 4 7",
+    "Removed": "1 1",
+    "RemovedBesideClone": "1 7",
+    "ListReplaced": "4 1",
+    "ListReplacedBesideClone": "4 7",
+    "BoxReplaced": "4 1",
+    "BoxReplacedBesideClone": "4 7",
+    "EntryInserted": "3 5 1",
+    "EntryInsertedBesideClone": "3 5 7",
+    "PartEditedBesideClone": "4 7"
   },
   "ids": {
     "Direct": {
-      "Kept": "fe09c8ef-74e0-5c87-966c-9fe1ae0bf7ea",
-      "Kept.Level": "871c161d-0b8b-5dc7-aac4-bbb10ee6715e",
-      "Copy": "93bd0d89-0ed4-587f-918f-5771d3a7a302",
-      "Copy.Level": "7739e8a5-76f2-522b-8880-6b3442bf1850"
+      "Kept": "4be570ed-6c05-56fb-9a61-1ee5a233f3e0",
+      "Kept.Level": "1670d930-88b6-5dbe-849c-6aebf3eb2bcb",
+      "Copy": "5da6aa1b-747c-53d3-8d77-eeced4b1a834",
+      "Copy.Level": "1354c3ab-a955-5f08-ac9e-537e624d0004"
     },
     "Listed": {
-      "Kept": "5f79ae7f-c4e9-5783-bae5-dc22487eb442",
-      "Kept.Level": "24e6f590-e680-52a2-86e8-d71d5f150a99",
-      "Copy": "5e804f2a-fbff-5197-b5b7-d8c2ed773318",
-      "Copy.Level": "cdbf2f76-d5f7-5725-9efd-0b269f26a932"
+      "Kept": "c0394044-5b9a-51ba-bea4-4a99201811c7",
+      "Kept.Level": "8489e5d5-35eb-5405-9280-ee0411b76b30",
+      "Copy": "d7c844ee-55b5-53f1-8525-be3025ca2ba2",
+      "Copy.Level": "934fdce6-2d2c-5380-9b12-c6e14ec0e39a"
     },
     "Same": {
-      "Kept": "19176d1f-ffcf-5976-bfa4-d529e9bf7c43",
-      "Kept.Level": "2154e73f-1064-5794-85e1-8755181ec9d1",
-      "Copy": "6573c084-068a-5abe-85f0-0de79503c2c6",
-      "Copy.Level": "9cf0ad02-ec87-5a69-8b4b-6b82f58ac9dc"
+      "Kept": "d5e3e9e2-87b6-5f71-abf7-d4579237ea26",
+      "Kept.Level": "9f8312bb-a198-5636-898c-f1de11a70c97",
+      "Copy": "655817c9-075c-5d87-a9ac-e6b834d202e1",
+      "Copy.Level": "9757fca9-f080-5f1e-a0be-d21d7aeef18b"
     },
     "Built": {
-      "Kept": "430ce350-c39c-561f-9862-56a6fe67beab",
-      "Kept.Level": "6c993f5a-9fa7-5c98-88d9-a6031076ed1b",
-      "Copy": "e3fa2cdc-d69d-5e5c-b94b-b5d6d4ff811e",
-      "Copy.Level": "2aafdd11-370e-58ab-a1ed-c895be6c67ae"
+      "Kept": "0c26e1ee-97ee-55a0-b466-5dfa243ffc00",
+      "Kept.Level": "28883e3a-d472-5fdd-ab2b-2d5cb456012e",
+      "Copy": "5d83d076-d9a8-5dd3-a719-6b3b98596e8b",
+      "Copy.Level": "6badba75-2ce4-56e1-85cc-76cf08795578"
     },
     "Keyed": {
-      "Kept": "f2c3e8d0-ae70-52b7-b8de-962fdd3aa868",
-      "Kept.Level": "5816cf6f-0444-5163-96f0-4d03fa5eb772",
-      "Copy": "be874620-f90f-5bc8-a75b-b50f8f528777",
-      "Copy.Level": "e966798f-a6ba-580a-977b-475a864dbaec"
+      "Kept": "53db1955-eca0-50bc-8b6a-0fe435407518",
+      "Kept.Level": "bb814f5b-ba67-5c6d-8d38-5ca0bf9092df",
+      "Copy": "c41d1993-fd00-52e2-8b4c-63f03728cf05",
+      "Copy.Level": "2ac1cda6-1797-5af9-81e0-0e259f84c5ca"
     },
     "Boxed": {
-      "Kept.Rank": "a449ce75-588f-5f53-9b59-80346e5fb3b2",
-      "Kept.Rank.Level": "3ea22ed2-129f-58e7-af1f-20bd4dd79b43",
-      "Copy": "0de485c0-8677-5f09-a03d-e0730216328d",
-      "Copy.Rank": "57302839-8ad7-515d-8f7b-f02808886827",
-      "Copy.Rank.Level": "bef1ab3f-4ae2-58c1-bd5a-30be0a33b776"
+      "Kept.Rank": "ccab039c-2a21-5c90-8ac6-64ded05a55bb",
+      "Kept.Rank.Level": "185041c1-dfc9-5657-9e5d-d6cea7623f73",
+      "Copy": "df81c665-e3b6-5df3-b975-dc3488cd130e",
+      "Copy.Rank": "50665ab5-f29f-54a5-a665-e94a6fdc58a9",
+      "Copy.Rank.Level": "4be9f461-97b5-55d2-b097-f6643e2c6244"
     },
     "Nested": {
-      "Kept.Ranks.0": "12eb8fce-839b-524f-8947-44b36e85cd3f",
-      "Kept.Ranks.0.Level": "04354f75-f29c-53ba-a8d4-e361b3101740",
-      "Copy": "0a26e34a-5534-52d0-82f0-c1821d7caee7",
-      "Copy.Level": "e7314c18-8bd4-5301-b47f-28499cbe4de4"
+      "Kept.Ranks.0": "30fc1fd7-4b00-54b7-b3c9-9f15c1e049f1",
+      "Kept.Ranks.0.Level": "813fb36e-a6a9-588e-b681-7268c6696595",
+      "Copy": "661727b9-969b-5e44-b16c-7b0d54d9276f",
+      "Copy.Level": "ede72ab6-87ae-562d-b609-3c81bdbf22bc"
     },
     "Held": {
-      "Kept.0": "89e517e9-f250-5336-8cdb-08e2a5fa343a",
-      "Kept.0.Level": "3f93d731-e67d-5055-a58a-543fb95dc1e7",
-      "Copy": "6110d64b-fcff-5b8d-ba86-3c1e3ba44d3b",
-      "Copy.Level": "9b2b2be3-7b2a-53a8-bf77-a3d84fdbf9a2"
+      "Kept.0": "158c97a4-7aba-58e2-a5dd-c2afb41f9ef0",
+      "Kept.0.Level": "c1dbcb54-3ce4-5042-88e6-e0c224279c1a",
+      "Copy": "4914784d-c9ab-5789-bc78-68c29dbacb96",
+      "Copy.Level": "4ed69657-b306-57c2-bb63-fd481f580e35"
     },
     "Paired": {
-      "Kept.0": "b87e6d61-fc87-515f-a87d-eebfbca4274a",
-      "Kept.0.Level": "b6faa6b7-cd86-5dae-9843-bde4a7abace5",
-      "Copy": "b5b4bf95-3127-5c2f-8bfd-521f2d0bd5d9",
-      "Copy.Level": "2666af05-0702-5d10-9c41-6864d1732acc"
+      "Kept.0": "a7c47070-1f89-56d6-b3a5-a2c0732386cf",
+      "Kept.0.Level": "aa51ddeb-50d3-52f9-9bd8-c31b89ce0971",
+      "Copy": "7a4973b0-9a08-5874-b2aa-cc3c72b69270",
+      "Copy.Level": "fd95da1d-db28-52ed-b5f0-7b0844f8073c"
     },
     "Passed": {
-      "Kept.Rank": "3ba2f3fe-ae32-5716-a04d-42ef023b086d",
-      "Kept.Rank.Level": "f75d41d4-5558-56f8-aea8-98b18e3dbdb2",
-      "Copy": "615960fa-3c64-5783-a20a-b5ae0ae0f51c",
-      "Copy.Level": "65120c39-0a54-5285-ab98-6d9521aa2d0c"
+      "Kept.Rank": "19a069cb-cafa-5e22-8c2d-e33d60675692",
+      "Kept.Rank.Level": "73291d6b-f068-545f-a4dd-2cf18c3de6a1",
+      "Copy": "a5746c8f-dabe-5c1e-b79c-ed8650a6e0ef",
+      "Copy.Level": "0c4517cf-c10e-5458-aca6-c3cd433af0bd"
     },
     "PassedClone": {
-      "Kept.Rank": "0e37e18b-7460-5afa-895a-780cb5875ca8",
-      "Kept.Rank.Level": "c3516265-8954-54c7-895a-d7eecd7cedd4",
-      "Copy": "460dec4b-1a9e-553c-b458-c6a4a1e08c29",
-      "Copy.Level": "1532e39c-b3e1-5fff-849b-0ae24a9d789d"
+      "Kept.Rank": "dd92a389-74bb-52b1-ba92-75cf73484c29",
+      "Kept.Rank.Level": "3ea22ed2-129f-58e7-af1f-20bd4dd79b43",
+      "Copy": "695ed48a-e446-5575-9135-ec99dac37cae",
+      "Copy.Level": "9ea9be0b-66af-5ac1-b1ed-31b6c534b70b"
     },
     "Tagged": {
       "Kept": "5d0c7a52-3f7e-4b1e-9a86-2f6f1f0c9e11",
       "Kept.Level": "3a14c6db-64d3-5f47-84b7-943db3fd5bdb",
-      "Copy": "37ecc573-d218-54d1-b201-c415a07b924c",
-      "Copy.Level": "ccc77af4-78a1-57ed-82c1-f957d594794b"
+      "Copy": "82708487-03e3-5d35-ab41-73e4c3f9f656",
+      "Copy.Level": "8436e002-40e8-5744-9b36-c326afb2bf33"
+    },
+    "Entries": {
+      "Kept.0": "5f6c2a0f-7c9d-564e-824f-cdd1747530bd",
+      "Kept.0.Level": "16d0f299-1009-5721-9f34-fb9654965c6c",
+      "Kept.1": "fe7080a7-15bf-5d45-bae9-7756dad65a3f",
+      "Kept.1.Level": "43dbc6f6-37fc-5920-9ca5-5f381b3697bc",
+      "Copy": "5647127c-abb8-58bf-9d71-dbf1468b0b0e",
+      "Copy.Level": "e1c90b5a-213b-53ff-b2e9-b3fc88e84895"
+    },
+    "Part": {
+      "Kept.Rank": "68faa30a-773d-535d-9bf6-81b1f8a9fb3b",
+      "Kept.Rank.Level": "4fd4364a-4cc3-5c26-a1b8-04b3a69f348b",
+      "Copy": "aecfb9c1-bc94-5ed4-a2dd-05dec3443d91",
+      "Copy.Level": "4c86d19b-2e54-5b9a-ace0-db3407003742"
     }
   }
 }

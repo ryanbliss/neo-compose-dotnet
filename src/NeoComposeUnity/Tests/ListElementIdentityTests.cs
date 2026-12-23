@@ -143,27 +143,56 @@ namespace NeoCompose.Tests
         {
             JObject fixture = JObject.Parse(File.ReadAllText(Root + "cloned-argument-identity-parity-fixture.json"));
             string export = File.ReadAllText(Root + "cloned-argument-identity-parity-export.json");
+            foreach (JProperty probe in ((JObject)fixture["persists"]!).Properties())
+            {
+                using NeoClient client = Open(export);
+                Invoke(client, probe.Name + "Write");
+                using NeoClient reopened = Open(export, client.SerializeSaveData());
+                Assert.That(Invoke(reopened, probe.Name), Is.EqualTo(probe.Value.Value<string>()), probe.Name);
+            }
+        }
+
+        [Test]
+        public void ClearingAFieldThatHoldsAnArgumentKeepsItsClone()
+        {
+            string export = File.ReadAllText(Root + "cloned-argument-identity-parity-export.json");
             using NeoClient client = Open(export);
-            Invoke(client, "PairsWrite");
+            NeoGeneratedTypesSupport.StaticBinding(
+                client, client.members.Values.Single(member => member.name == "E").id, NeoValueOwnership.Save)
+                .GetRequiredNode<NeoMemberClassWritable>().SetSerializedValue("Kept", null);
             using NeoClient reopened = Open(export, client.SerializeSaveData());
-            Assert.That(Invoke(reopened, "Pairs"), Is.EqualTo(fixture["persists"]!.Value<string>("Pairs")));
+            Assert.That(Invoke(reopened, "Nulled"), Is.EqualTo("0 1"));
         }
 
         [Test]
         public void AnArgumentAndItsCloneHaveTheWebsIds()
         {
             JObject fixture = JObject.Parse(File.ReadAllText(Root + "cloned-argument-identity-parity-fixture.json"));
-            using NeoClient client = Open(File.ReadAllText(Root + "cloned-argument-identity-parity-export.json"));
-            ProjectData project = client.ProjectDataForRuntime;
-            foreach (JProperty pair in ((JObject)fixture["ids"]!).Properties())
+            JObject export = JObject.Parse(File.ReadAllText(Root + "cloned-argument-identity-parity-export.json"));
+            AssertIds();
+            // An edit stores the default that Part.Copy clones.
+            string part = fixture["ids"]!["Part"]!.Value<string>("Kept.Rank")!;
+            JToken stored = export["values"]![fixture["ids"]!["Tagged"]!.Value<string>("Kept")!]!.DeepClone();
+            stored["id"] = part;
+            export["values"]![part] = stored;
+            AssertIds();
+
+            void AssertIds()
             {
-                string classId = project.classes.Values.Single(type => type.name == pair.Name).id;
-                string root = project.values.Values.First(row => row is ObjectMemberValue instance && instance.classId == classId).id;
-                foreach (JProperty place in ((JObject)pair.Value).Properties())
-                    Assert.That(place.Name.Split('.').Aggregate(root, ChildId), Is.EqualTo(place.Value.Value<string>()), place.Path);
+                using NeoClient client = Open(export.ToString(Newtonsoft.Json.Formatting.None));
+                ProjectData project = client.ProjectDataForRuntime;
+                foreach (JProperty pair in ((JObject)fixture["ids"]!).Properties())
+                {
+                    string classId = project.classes.Values.Single(type => type.name == pair.Name).id;
+                    string root = project.values.Values.First(row => row is ObjectMemberValue instance && instance.classId == classId).id;
+                    foreach (JProperty place in ((JObject)pair.Value).Properties())
+                        Assert.That(
+                            place.Name.Split('.').Aggregate(root, (owner, key) => ChildId(client, owner, key)),
+                            Is.EqualTo(place.Value.Value<string>()), place.Path);
+                }
             }
 
-            string ChildId(string owner, string key)
+            static string ChildId(NeoClient client, string owner, string key)
             {
                 switch (client.ResolveValueRow(owner))
                 {

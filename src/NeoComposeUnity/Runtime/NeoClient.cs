@@ -2464,11 +2464,17 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// The authored row a copy of <paramref name="source"/> names, which a
         /// virtual row's derived id follows. A chain of copies names the first
-        /// one. A row an expansion filled in is not authored, whether or not
-        /// that expansion is installed yet.
+        /// one, or the argument it copies. A row an expansion filled in is not
+        /// authored, whether or not that expansion is installed yet.
         /// </summary>
-        internal string? CopiedSourceId(MemberValue source) =>
-            source.sourceValueId ?? (IsAuthoredValue(source.id) ? source.id : null);
+        internal string? CopiedSourceId(MemberValue source)
+        {
+            if (replayDefaultGraph?.Arguments?.Contains(source.id) == true)
+                return source.id;
+            if (source.sourceValueId is { } first)
+                return first;
+            return IsAuthoredValue(source.id) ? source.id : null;
+        }
 
         /// <summary>The one binding view of a static member; it resolves its target live.</summary>
         internal NeoStaticBinding StaticBinding(string memberId)

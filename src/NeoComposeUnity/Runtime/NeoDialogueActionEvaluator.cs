@@ -7523,10 +7523,12 @@ namespace NeoCompose.Runtime
                         plan.AfterCommit(() => NSGetterEvaluator.InvalidateCachedCollection(existingId, ownership, ctx));
                         return;
                     }
-                    // The slot lets go of a row another slot holds, which keeps its
-                    // contents, and writes a fresh row as an unbound slot does.
+                    // The slot lets go of a row another slot or the parent's own
+                    // construction holds, which keeps its contents, and writes a
+                    // fresh row as an unbound slot does.
                     bool released = slotWrite == SlotWrite.Release
-                        || (bound && SharesStringRoot(client, existingId));
+                        || (bound && SharesStringRoot(client, existingId))
+                        || (bound && NeoClient.IsConstructorArgument(parent, existingId));
                     if (bound && !released)
                         NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, member, assignedCollection, targetEnv);
                     // P112 §4.1. A collection slot that holds a row keeps it,

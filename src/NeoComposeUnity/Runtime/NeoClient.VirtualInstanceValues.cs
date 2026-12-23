@@ -465,14 +465,14 @@ namespace NeoCompose.Runtime
             internal string path = null!;
             internal string? schemaKey;
             internal string virtualId = null!;
-            internal string? identityId;
+            /// <summary>The authored row the node copies, or the argument it holds. Null for one its place names.</summary>
+            internal string? source;
             internal string identity = null!;
             internal IdentityScope identityScope = null!;
             internal IdentityScope childScope = null!;
             internal string? effectiveId;
             internal NeoValueOwnership effectiveOwnership;
             internal VirtualExpansionNode? parent;
-            internal bool holdsArgument;
             internal VirtualExpansionNode? comparerChild;
             internal ObjectMemberValue? independentRoot;
             // Leaves and the two unused child shapes share empty collections.
@@ -497,7 +497,7 @@ namespace NeoCompose.Runtime
                 payloadMember = null!;
                 path = null!;
                 identity = null!;
-                identityId = null;
+                source = null;
                 identityScope = null!;
                 childScope = null!;
                 virtualId = null!;
@@ -2070,6 +2070,7 @@ namespace NeoCompose.Runtime
             var rootScope = replayBoundary?.IdentityScope ?? new IdentityScope(namespaceRoot.id);
             var replayDefaults = ReplayDefaultGraph.Begin(this, instanceRoot,
                 namespaceRoot, replayBoundary?.Path ?? "$", rootScope, ownership);
+            ConstructorArguments? arguments = replayDefaults.Arguments;
             try
             {
 #if NEO_COMPOSE_PROFILING
@@ -2167,7 +2168,7 @@ namespace NeoCompose.Runtime
                     index.Environments,
                     replayIndex: index,
                     rootScope: rootScope,
-                    storedId: instanceRoot.constructorArgs is { Count: > 0 } ? instanceRoot.id : null);
+                    arguments: arguments);
                 index.Indexed = true;
             }
             if (replayBoundary is not null)
@@ -2588,16 +2589,18 @@ namespace NeoCompose.Runtime
             ReplayEdge edge = ReplayEdge.Field,
             IdentityScope? rootScope = null,
             IdentityScope? outerScope = null,
-            string? storedId = null)
+            ConstructorArguments? arguments = null)
         {
-            string? source = string.IsNullOrEmpty(row.sourceValueId) ? null : row.sourceValueId;
-            // A place that stores the row its copy came from holds an argument.
-            // It leaves the argument's id to clones, as does all it owns.
-            bool holdsArgument = parent is { holdsArgument: true } || source is not null && storedId == source;
-            if (holdsArgument)
-                source = null;
-            MemberValue? stored = holdsArgument || storedId is null ? null : ResolveValueRow(storedId);
             IdentityScope scope = parent?.childScope ?? outerScope ?? rootScope ?? new IdentityScope(instanceRoot.id);
+            string? source = string.IsNullOrEmpty(row.sourceValueId) ? null : row.sourceValueId;
+            // An argument is its own source, as it is for its copies.
+            if (arguments?.Contains(row.id) == true)
+                source = row.id;
+            bool copiesArgument = scope.CopiesArgument || source is not null && arguments?.ContainsPart(source) == true;
+            // A write to the argument changes what a copy of it names, so only
+            // the place of a field in that copy is stable.
+            if (copiesArgument && edge == ReplayEdge.Field)
+                source = null;
             // An expansion starts at the row its scope starts at, inside the
             // scope that row already names, or at a child of such a row.
             bool startsScope = parent is null && outerScope is null;
@@ -2631,18 +2634,15 @@ namespace NeoCompose.Runtime
             node.payloadMember = payloadMember;
             node.path = path;
             node.virtualId = virtualId;
-            node.identityId = holdsArgument ? null : virtualId;
+            node.source = source;
             node.identity = sourceIdentity;
             node.identityScope = scope;
             node.parent = parent;
-            node.holdsArgument = holdsArgument;
-            node.childScope = startsScope || edge == ReplayEdge.Field
+            node.childScope = startsScope
                 ? scope
-                : scope.Entry(source is null ? null : sourceIdentity, virtualId, path);
+                : scope.Child(edge != ReplayEdge.Field, source is null ? null : sourceIdentity, virtualId, path, copiesArgument);
 
             ReplayChildPaths? childPaths = null;
-            IReadOnlyList<string>? storedEntries = null;
-            HashSet<string>? argumentIds = null;
             // Replay rows live in temporary Session storage, including immutable
             // members. Read the constructed graph directly: read-only wrappers
             // select Asset storage and can omit those temporary children.
@@ -2651,7 +2651,6 @@ namespace NeoCompose.Runtime
                 string classId = classMember.RowClassId(classRow.classId);
                 IList<MergedSchemaEntry> surface = ResolveInstanceSurfaceSchema(classId);
                 Member?[]? declarations = SurfaceDeclarations(surface);
-                var storedConstruction = stored as ObjectMemberValue;
                 for (int index = 0; index < surface.Count; index++)
                 {
                     MergedSchemaEntry entry = surface[index];
@@ -2677,8 +2676,7 @@ namespace NeoCompose.Runtime
                     ReplayChildPath? cached = childPaths?.Class(entry.schemaKey);
                     string childPath = cached?.Path ?? AppendVirtualPath(path, "class", "schemaKey", entry.schemaKey);
                     VirtualExpansionNode child = constructed
-                        ? Child(childId!, childMember, childPath, cached,
-                            storedChildId: storedConstruction?.value?.GetValueOrDefault(entry.schemaKey))
+                        ? Child(childId!, childMember, childPath, cached)
                         : NullClassChild(childMember, childPath, cached);
                     child.schemaKey = entry.schemaKey;
                     node.EnsureClassChildren(classRow.value.Count);
@@ -2692,7 +2690,6 @@ namespace NeoCompose.Runtime
                     node.EnsureListChildren(tupleRow.value.Length);
                     childPaths = IndexedChildPaths(path);
                 }
-                storedEntries = (stored as ArrayMemberValue)?.value;
                 for (int index = 0; index < tupleRow.value.Length; index++)
                 {
                     Member element = TryResolveTupleElementMember(tuple, row, index)
@@ -2711,8 +2708,6 @@ namespace NeoCompose.Runtime
                     node.EnsureListChildren(ids.Count);
                     childPaths = IndexedChildPaths(path);
                 }
-                if (stored is ArrayMemberValue storedList)
-                    storedEntries = IsUnorderedList(list) ? GetUnorderedListEntryIds(storedList.id) : storedList.value;
                 int entryIndex = 0;
                 foreach (var id in ids)
                     node.listChildren.Add(IndexedChild(id, entry, entryIndex++));
@@ -2729,16 +2724,6 @@ namespace NeoCompose.Runtime
                         // use adjacent indexed paths for each key and its value.
                         node.EnsureListChildren(2 * values.Count);
                         childPaths = IndexedChildPaths(path);
-                        if (stored is ObjectMemberValue { value: { } storedPairs })
-                        {
-                            var pairIds = new List<string>(2 * storedPairs.Count);
-                            foreach (var pair in storedPairs)
-                            {
-                                pairIds.Add(pair.Key);
-                                pairIds.Add(pair.Value);
-                            }
-                            storedEntries = pairIds;
-                        }
                         foreach (var pair in values)
                         {
                             node.listChildren.Add(IndexedChild(pair.Key, key, node.listChildren.Count));
@@ -2750,8 +2735,7 @@ namespace NeoCompose.Runtime
                         node.EnsureDictionaryChildren(values.Count);
                         foreach (var pair in values)
                             node.dictionaryChildren[pair.Key] = Child(pair.Value, entry,
-                                AppendVirtualPath(path, "dictionary", "key", pair.Key), edge: ReplayEdge.KeyedEntry,
-                                storedChildId: (stored as ObjectMemberValue)?.value?.GetValueOrDefault(pair.Key));
+                                AppendVirtualPath(path, "dictionary", "key", pair.Key), edge: ReplayEdge.KeyedEntry);
                     }
                 }
             }
@@ -2769,36 +2753,14 @@ namespace NeoCompose.Runtime
             {
                 ReplayChildPath? cached = childPaths?.Index(index);
                 return Child(id, childMember, cached?.Path ?? AppendVirtualPath(path, "list", "index",
-                    index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true), cached, ReplayEdge.ListEntry,
-                    index < storedEntries?.Count ? storedEntries[index] : null);
+                    index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true), cached, ReplayEdge.ListEntry);
             }
-            VirtualExpansionNode Child(string id, Member childMember, string childPath, ReplayChildPath? cached = null, ReplayEdge edge = ReplayEdge.Field,
-                string? storedChildId = null)
+            VirtualExpansionNode Child(string id, Member childMember, string childPath, ReplayChildPath? cached = null, ReplayEdge edge = ReplayEdge.Field)
             {
                 MemberValue childRow = ReplayTemporaryRow(id) ?? ResolveValueRow(id)
                     ?? throw new InvalidOperationException($"Replay lost child '{id}' at '{childPath}'.");
-                // A field keeps the row of a whole argument. One that takes a
-                // part of an argument gets a copy.
-                if (storedChildId is not null && storedChildId == childRow.sourceValueId
-                    && stored is ObjectMemberValue { classId: not null } construction
-                    && !PassesWholeArgument(construction, storedChildId))
-                {
-                    storedChildId = null;
-                }
                 return IndexVirtualExpansion(instanceRoot, childRow, childMember, childPath, claimedVirtualIds,
-                    replayIdHash, environments, cached, replayIndex, node, edge, storedId: storedChildId);
-            }
-            bool PassesWholeArgument(ObjectMemberValue construction, string argumentId)
-            {
-                if (construction.constructorArgs is not { Count: > 0 })
-                    return false;
-                if (argumentIds is null)
-                {
-                    argumentIds = new HashSet<string>(StringComparer.Ordinal);
-                    foreach (var argument in EnumerateTypedConstructorReferences(construction, NeoValueOwnership.Session, wholeArguments: true))
-                        argumentIds.Add(argument.id);
-                }
-                return argumentIds.Contains(argumentId);
+                    replayIdHash, environments, cached, replayIndex, node, edge, arguments: arguments);
             }
             VirtualExpansionNode NullClassChild(Member childMember, string childPath, ReplayChildPath? cached)
             {
@@ -2807,7 +2769,7 @@ namespace NeoCompose.Runtime
                 MemberValue nullRow = MemberValueFactory.CreateFromDefault(
                     childMember, string.Empty, instanceRoot.createdAt, instanceRoot.updatedAt)!;
                 var child = IndexVirtualExpansion(instanceRoot, nullRow, childMember, childPath,
-                    claimedVirtualIds, replayIdHash, environments, cached, replayIndex, node);
+                    claimedVirtualIds, replayIdHash, environments, cached, replayIndex, node, arguments: arguments);
                 nullRow.id = child.virtualId;
                 return child;
             }
@@ -3188,8 +3150,8 @@ namespace NeoCompose.Runtime
             {
                 var address = Placements.TryGetValue(childId, out var previous) ? previous.address : new VirtualAddress();
                 address.rootId = Root.id;
-                address.identity = childId == node?.identityId ? node.identity : null;
-                address.identityScope = childId == node?.identityId ? node.identityScope : null;
+                address.identity = childId == node?.virtualId ? node.identity : null;
+                address.identityScope = childId == node?.virtualId ? node.identityScope : null;
                 address.path = path;
                 address.parentValueId = parentId;
                 address.schemaKey = schemaKey;
@@ -3710,7 +3672,7 @@ namespace NeoCompose.Runtime
         private bool IsMaterializedSpine(ObjectMemberValue stored, VirtualExpansionNode node)
         {
             // An argument is its own construction, even at the id its place derives.
-            if (node.holdsArgument)
+            if (node.row.sourceValueId == stored.id)
                 return false;
             if (stored.id != node.virtualId || !SameClass(stored, node) || !SameVariantSelection(stored, node.row))
                 return false;
@@ -4413,6 +4375,12 @@ namespace NeoCompose.Runtime
             /// stable.
             /// </summary>
             internal readonly int PositionalLength;
+            /// <summary>
+            /// The scope is inside a copy of a constructor argument. A write to
+            /// the argument changes what the copy's rows name, so its fields are
+            /// named by their place and its entries never claim a bare source.
+            /// </summary>
+            internal readonly bool CopiesArgument;
             private IdentityScope? positional;
 
             internal IdentityScope(string instanceRootId)
@@ -4423,16 +4391,18 @@ namespace NeoCompose.Runtime
             }
 
             /// <summary>The scope an entry of <paramref name="outer"/> opens.</summary>
-            internal IdentityScope(IdentityScope outer, string identity, string id, int pathLength)
+            internal IdentityScope(IdentityScope outer, string identity, string id, int pathLength, bool copiesArgument)
             {
                 Id = id;
                 PathLength = pathLength;
                 Root = outer.Root;
                 Outer = outer;
                 Identity = identity;
+                CopiesArgument = copiesArgument;
+                PositionalLength = copiesArgument ? pathLength : 0;
             }
 
-            private IdentityScope(IdentityScope scope, int positionalLength)
+            private IdentityScope(IdentityScope scope, int positionalLength, bool copiesArgument)
             {
                 Id = scope.Id;
                 PathLength = scope.PathLength;
@@ -4440,16 +4410,20 @@ namespace NeoCompose.Runtime
                 Outer = scope.Outer;
                 Identity = scope.Identity;
                 PositionalLength = positionalLength;
+                CopiesArgument = copiesArgument;
             }
 
-            /// <summary>The scope of an entry's children. A null identity is an entry with no source.</summary>
-            internal IdentityScope Entry(string? identity, string id, string path)
+            /// <summary>The scope of a row's children. A null identity is a row with no source.</summary>
+            internal IdentityScope Child(bool isEntry, string? identity, string id, string path, bool copiesArgument)
             {
-                if (identity is not null)
-                    return new IdentityScope(this, identity, id, path.Length);
+                bool entersArgument = copiesArgument && !CopiesArgument;
+                if (!isEntry && !entersArgument)
+                    return this;
+                if (isEntry && identity is not null)
+                    return new IdentityScope(this, identity, id, path.Length, copiesArgument);
                 // Entries at one depth mostly share a length, and so a scope.
-                if (positional?.PositionalLength != path.Length)
-                    positional = new IdentityScope(this, path.Length);
+                if (positional?.PositionalLength != path.Length || positional.CopiesArgument != copiesArgument)
+                    positional = new IdentityScope(this, path.Length, copiesArgument);
                 return positional;
             }
         }
