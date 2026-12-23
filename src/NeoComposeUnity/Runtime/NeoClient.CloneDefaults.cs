@@ -20,7 +20,7 @@ namespace NeoCompose.Runtime
             internal readonly HashSet<string> Immutable = new();
             internal readonly Dictionary<string, NeoValueOwnership> Stores = new();
             internal readonly Dictionary<string, Dictionary<string, string>> Fields = new();
-            internal readonly Dictionary<string, (string parent, Member member, string path, string? key, string? identity, string? identityRoot)> Placements = new();
+            internal readonly Dictionary<string, (string parent, Member member, string path, string? key, string? identity, IdentityScope? identityScope)> Placements = new();
             internal ClonedGraph(NeoValueOwnership ownership) => Ownership = ownership;
 
             // Each snapshot belongs to one plan. Reuse a successful check
@@ -155,7 +155,7 @@ namespace NeoCompose.Runtime
                         || child.comparer != null || child.classId != null || child.constructorArgs != null
                         || child.containerId != null || IsVirtualInstanceRoot(child)
                         || TryResolveVirtualPlacement(child.id, out var position)
-                            && (position.identityRoot == id || position.rootId == id))
+                            && (position.identityScope?.Root.Id == id || position.rootId == id))
                         return null;
                 }
                 else
@@ -163,7 +163,7 @@ namespace NeoCompose.Runtime
                     if (!scalar
                         || !TryResolveVirtualPlacement(child.id, out var placement) || placement.rootId != id
                         || placement.parentValueId != id || placement.schemaKey != field.Key
-                        || placement.identityRoot != id || placement.identity == null)
+                        || placement.identityScope?.Id != id || placement.identity == null)
                         return null;
                     identity = placement.identity;
                 }
@@ -319,7 +319,8 @@ namespace NeoCompose.Runtime
                     && copies.TryResolve((slot.parentOwnership, slot.parentValueId), out var parent)
                     && graph.Rows.ContainsKey(parent!))
                     graph.Placements[copy.Value.id] = (parent!, slot.member, slot.path, slot.schemaKey, slot.identity,
-                        slot.identityRoot is not null ? Resolve(slot.identityRoot) : null);
+                        slot.identityScope is { } scope && Resolve(scope.Root.Id) is { } copiedRoot
+                            ? copies.CopyScope(scope, copiedRoot) : null);
             }
         }
 
@@ -341,11 +342,11 @@ namespace NeoCompose.Runtime
             {
                 var slot = placement.Value;
                 expansion.TrackPlacement(slot.parent, placement.Key, slot.member, Scope(placement.Key), Scope(slot.parent), slot.path, slot.key);
-                if (slot.identityRoot is not null)
+                if (slot.identityScope is not null)
                 {
                     var address = expansion.Placements[placement.Key].address;
                     address.identity = slot.identity;
-                    address.identityRoot = slot.identityRoot;
+                    address.identityScope = slot.identityScope;
                 }
             }
             expansion.Footprint.UnionWith(graph.Rows.Keys);

@@ -203,6 +203,23 @@ namespace NeoCompose.Runtime
                 Snapshot = parent?.Snapshot;
                 Kept = parent?.Kept;
             }
+            private Dictionary<IdentityScope, IdentityScope>? scopes;
+            /// <summary>The scope a copied entry opens under the copied root.</summary>
+            internal IdentityScope CopyScope(IdentityScope scope, string rootCopyId)
+            {
+                scopes ??= new();
+                if (scopes.TryGetValue(scope, out var copy) && copy.Root.Id == rootCopyId)
+                    return copy;
+                if (scope.Outer is { } outer)
+                {
+                    IdentityScope around = CopyScope(outer, rootCopyId);
+                    copy = new IdentityScope(around, scope.Identity!, VirtualValueId(around.Id, scope.Identity!, Hash), scope.PathLength);
+                }
+                else
+                    copy = new IdentityScope(rootCopyId);
+                scopes[scope] = copy;
+                return copy;
+            }
             private Dictionary<string, string>? identities;
             internal string? ResolveIdentity(NeoClient client, string id)
             {

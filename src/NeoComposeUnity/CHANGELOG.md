@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.106.0] - 2026-12-23
+
+- **Breaking.** No edit to an authored list moves the saved values of an element that is still in it. 0.103.0 had one exception: the first element to use a nested list, tuple or dictionary from a class default. Every list element and dictionary entry with its own id now names all the defaulted values inside it, and a class default two elements share has no first user. The ids of all defaulted values inside such an entry change once. Saves that changed one of them need their ids remapped, and the SDK doesn't do that. An element with no authored id, such as one a constructor body adds, is still keyed by position.
+- The id of a value that a nested object's class fills in no longer depends on which object loads first. It could differ from the id the CLI gives the same value.
+- Requires `@neocompose/cli` 0.123.0 or later, which exports listener paths with the same ids.
+
 ## [0.105.1] - 2026-12-23
 
 - Fixed dialogue actions that pass the current primary to a lookup group. Single and nested lookups now recognize generated records, including after a deferred action resumes.

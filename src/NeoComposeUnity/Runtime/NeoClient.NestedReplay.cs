@@ -257,7 +257,8 @@ namespace NeoCompose.Runtime
             internal IncomingDeclarativeAnswers? IncomingAnswers;
             internal NeoValueOwnership Ownership;
             internal string Path = null!;
-            internal IdentityScope IdentityScope;
+            /// <summary>The scope of the root's children, or null for a root that names its own.</summary>
+            internal IdentityScope? IdentityScope;
             internal readonly Dictionary<string, NestedCallSiteField> Fields = new();
             internal readonly Dictionary<string, string> Ids = new();
         }

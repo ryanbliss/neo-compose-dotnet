@@ -41,8 +41,7 @@ namespace NeoCompose.Runtime
             {
                 pending.PendingRow = row;
                 string path = AppendVirtualPath(pending.Owner.Path, "class", "schemaKey", pending.Key);
-                pending.Graph.Bind(row, row.id, path,
-                    pending.Owner.IdentityScope.Child(false, row.sourceValueId, row.sourceValueId ?? string.Empty, path),
+                pending.Graph.Bind(row, row.id, path, pending.Owner.IdentityScope,
                     ChildOwnership(pending.Member, pending.Owner.Ownership), rows);
             }
         }
@@ -65,7 +64,7 @@ namespace NeoCompose.Runtime
             internal ObjectMemberValue Root = null!;
             internal Dictionary<string, string>? RootFields;
             internal string RootPath = null!;
-            internal IdentityScope RootScope;
+            internal IdentityScope RootScope = null!;
             internal NeoValueOwnership RootOwnership;
             private ObjectMemberValue namespaceRoot = null!;
             private readonly List<DefaultClass> builderSlots = new();
@@ -149,7 +148,7 @@ namespace NeoCompose.Runtime
                 internal ObjectMemberValue Row = null!;
                 internal List<MemberValue>? Rows;
                 internal string Path = null!;
-                internal IdentityScope IdentityScope;
+                internal IdentityScope IdentityScope = null!;
                 internal NeoValueOwnership Ownership;
                 internal readonly Dictionary<string, ReplayDefaultMember> Members = new(StringComparer.Ordinal);
                 internal readonly Dictionary<string, DefaultChild> Children = new(StringComparer.Ordinal);
@@ -160,7 +159,7 @@ namespace NeoCompose.Runtime
                     Row = null!;
                     Rows = null;
                     Path = null!;
-                    IdentityScope = default;
+                    IdentityScope = null!;
                     Members.Clear();
                     Children.Clear();
                 }

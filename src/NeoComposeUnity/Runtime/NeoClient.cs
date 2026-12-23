@@ -4799,7 +4799,7 @@ namespace NeoCompose.Runtime
             clone.changeListenerEndpoints = null;
             clone.copiedChangeListeners = null;
             clone.copiedListenersAdopted = false;
-            clone.sourceValueId = clonedSpine ? sourceRow.sourceValueId : sourceRow.sourceValueId ?? sourceRow.id;
+            clone.sourceValueId = sourceRow.sourceValueId ?? (clonedSpine || TryVirtualValue(sourceRow.id, out _) ? null : sourceRow.id);
             clone.containerId = clonedContainerId;
             return clone;
         }
@@ -4813,15 +4813,15 @@ namespace NeoCompose.Runtime
             if ((!virtualFootprintByRoot.ContainsKey(row.id) || nestedReplayBoundaries.ContainsKey(row.id))
                 && TryResolveVirtualPlacement(row.id, out var placement))
             {
-                string root = placement.identityRoot ?? (nestedReplayBoundaries.TryGetValue(placement.rootId, out var boundary)
+                string root = placement.identityScope?.Root.Id ?? (nestedReplayBoundaries.TryGetValue(placement.rootId, out var boundary)
                     ? boundary.NamespaceRoot.id : placement.rootId);
                 var rootScope = TryGetCommittedOwnership(root, out var resolvedScope) ? resolvedScope : ownership;
                 if (copies.Values.TryGetValue((rootScope, root), out var rootCopy))
                 {
-                    if (placement.identity is { } knownIdentity)
+                    if (placement.identity is { } knownIdentity && placement.identityScope is { } scope)
                     {
                         spine = true;
-                        return VirtualValueId(rootCopy.id, knownIdentity, copies.Hash);
+                        return VirtualValueId(copies.CopyScope(scope, rootCopy.id).Id, knownIdentity, copies.Hash);
                     }
                     // DerivedValueId always emits UUIDv5. Fresh constructor
                     // UUIDv4 rows cannot match that spine, so skip hashing them.

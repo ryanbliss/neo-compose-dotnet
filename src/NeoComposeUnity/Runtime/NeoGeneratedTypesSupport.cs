@@ -10683,8 +10683,10 @@ namespace NeoCompose.Runtime
             MemberValue clone = CloneStoredValueForMemberCore(
                 client, member, source, rows, nowIso, scope, env, path, clonedIdsBySourceId);
             // As the web's default clone: a chain of copies names the authored
-            // row, which is what a virtual row's derived id follows.
-            clone.sourceValueId = source.sourceValueId ?? source.id;
+            // row, which is what a virtual row's derived id follows. A row an
+            // expansion filled in is not one. Whether that expansion is
+            // installed yet must not change the copy's id.
+            clone.sourceValueId = source.sourceValueId ?? (client.IsAuthoredValue(source.id) ? source.id : null);
             clonedIdsBySourceId[source.id] = clone.id;
             client.CaptureAuthoredListenerDefaults(
                 source.changeListeners, source.changeListenerEndpoints,

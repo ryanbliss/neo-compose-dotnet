@@ -13,8 +13,8 @@ using NUnit.Framework;
 namespace NeoCompose.Tests
 {
     /// <summary>
-    /// neo-compose #2572. A saved field of a list element follows the element
-    /// when content inserts another before it. The fixture is a copy of
+    /// neo-compose #2572 and #3397. A saved field of a list element follows the
+    /// element through every edit to its list. The fixture is a copy of
     /// neo-compose's <c>list-element-identity.json</c>, and that repository's
     /// <c>list-element-identity.test.ts</c> writes the export and pins the
     /// same ids.
@@ -24,7 +24,7 @@ namespace NeoCompose.Tests
         private const string Root = "Packages/com.ryanbliss.neocompose/Tests/";
 
         [Test]
-        public void SavedDefaultsFollowTheirListElementPastAnInsert()
+        public void SavedDefaultsFollowTheirListElementThroughEditsToItsList()
         {
             JObject fixture = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-fixture.json"));
             string export = File.ReadAllText(Root + "list-element-identity-parity-export.json");
@@ -32,11 +32,48 @@ namespace NeoCompose.Tests
             Assert.That(Invoke(client, "Learned"), Is.EqualTo(fixture["returns"]!.Value<string>("Learned")));
             Invoke(client, "LearnWrite");
             string saved = client.SerializeSaveData();
-            foreach (string id in fixture["learnedIds"]!.Values<string>())
-                StringAssert.Contains($"\"{id}\"", saved);
+            foreach (string perk in new[] { "first", "second" })
+                foreach (string id in fixture["learnedIds"]![perk]!.Values<string>())
+                    StringAssert.Contains($"\"{id}\"", saved);
 
-            using NeoClient reopened = Open(InsertSecondPerk(export, fixture["perkIds"]!), saved);
-            Assert.That(Invoke(reopened, "Learned"), Is.EqualTo(fixture.Value<string>("afterInsert")));
+            foreach (JToken edit in fixture["edits"]!)
+            {
+                using NeoClient reopened = Open(WithPerks(export, fixture["perkIds"]!, edit["order"]!), saved);
+                Assert.That(Invoke(reopened, "Learned"), Is.EqualTo(edit.Value<string>("reads")), edit.Value<string>("name"));
+            }
+        }
+
+        [Test]
+        public void StoredCopiesKeepTheIdsTheyWereStoredWith()
+        {
+            JObject fixture = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-fixture.json"));
+            JToken copies = fixture["storedCopies"]!;
+            JObject project = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-export.json"));
+            var values = (JObject)project["values"]!;
+            JToken owner = values[copies.Value<string>("owner")!]!;
+            owner["value"] = copies["value"];
+            foreach (JProperty stored in ((JObject)copies["rows"]!).Properties())
+            {
+                var row = (JObject)stored.Value.DeepClone();
+                row["id"] = stored.Name;
+                foreach (string key in new[] { "projectId", "createdAt", "updatedAt" })
+                    row[key] = owner[key];
+                values[stored.Name] = row;
+            }
+            string export = project.ToString(Newtonsoft.Json.Formatting.None);
+
+            using NeoClient client = Open(export);
+            Assert.That(Invoke(client, "Learned"), Is.EqualTo(copies.Value<string>("reads")));
+            Invoke(client, "LearnWrite");
+            string saved = client.SerializeSaveData();
+            foreach (string perk in new[] { "first", "second" })
+                foreach (string id in copies["learnedIds"]![perk]!.Values<string>())
+                    StringAssert.Contains($"\"{id}\"", saved);
+            // The stored level's place would otherwise derive this id.
+            StringAssert.DoesNotContain(fixture["learnedIds"]!["first"]![2]!.Value<string>()!, saved);
+
+            using NeoClient reopened = Open(export, saved);
+            Assert.That(Invoke(reopened, "Learned"), Is.EqualTo(fixture["persists"]!.Value<string>("Learn")));
         }
 
         [Test]
@@ -54,7 +91,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void ADefaultListenerFollowsItsListElementPastAnInsert()
+        public void ADefaultListenerFollowsItsListElementThroughEditsToItsList()
         {
             JObject fixture = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-fixture.json"));
             string export = AddListener(
@@ -63,9 +100,14 @@ namespace NeoCompose.Tests
             Invoke(client, "Practice");
             Assert.That(Invoke(client, "LastLevel"), Is.EqualTo(3));
 
-            using NeoClient inserted = Open(InsertSecondPerk(export, fixture["perkIds"]!));
-            Invoke(inserted, "Practice");
-            Assert.That(Invoke(inserted, "LastLevel"), Is.EqualTo(3));
+            foreach (JToken edit in fixture["edits"]!)
+            {
+                using NeoClient edited = Open(WithPerks(export, fixture["perkIds"]!, edit["order"]!));
+                Invoke(edited, "Practice");
+                // Practice writes to the last perk, and only the second has a listener.
+                bool heard = edit["order"]!.Last!.Value<string>() == "second";
+                Assert.That(Invoke(edited, "LastLevel"), Is.EqualTo(heard ? 3 : 0), edit.Value<string>("name"));
+            }
         }
 
         [Test]
@@ -119,7 +161,7 @@ namespace NeoCompose.Tests
             return project.ToString(Newtonsoft.Json.Formatting.None);
         }
 
-        private static string InsertSecondPerk(string export, JToken perkIds)
+        private static string WithPerks(string export, JToken perkIds, JToken order)
         {
             string first = perkIds.Value<string>("first")!;
             string second = perkIds.Value<string>("second")!;
@@ -129,9 +171,10 @@ namespace NeoCompose.Tests
             perk["id"] = inserted;
             perk["value"] = new JObject();
             project["values"]![inserted] = perk;
-            return project.ToString(Newtonsoft.Json.Formatting.None).Replace(
-                $"\"{first}\",\"{second}\"",
-                $"\"{first}\",\"{inserted}\",\"{second}\"");
+            string authored = $"\"{first}\",\"{second}\"";
+            string json = project.ToString(Newtonsoft.Json.Formatting.None);
+            StringAssert.Contains(authored, json);
+            return json.Replace(authored, string.Join(",", order.Select(name => $"\"{perkIds.Value<string>(name.Value<string>()!)}\"")));
         }
 
         private static NeoClient Open(string export, string? save = null) => NeoTestSaveStack.ClientFromSchema(

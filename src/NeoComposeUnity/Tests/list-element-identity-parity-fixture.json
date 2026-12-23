@@ -1,7 +1,7 @@
 {
   "source": [
     "@storage(allowed: .Save) class Rank { public int Level = 1; }",
-    "@storage(allowed: .Save) class Perk { public int Key = 0; public int Status = 0; public Rank Best = new(); public List<Rank> Ranks = [new(), new() { Level = 2 }]; }",
+    "@storage(allowed: .Save) class Perk { public int Key = 0; public int Status = 0; public Rank Best = new(); public List<Rank> Ranks = [new(), new() { Level = 2 }]; public Dictionary<string, Rank> Marks = { \"gold\": new() }; public (Rank, int) Pair = (new(), 0); }",
     "@storage(allowed: .Save) class Skill { public List<Perk> Perks = []; }",
     "@storage(allowed: .Save) class Player { public List<Skill> Skills = [new() { Perks = [new() { Key = 1 }, new() { Key = 2 }] }]; }",
     "@storage(allowed: .Save) class Team { public List<Perk> Active = [new() { Key = 1 }, new() { Key = 2 }]; public List<Perk> Bench = []; public Perk Lead = new() { Key = 3 }; public Perk Deputy = new() { Key = 4 }; public Player Mentor = new(); }",
@@ -10,10 +10,10 @@
     " @storage(allowed: .Save) public static Team Crew = new();",
     " @storage(allowed: .Save) public static int LastHeard = 0;",
     " public static void Heard(int level) { LastHeard = level; }",
-    " static string Show(Perk perk) => $\"{perk.Key}:{perk.Status}:{perk.Best.Level}:{perk.Ranks[1].Level} \";",
+    " static string Show(Perk perk) => $\"{perk.Key}:{perk.Status}:{perk.Best.Level}:{perk.Ranks[1].Level}:{perk.Marks[\"gold\"].Level}:{perk.Pair.Item1.Level} \";",
     " static string ShowAll(List<Perk> perks) { string text = \"\"; foreach (Perk perk in perks) { text += Show(perk); } return text; }",
     " public static string Learned() => ShowAll(Hero.Skills[0].Perks);",
-    " public static void LearnWrite() { Perk perk = Hero.Skills[0].Perks[1]; perk.Status = 7; perk.Best.Level = 8; perk.Ranks[1].Level = 9; }",
+    " public static void LearnWrite() { int next = 4; foreach (Perk perk in Hero.Skills[0].Perks) { perk.Status = next; perk.Best.Level = next + 1; perk.Ranks[1].Level = next + 2; perk.Marks[\"gold\"].Level = next + 3; perk.Pair.Item1.Level = next + 4; next += 3; } }",
     " public static string Learn() => Learned();",
     " public static void Practice() { List<Perk> perks = Crew.Mentor.Skills[0].Perks; perks[perks.Count - 1].Ranks[1].Level += 1; }",
     " public static int LastLevel() => LastHeard;",
@@ -28,35 +28,171 @@
     "}"
   ],
   "returns": {
-    "Learned": "1:0:1:2 2:0:1:2 "
+    "Learned": "1:0:1:2:1:1 2:0:1:2:1:1 "
   },
   "persists": {
-    "Learn": "1:0:1:2 2:7:8:9 ",
-    "Reorder": "2:0:1:2 1:3:1:2 ",
-    "Bench": "1:0:1:2 | 2:0:8:9 ",
-    "Promote": "0:0:1:2 3:6:1:2 "
+    "Learn": "1:4:5:6:7:8 2:7:8:9:10:11 ",
+    "Reorder": "2:0:1:2:1:1 1:3:1:2:1:1 ",
+    "Bench": "1:0:1:2:1:1 | 2:0:8:9:1:1 ",
+    "Promote": "0:0:1:2:1:1 3:6:1:2:1:1 "
   },
-  "afterInsert": "1:0:1:2 0:0:1:2 2:7:8:9 ",
   "perkIds": {
-    "first": "6b3772ce-9229-43f4-bbb4-074de9f70715",
-    "second": "5fcf81bd-c9b1-415c-831a-0b045c67c791",
+    "first": "d391c4be-b7d5-413a-a704-d76b681c60f9",
+    "second": "3dba7005-a564-43fa-aead-dd26e7f4e0f6",
     "inserted": "0d8ae5a5-6a4c-4f0e-9d0b-5f6a7c1e2b30"
   },
-  "learnedIds": [
-    "ce3fc475-cc86-55c7-8097-cba38690c61d",
-    "475824a0-591e-5ef7-a133-e96933dfb6f6",
-    "87f9645e-d29d-5734-9c49-2a9cd52bdc0e"
+  "edits": [
+    {
+      "name": "insert at the front",
+      "order": ["inserted", "first", "second"],
+      "reads": "0:0:1:2:1:1 1:4:5:6:7:8 2:7:8:9:10:11 "
+    },
+    {
+      "name": "insert in the middle",
+      "order": ["first", "inserted", "second"],
+      "reads": "1:4:5:6:7:8 0:0:1:2:1:1 2:7:8:9:10:11 "
+    },
+    {
+      "name": "remove the first",
+      "order": ["second"],
+      "reads": "2:7:8:9:10:11 "
+    },
+    {
+      "name": "swap",
+      "order": ["second", "first"],
+      "reads": "2:7:8:9:10:11 1:4:5:6:7:8 "
+    }
   ],
+  "learnedIds": {
+    "first": [
+      "69d0d5fb-12d0-5a20-9042-db1c90569f25",
+      "d48b4f42-ed5f-51ff-9c26-2627f321bdba",
+      "6f746339-5ad4-5a08-9aaa-60c13378dc6e",
+      "9b7dbea2-d313-520a-b5bd-97f06f8400ec",
+      "7045965d-16c5-5b8b-9616-e10fa8636dd4"
+    ],
+    "second": [
+      "edec2b83-57ce-5234-9f74-681dfe348c01",
+      "5fb6ad4c-56de-50d7-9783-455df08eab73",
+      "798ee954-c601-54f7-b26f-8280a999e435",
+      "99ca883d-99bc-5edb-9468-8836aab06cbe",
+      "28664735-9c0f-560b-9097-00614b546727"
+    ]
+  },
   "listener": {
-    "member": "fb179430-3e1b-40df-b72b-aebb8f4b9799",
-    "owner": "bef305b1-6cce-5258-9637-91d0b6ad4698",
+    "member": "0f0ea652-7094-4748-890b-8618c604d870",
+    "owner": "b9ad77ce-8e5e-5af4-8b8f-8130a5a81a22",
     "field": "4a6f32d6-a808-4791-824d-7baa6119f3a1",
-    "handler": "6b180d43-079e-4232-8ebc-37e7f96e5499",
+    "handler": "a1d78ab6-c697-40f0-b268-490ffc30e954",
     "endpoint": {
       "pathKey": "$/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":1}",
-      "memberId": "acfefc3e-8e6c-5286-a8c0-d4276a69c9fe",
-      "sourceValueId": "0d27dfbf-f47e-4664-a98e-3805941a496f",
-      "anchorValueId": "5fcf81bd-c9b1-415c-831a-0b045c67c791"
+      "memberId": "815ec70f-86f1-57d4-beab-abe17cb73742",
+      "sourceValueId": "dd937d55-1e3d-4a6f-af0a-2cd65870b6c7",
+      "entryIdentities": [
+        "278343cc-2a03-497c-81c2-7bc3de3cf6f1",
+        "3dba7005-a564-43fa-aead-dd26e7f4e0f6"
+      ]
+    }
+  },
+  "storedCopies": {
+    "owner": "f3865511-415c-58ba-a1fb-380098f5615a",
+    "value": {
+      "Skills": "39f22a84-5323-5721-86de-ae9657d7b495"
+    },
+    "reads": "1:0:1:7:1:1 2:0:1:2:1:1 ",
+    "rows": {
+      "39f22a84-5323-5721-86de-ae9657d7b495": {
+        "value": ["035af891-5d1e-53b9-867f-9f72598ae737"]
+      },
+      "035af891-5d1e-53b9-867f-9f72598ae737": {
+        "value": {
+          "Perks": "5a6de82e-b979-5023-a0fd-738c46d70048"
+        },
+        "classId": "398dfdeb-fd59-4cd1-a494-be1deb660b24",
+        "constructorArgs": {},
+        "instanceConstructorId": null,
+        "sourceValueId": "278343cc-2a03-497c-81c2-7bc3de3cf6f1"
+      },
+      "5a6de82e-b979-5023-a0fd-738c46d70048": {
+        "value": [
+          "48531930-8beb-5a88-bf4f-0a0d10086a64",
+          "2aaa21ef-636a-5eaf-88ed-684c279fba29"
+        ],
+        "sourceValueId": "2e12e7c4-37df-4730-9661-23c4e29ac42b"
+      },
+      "48531930-8beb-5a88-bf4f-0a0d10086a64": {
+        "value": {
+          "Key": "f432bc8e-7be0-5283-bb81-e47b15bffcf7",
+          "Ranks": "44004f23-a90e-5e21-a53e-b95cc0a3b020"
+        },
+        "classId": "f9821422-1d17-478f-a5c8-0b46974c5f75",
+        "constructorArgs": {},
+        "instanceConstructorId": null,
+        "sourceValueId": "d391c4be-b7d5-413a-a704-d76b681c60f9"
+      },
+      "f432bc8e-7be0-5283-bb81-e47b15bffcf7": {
+        "value": 1,
+        "sourceValueId": "1f9e4d2f-d42c-497e-ac77-40c8fa855809"
+      },
+      "2aaa21ef-636a-5eaf-88ed-684c279fba29": {
+        "value": {
+          "Key": "162285a0-dda9-5bd0-b09e-217ebf8e5d03"
+        },
+        "classId": "f9821422-1d17-478f-a5c8-0b46974c5f75",
+        "constructorArgs": {},
+        "instanceConstructorId": null,
+        "sourceValueId": "3dba7005-a564-43fa-aead-dd26e7f4e0f6"
+      },
+      "162285a0-dda9-5bd0-b09e-217ebf8e5d03": {
+        "value": 2,
+        "sourceValueId": "f39c8232-3a4c-4b4c-86fa-d2520f762cdc"
+      },
+      "44004f23-a90e-5e21-a53e-b95cc0a3b020": {
+        "value": [
+          "0c81972e-7ae8-5a3c-8a1a-a24cc2bc526a",
+          "af7e0477-2634-5d30-9a70-57bb78db03a6"
+        ]
+      },
+      "0c81972e-7ae8-5a3c-8a1a-a24cc2bc526a": {
+        "value": {},
+        "classId": "bdf5b4ee-4d5a-423b-b371-2343ede99e9e",
+        "constructorArgs": {},
+        "instanceConstructorId": null,
+        "sourceValueId": "38c5f221-3096-493c-a7c9-5eb7bb34efd4"
+      },
+      "af7e0477-2634-5d30-9a70-57bb78db03a6": {
+        "value": {
+          "Level": "bcbf19b4-60b5-5186-8cb3-2854856476ef"
+        },
+        "classId": "bdf5b4ee-4d5a-423b-b371-2343ede99e9e",
+        "constructorArgs": {},
+        "instanceConstructorId": null,
+        "sourceValueId": "dd937d55-1e3d-4a6f-af0a-2cd65870b6c7"
+      },
+      "bcbf19b4-60b5-5186-8cb3-2854856476ef": {
+        "value": 7,
+        "sourceValueId": "5fcf81bd-c9b1-415c-831a-0b045c67c791"
+      }
+    },
+    "perkIds": {
+      "first": "48531930-8beb-5a88-bf4f-0a0d10086a64",
+      "second": "2aaa21ef-636a-5eaf-88ed-684c279fba29"
+    },
+    "learnedIds": {
+      "first": [
+        "9784bfce-2713-5521-8f4a-869b24fdc497",
+        "f59c021b-905c-5d06-83cb-ffc993d68a0e",
+        "bcbf19b4-60b5-5186-8cb3-2854856476ef",
+        "1600cecf-3bd6-5a03-ad90-20bfb72edd75",
+        "f8119cff-d1fe-5c5e-bcfc-c67d02f6f3be"
+      ],
+      "second": [
+        "cd501f5b-fa02-59b5-a667-1a48b4923178",
+        "21ea7e72-fb39-5b37-b2b3-9d692ccb07ca",
+        "10192647-fb01-51c3-aeb8-442bb624a292",
+        "8e9ac046-af55-50c5-afc7-50ba0f0513fb",
+        "5734f387-9455-5dce-9d81-f7cfcf554794"
+      ]
     }
   }
 }
