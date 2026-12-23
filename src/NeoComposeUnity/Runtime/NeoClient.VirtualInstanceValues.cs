@@ -3347,8 +3347,9 @@ namespace NeoCompose.Runtime
             expansion.Footprint.Add(effectiveId);
             // P130 §4. Keep the construction answer beneath the stored row,
             // as a write after load does, so removing the override reveals the
-            // materialized value instead of replaying the constructor.
-            if (effectiveId == node.virtualId && effectiveId != instanceRoot.id)
+            // materialized value instead of replaying the constructor. An
+            // authored row already answers there, and its entries keep their ids.
+            if (effectiveId == node.virtualId && effectiveId != instanceRoot.id && !data.values.ContainsKey(effectiveId))
             {
                 expansion.Values[effectiveId] = RewriteVirtualRow(node, instanceRoot);
                 expansion.Ownership[effectiveId] = ownership;

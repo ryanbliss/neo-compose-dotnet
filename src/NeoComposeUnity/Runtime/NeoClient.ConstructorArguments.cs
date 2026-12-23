@@ -75,7 +75,13 @@ namespace NeoCompose.Runtime
             private HashSet<string> Collect()
             {
                 var collected = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var (id, type) in client.EnumerateTypedConstructorReferences(root, NeoValueOwnership.Session))
+                CollectArguments(root, collected);
+                return collected;
+            }
+
+            private void CollectArguments(ObjectMemberValue construction, HashSet<string> collected)
+            {
+                foreach (var (id, type) in client.EnumerateTypedConstructorReferences(construction, NeoValueOwnership.Session))
                 {
                     if (collected.Contains(id))
                         continue;
@@ -84,7 +90,6 @@ namespace NeoCompose.Runtime
                         && !client.ResolveClassNode(classId).DeclaresParam;
                     Collect(id, typed ? null : client.ConstructorDependencyMember(id, type), collected);
                 }
-                return collected;
             }
 
             private void Collect(string id, Member? member, HashSet<string> collected)
@@ -93,9 +98,22 @@ namespace NeoCompose.Runtime
                     return;
                 foreach (var (childId, child) in new OwnedChildLinks(client, row, member, storedOnly: true))
                     Collect(childId, child, collected);
+                if (row is ObjectMemberValue construction && NamesAnotherRow(construction, collected))
+                    CollectArguments(construction, collected);
                 if (member is ListMember list && client.IsUnorderedList(list) && client.TryResolveCollectionEntryMember(list, row) is { } entry)
                     foreach (string entryId in client.GetUnorderedListEntryIds(id))
                         Collect(entryId, entry, collected);
+            }
+
+            // A field that keeps an argument already led to its row.
+            private bool NamesAnotherRow(ObjectMemberValue construction, HashSet<string> collected)
+            {
+                if (construction.constructorArgs is not { Count: > 0 } arguments)
+                    return false;
+                foreach (var token in arguments.Values)
+                    if (ConstructorArgumentRowId(token) is { } id && !collected.Contains(id) && client.ResolveValueRow(id) is not null)
+                        return true;
+                return false;
             }
         }
     }

@@ -18,6 +18,12 @@
     "@storage(allowed: .Save) class Cleared(Rank rank) { public Rank? Kept = rank; public Rank Copy = rank.Clone(); }",
     "@storage(allowed: .Save) class Entries(Rank rank) { public List<Rank> Kept = [rank, rank.Clone()]; public Rank Copy = rank.Clone(); }",
     "@storage(allowed: .Save) class Part(Box box) { public Box Kept = box; public Rank Copy = box.Rank.Clone(); }",
+    "@storage(allowed: .Save) class Leveled(Rank rank) { public int Level = rank.Level; }",
+    "@storage(allowed: .Save) class Unkept(Leveled leveled) { public Leveled Kept = leveled; public Rank Copy = Probe.Sample.Clone(); }",
+    "@storage(allowed: .Save) class HeldInBody(List<Rank> ranks) { public List<Rank> Kept = []; init { Kept = ranks; } }",
+    "@storage(allowed: .Save) class HeldFromField(Box box) { public List<Rank> Kept = box.Ranks; }",
+    "@storage(allowed: .Save) class HeldFromTuple((int, List<Rank>) pair) { public List<Rank> Kept = pair.Item2; }",
+    "@storage(allowed: .Save) class Extended(List<Rank> ranks) { public List<Rank> Kept = ranks; init { Kept.Add(new Rank()); } }",
     "class Probe {",
     " @storage(allowed: .Save) public static Rank Sample = new();",
     " @storage(allowed: .Save) public static Direct D = new Direct(Probe.Sample.Clone());",
@@ -36,6 +42,11 @@
     " @storage(allowed: .Save) public static Entries I = new Entries(Probe.Sample.Clone());",
     " @storage(allowed: .Save) public static Part R = new Part(new Box());",
     " @storage(allowed: .Save) public static Held G = new Held([Probe.Sample.Clone(), new Rank()]);",
+    " @storage(allowed: .Save) public static Unkept U = new Unkept(new Leveled(Probe.Sample));",
+    " @storage(allowed: .Save) public static HeldInBody HB = new HeldInBody([new Rank()]);",
+    " @storage(allowed: .Save) public static HeldFromField HF = new HeldFromField(new Box() { Ranks = [new Rank()] });",
+    " @storage(allowed: .Save) public static HeldFromTuple HT = new HeldFromTuple((1, [new Rank()]));",
+    " @storage(allowed: .Save) public static Extended HE = new Extended([new Rank()]);",
     " public static void PairsWrite() { D.Kept.Level = 2; D.Copy.Level = 3; L.Kept.Level = 4; L.Copy.Level = 5; S.Kept.Level = 6; S.Copy.Level = 7; B.Kept!.Level = 8; B.Copy!.Level = 9; K.Kept.Level = 10; K.Copy.Level = 11; X.Kept.Rank.Level = 12; X.Copy.Rank.Level = 13; N.Kept.Ranks[0].Level = 14; N.Copy.Level = 15; H.Kept[0].Level = 16; H.Copy.Level = 17; P.Kept.Item1.Level = 18; P.Copy.Level = 19; O.Kept.Rank.Level = 20; O.Copy.Level = 21; C.Kept.Rank.Level = 22; C.Copy.Level = 23; }",
     " public static string Pairs() => $\"{D.Kept.Level} {D.Copy.Level} {L.Kept.Level} {L.Copy.Level} {S.Kept.Level} {S.Copy.Level} {B.Kept!.Level} {B.Copy!.Level} {K.Kept.Level} {K.Copy.Level} {X.Kept.Rank.Level} {X.Copy.Rank.Level} {N.Kept.Ranks[0].Level} {N.Copy.Level} {H.Kept[0].Level} {H.Copy.Level} {P.Kept.Item1.Level} {P.Copy.Level} {O.Kept.Rank.Level} {O.Copy.Level} {C.Kept.Rank.Level} {C.Copy.Level}\";",
     " public static void ReplacedWrite() { D.Kept = new Rank(); D.Kept.Level = 4; }",
@@ -66,6 +77,8 @@
     " public static string EntryInsertedBesideClone() => $\"{I.Kept.Count} {I.Kept[2].Level} {I.Copy.Level}\";",
     " public static void PartEditedBesideCloneWrite() { R.Copy.Level = 7; R.Kept.Rank.Level = 4; }",
     " public static string PartEditedBesideClone() => $\"{R.Kept.Rank.Level} {R.Copy.Level}\";",
+    " public static void HeldListsWrite() { HB.Kept[0].Level = 2; HF.Kept[0].Level = 3; HT.Kept[0].Level = 4; HE.Kept[0].Level = 5; HE.Kept[1].Level = 6; }",
+    " public static string HeldLists() => $\"{HB.Kept[0].Level} {HF.Kept[0].Level} {HT.Kept[0].Level} {HE.Kept[0].Level} {HE.Kept[1].Level}\";",
     "}"
   ],
   "returns": {},
@@ -84,95 +97,122 @@
     "BoxReplacedBesideClone": "4 7",
     "EntryInserted": "3 5 1",
     "EntryInsertedBesideClone": "3 5 7",
-    "PartEditedBesideClone": "4 7"
+    "PartEditedBesideClone": "4 7",
+    "HeldLists": "2 3 4 5 6"
   },
   "ids": {
     "Direct": {
-      "Kept": "4be570ed-6c05-56fb-9a61-1ee5a233f3e0",
-      "Kept.Level": "1670d930-88b6-5dbe-849c-6aebf3eb2bcb",
-      "Copy": "5da6aa1b-747c-53d3-8d77-eeced4b1a834",
-      "Copy.Level": "1354c3ab-a955-5f08-ac9e-537e624d0004"
+      "Kept": "264b09a8-defa-57f1-8938-833f14ccfb8e",
+      "Kept.Level": "d58d8702-c4c2-506e-a2ea-7c6aaec2b975",
+      "Copy": "e0d390b2-c6b4-549a-97de-796d86bc7001",
+      "Copy.Level": "69a8f2cb-d4b2-5e5f-81a3-6783c650a538"
     },
     "Listed": {
-      "Kept": "c0394044-5b9a-51ba-bea4-4a99201811c7",
-      "Kept.Level": "8489e5d5-35eb-5405-9280-ee0411b76b30",
-      "Copy": "d7c844ee-55b5-53f1-8525-be3025ca2ba2",
-      "Copy.Level": "934fdce6-2d2c-5380-9b12-c6e14ec0e39a"
+      "Kept": "00b88fff-19c9-5027-8ddf-e2588f47bcdb",
+      "Kept.Level": "d40e967d-0450-5b59-a214-b62212f16355",
+      "Copy": "ba3d06ad-ce49-5442-a968-f56718241756",
+      "Copy.Level": "61c75ceb-d135-513d-acab-796446807b2c"
     },
     "Same": {
-      "Kept": "d5e3e9e2-87b6-5f71-abf7-d4579237ea26",
-      "Kept.Level": "9f8312bb-a198-5636-898c-f1de11a70c97",
-      "Copy": "655817c9-075c-5d87-a9ac-e6b834d202e1",
-      "Copy.Level": "9757fca9-f080-5f1e-a0be-d21d7aeef18b"
+      "Kept": "8dbffdb7-d8fa-54ee-9190-f01f97247e4a",
+      "Kept.Level": "6a59df0b-723d-5c13-9eb2-b69573efa5dc",
+      "Copy": "46093262-e814-5714-8d62-24bfc901d403",
+      "Copy.Level": "89e29b54-94f7-5262-802d-9be38bd1cdf2"
     },
     "Built": {
-      "Kept": "0c26e1ee-97ee-55a0-b466-5dfa243ffc00",
-      "Kept.Level": "28883e3a-d472-5fdd-ab2b-2d5cb456012e",
-      "Copy": "5d83d076-d9a8-5dd3-a719-6b3b98596e8b",
-      "Copy.Level": "6badba75-2ce4-56e1-85cc-76cf08795578"
+      "Kept": "c0605256-1db3-5943-9bf1-166bb4b505cd",
+      "Kept.Level": "fe4ab9ce-246f-57cc-bdaa-e62fd1782c8b",
+      "Copy": "07a3165d-b9f9-506b-956e-4e4927496a47",
+      "Copy.Level": "7a7dbc53-e870-529a-af42-a82d46675900"
     },
     "Keyed": {
-      "Kept": "53db1955-eca0-50bc-8b6a-0fe435407518",
-      "Kept.Level": "bb814f5b-ba67-5c6d-8d38-5ca0bf9092df",
-      "Copy": "c41d1993-fd00-52e2-8b4c-63f03728cf05",
-      "Copy.Level": "2ac1cda6-1797-5af9-81e0-0e259f84c5ca"
+      "Kept": "be4a7ae0-f978-53d6-8163-fa39e3681d84",
+      "Kept.Level": "7b4df7cb-95ca-5e77-a38a-098c29513aac",
+      "Copy": "37c753e6-680e-594f-b2ee-f8ed460257df",
+      "Copy.Level": "7ccc840c-b84a-55ca-8529-cf1f168fce89"
     },
     "Boxed": {
-      "Kept.Rank": "ccab039c-2a21-5c90-8ac6-64ded05a55bb",
-      "Kept.Rank.Level": "185041c1-dfc9-5657-9e5d-d6cea7623f73",
-      "Copy": "df81c665-e3b6-5df3-b975-dc3488cd130e",
-      "Copy.Rank": "50665ab5-f29f-54a5-a665-e94a6fdc58a9",
-      "Copy.Rank.Level": "4be9f461-97b5-55d2-b097-f6643e2c6244"
+      "Kept.Rank": "6e870a32-264d-5fdc-b99c-5f6b7471a0fc",
+      "Kept.Rank.Level": "410f318e-552e-570c-920b-2ad5b0b1a51f",
+      "Copy": "0ad67dc1-9404-537c-b5db-75663c431b8d",
+      "Copy.Rank": "b88021e2-739e-51c7-9d04-2a865c8250c8",
+      "Copy.Rank.Level": "2b632408-28aa-5c7c-91eb-c43d41ce7400"
     },
     "Nested": {
-      "Kept.Ranks.0": "30fc1fd7-4b00-54b7-b3c9-9f15c1e049f1",
-      "Kept.Ranks.0.Level": "813fb36e-a6a9-588e-b681-7268c6696595",
-      "Copy": "661727b9-969b-5e44-b16c-7b0d54d9276f",
-      "Copy.Level": "ede72ab6-87ae-562d-b609-3c81bdbf22bc"
+      "Kept.Ranks.0": "4c49432a-3823-5f1f-80f6-096602b639e4",
+      "Kept.Ranks.0.Level": "2fcf9b1d-5894-5110-859e-471b23ee7451",
+      "Copy": "89a24ef2-87c1-58b6-bc63-e573392640c4",
+      "Copy.Level": "4e8988b6-681d-5b36-9467-8f43e56af7b2"
     },
     "Held": {
-      "Kept.0": "158c97a4-7aba-58e2-a5dd-c2afb41f9ef0",
-      "Kept.0.Level": "c1dbcb54-3ce4-5042-88e6-e0c224279c1a",
-      "Copy": "4914784d-c9ab-5789-bc78-68c29dbacb96",
-      "Copy.Level": "4ed69657-b306-57c2-bb63-fd481f580e35"
+      "Kept.0": "a76d854f-f7c5-5cbe-8a30-3aa87c882bd9",
+      "Kept.0.Level": "ff9d88bf-b10c-5502-83d2-cc648ee3397c",
+      "Copy": "182a1818-4061-57f2-9397-24252df0bf9e",
+      "Copy.Level": "f393cc69-1285-5801-9a40-4e1bea793b5d"
     },
     "Paired": {
-      "Kept.0": "a7c47070-1f89-56d6-b3a5-a2c0732386cf",
-      "Kept.0.Level": "aa51ddeb-50d3-52f9-9bd8-c31b89ce0971",
-      "Copy": "7a4973b0-9a08-5874-b2aa-cc3c72b69270",
-      "Copy.Level": "fd95da1d-db28-52ed-b5f0-7b0844f8073c"
+      "Kept.0": "b7b7ed3d-79f8-5d64-a945-4aff294e2f98",
+      "Kept.0.Level": "2344a711-2ae3-593b-b70f-ffb711ccf7ae",
+      "Copy": "1012cad7-f616-5f52-8a4d-4ea866e33254",
+      "Copy.Level": "35cffc4d-ba3d-5468-935b-b949196f67ee"
     },
     "Passed": {
-      "Kept.Rank": "19a069cb-cafa-5e22-8c2d-e33d60675692",
-      "Kept.Rank.Level": "73291d6b-f068-545f-a4dd-2cf18c3de6a1",
-      "Copy": "a5746c8f-dabe-5c1e-b79c-ed8650a6e0ef",
-      "Copy.Level": "0c4517cf-c10e-5458-aca6-c3cd433af0bd"
+      "Kept.Rank": "85413d75-90d0-5ea4-91e0-2ddd4a7b8144",
+      "Kept.Rank.Level": "9aa1aece-060d-5891-a159-5cfa60082c8d",
+      "Copy": "c80ffd72-8697-5894-9070-160154e28bf7",
+      "Copy.Level": "a20c7380-b9ba-5bf9-bbc1-fd00da9ba17e"
     },
     "PassedClone": {
-      "Kept.Rank": "dd92a389-74bb-52b1-ba92-75cf73484c29",
-      "Kept.Rank.Level": "3ea22ed2-129f-58e7-af1f-20bd4dd79b43",
-      "Copy": "695ed48a-e446-5575-9135-ec99dac37cae",
-      "Copy.Level": "9ea9be0b-66af-5ac1-b1ed-31b6c534b70b"
+      "Kept.Rank": "1587f7f0-45d7-58c1-a254-47409de74ad0",
+      "Kept.Rank.Level": "b806382d-3f59-5410-b4a2-c844a1761033",
+      "Copy": "3a5f06c6-d8d9-5269-b75d-b88762446c61",
+      "Copy.Level": "934fdce6-2d2c-5380-9b12-c6e14ec0e39a"
     },
     "Tagged": {
       "Kept": "5d0c7a52-3f7e-4b1e-9a86-2f6f1f0c9e11",
       "Kept.Level": "3a14c6db-64d3-5f47-84b7-943db3fd5bdb",
-      "Copy": "82708487-03e3-5d35-ab41-73e4c3f9f656",
-      "Copy.Level": "8436e002-40e8-5744-9b36-c326afb2bf33"
+      "Copy": "63c90dc3-d9f0-5e3b-be00-3769e6dab56b",
+      "Copy.Level": "d479bbb6-fc24-5a37-8afc-9c290594de83"
     },
     "Entries": {
-      "Kept.0": "5f6c2a0f-7c9d-564e-824f-cdd1747530bd",
-      "Kept.0.Level": "16d0f299-1009-5721-9f34-fb9654965c6c",
-      "Kept.1": "fe7080a7-15bf-5d45-bae9-7756dad65a3f",
-      "Kept.1.Level": "43dbc6f6-37fc-5920-9ca5-5f381b3697bc",
-      "Copy": "5647127c-abb8-58bf-9d71-dbf1468b0b0e",
-      "Copy.Level": "e1c90b5a-213b-53ff-b2e9-b3fc88e84895"
+      "Kept.0": "830cff2b-da2e-584e-9cbd-baf2a5feea5f",
+      "Kept.0.Level": "8ba048aa-9500-5c00-b895-bb0d483fb3ce",
+      "Kept.1": "a0e96912-57f6-5daf-a574-a51f43a3f42b",
+      "Kept.1.Level": "9fbe701e-f9c5-5aff-9468-52b936544661",
+      "Copy": "dc2c96b5-6349-5425-a1af-bb1323bb62a1",
+      "Copy.Level": "70b48a06-7c71-5d6d-85ea-79aa8823fa7f"
     },
     "Part": {
-      "Kept.Rank": "68faa30a-773d-535d-9bf6-81b1f8a9fb3b",
-      "Kept.Rank.Level": "4fd4364a-4cc3-5c26-a1b8-04b3a69f348b",
-      "Copy": "aecfb9c1-bc94-5ed4-a2dd-05dec3443d91",
-      "Copy.Level": "4c86d19b-2e54-5b9a-ace0-db3407003742"
+      "Kept.Rank": "0c685312-4794-5000-9267-02080ec76b56",
+      "Kept.Rank.Level": "e2de09a7-bf46-5eea-87a3-b7c32a222dde",
+      "Copy": "45cb0447-9ee7-5c9b-9c7b-e1a123288f8f",
+      "Copy.Level": "7d53dffd-4e19-5a0c-8e46-f3949921b27e"
+    },
+    "Unkept": {
+      "Kept": "c0d46895-3b37-5a7e-b0e4-5870c286e5b0",
+      "Copy": "edbde3ff-8a31-5a42-b06a-1eeec0db5795",
+      "Copy.Level": "cf3a7c65-20e0-574b-a30f-6eb1bac9813c"
+    },
+    "HeldInBody": {
+      "Kept": "f1c5a777-2d43-5bde-bbb9-7eb1616063f2",
+      "Kept.0": "43f14fcc-aa36-5c86-bfc7-686012f4a8ee",
+      "Kept.0.Level": "6845a944-d6b4-53a8-853b-6deb917a2a75"
+    },
+    "HeldFromField": {
+      "Kept": "00ed6588-fa84-57ae-9aa6-c16a352d1924",
+      "Kept.0": "e8e29ffd-bda4-5ea3-9f80-001a9e60f232",
+      "Kept.0.Level": "aa51ddeb-50d3-52f9-9bd8-c31b89ce0971"
+    },
+    "HeldFromTuple": {
+      "Kept": "557ed55b-0a64-5036-89ec-f5e37e1a07a1",
+      "Kept.0": "eb04b49f-4a50-550a-a89e-43e0bf7af7d5",
+      "Kept.0.Level": "1d57d41d-52ab-57ed-bef3-53daab7c6405"
+    },
+    "Extended": {
+      "Kept.0": "5a4de378-eb7d-57ca-8646-f39d4198523e",
+      "Kept.0.Level": "09fba88a-2ed8-5bb8-8fbb-5bee8d83de6e",
+      "Kept.1": "3113f45c-1054-5791-b542-26ca6c453299",
+      "Kept.1.Level": "a6750beb-c346-55d5-94ad-7a0e25eba962"
     }
   }
 }
