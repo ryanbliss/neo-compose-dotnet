@@ -7,6 +7,7 @@
 - Values saved on a row that `Clone()` copies in a constructor, as in `Kits.Add(Kits[0].Clone())`, or in a class default are kept after the save is loaded again. The clone's fields got new ids on every launch, which lost them.
 - A field that a variant overrides keeps the id its class default gives it, as in the CLI. It used to get one of its own.
 - Assigning a scalar to a field of a copied object no longer drops the row the field was copied from.
+- A project loads when a constructor argument fills an unordered list field, as in `class Squad(List<Rank> men)` with `Men = men`. Loading used to fail with "already belongs to unordered list".
 - Requires `@neocompose/cli` 0.123.0 or later, which exports listener paths with the same ids.
 
 ## [0.105.1] - 2026-12-23

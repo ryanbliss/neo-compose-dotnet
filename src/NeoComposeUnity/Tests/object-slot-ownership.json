@@ -127,6 +127,8 @@
     "public static int EditedDictionaryInTupleCounted(){ Dictionary<string,int> l={\"x\":1}; Temp.Items.Add(0); Temp.Items[0]=((object)l,1); l[\"y\"]=2; return ((Dictionary<string,int>)(((object,int))Temp.Items[0]).Item1).Count; }",
     "public static int GrowingDictionaryCountedThroughCasts(){ Dictionary<string,int> l={\"x\":1}; object o=l; var q=((object)l,1); Temp.Items.Add(0); Temp.Items[0]=o; int total=0; for(int i=0;i<100;i++){ l[$\"k{i}\"]=i; total+=((Dictionary<string,int>)o).Count+((Dictionary<string,int>)q.Item1).Count; } return total; }",
     "public static int RefuseListAssignedAndAdded(){ List<int> l=[1]; Saved.Items.Add(0); Saved.Items[0]=l; Saved.Items.Add(l); return 1; }",
+    "public static int MovedTupleElement(){ List<int> a=[1]; List<int> b=[2]; List<int> c=[3]; Saved.Held=(a,b); Saved.Held=(c,a); a.Add(9); var h=((List<int>,List<int>))Saved.Held; return h.Item2.Count*100+h.Item1.Count*10+b.Count; }",
+    "public static int SwappedTupleElements(){ List<int> a=[1]; List<int> b=[2]; Saved.Held=(a,b); Saved.Held=(b,a); a.Add(9); var h=((List<int>,List<int>))Saved.Held; return h.Item2.Count*100+h.Item1.Count*10+b.Count; }",
     "}"
   ],
   "returns": {
@@ -180,7 +182,9 @@
     "ReplacedDictionaryOfTupleStoredAgain": 33,
     "ReplacedTupleOfTupleStoredAgain": 33,
     "EditedDictionaryInTupleCounted": 2,
-    "GrowingDictionaryCountedThroughCasts": 10300
+    "GrowingDictionaryCountedThroughCasts": 10300,
+    "MovedTupleElement": 211,
+    "SwappedTupleElements": 211
   },
   "refuses": {
     "DoubleOwner": "already owned",

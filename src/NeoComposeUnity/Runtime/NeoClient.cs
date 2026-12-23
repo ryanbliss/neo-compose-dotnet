@@ -4078,7 +4078,9 @@ namespace NeoCompose.Runtime
             MemberValue? row = plan.Resolve(ownership, valueId);
             if (row is null)
                 return;
-            if (containerId is not null && !string.IsNullOrEmpty(row.containerId) && row.containerId != containerId)
+            // A replayed constructor's stored argument already sits in its own list.
+            if (containerId is not null && !string.IsNullOrEmpty(row.containerId) && row.containerId != containerId
+                && !IsReferenceOwnedByReplayingVirtualInstance(ownership, valueId))
                 throw new InvalidOperationException($"Value '{valueId}' already belongs to unordered list '{row.containerId}', expected '{containerId}'.");
             if (row.mapKey != mapKey || (containerId is not null && row.containerId != containerId))
             {

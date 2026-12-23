@@ -60,11 +60,27 @@
     " public static string AddKey() { Dictionary<string,int> d = {\"a\":1,\"b\":2}; try { List<int> l = d.Select((k,v) => { d[\"c\"] = 3; d.Remove(\"c\"); return v; }); } catch(string m) { return m; } return \"\"; }",
     " public static string StoredChange() { Left.Ord = [[1]]; try { foreach (var x in Left.Ord) { Left.Ord.Add([2]); } } catch(string m) { return m; } return \"\"; }",
     " public static int StopEarly() { List<int> l = [1,2]; foreach (var x in l) { l.Clear(); break; } return l.Count; }",
+    " public static Squad Handed = new Squad([new Item(1), new Item(2)]);",
+    " public static Team HandedNested = new Team(new Squad([new Item(3), new Item(4)]));",
+    " public static Squad Kept = new Squad([new Item(1), new Item(2)]);",
+    " public static Team Swapped = new Team(new Squad([]));",
+    " public static Team Owned = new Team(new Squad([]));",
+    " public static string ArgumentDeclared() { return $\"{Shape(Handed.Items)} {Shape(HandedNested.Squad.Items)}\"; }",
+    " public static string ArgumentLocal() { Item item = new Item(1); Squad squad = new Squad([item, new Item(2)]); squad.Items.Add(new Item(5)); squad.Items.Remove(item); return Shape(squad.Items); }",
+    " public static int ArgumentScalars() { Counts counts = new Counts([4, 5]); int sum = 0; foreach (int n in counts.Ns) { sum += n; } return counts.Ns.Count * 100 + sum; }",
+    " public static bool ArgumentOwned() { Item item = new Item(1); Owned.Squad = new Squad([item]); try { Added.Add(item); } catch(string m) { return m.Contains(\"already owned\"); } return false; }",
+    " public static void ArgumentAddWrite() { foreach (Item item in Kept.Items) { if (item.N == 1) { Kept.Items.Remove(item); break; } } Kept.Items.Add(new Item(7)); }",
+    " public static string ArgumentAdd() { return Shape(Kept.Items); }",
+    " public static void ArgumentStoredWrite() { Swapped.Squad = new Squad([new Item(8), new Item(9)]); }",
+    " public static string ArgumentStored() { return Shape(Swapped.Squad.Items); }",
     "}",
     "class Bags { public List<List<int>> Ord = []; public Dictionary<string,List<int>> Dict = {}; @settings(kind: .Unordered) public List<List<List<int>>> Nested = []; public List<Item> Items = []; public Dictionary<string,Item> Map = {}; public Set<int> Numbers = []; public Dictionary<string,int> Values = {}; }",
     "class NestedSub(int k) { public int K = k; }",
     "class NestedItem(int n) { public int N = n; public NestedSub S = new NestedSub(n * 100); }",
-    "class NestedHolder { @settings(kind: .Unordered) public List<NestedItem> Items = [new NestedItem(1), new NestedItem(2)]; }"
+    "class NestedHolder { @settings(kind: .Unordered) public List<NestedItem> Items = [new NestedItem(1), new NestedItem(2)]; }",
+    "class Squad(List<Item> items) { @settings(kind: .Unordered) public List<Item> Items = items; }",
+    "class Team(Squad squad) { public Squad Squad = squad; }",
+    "class Counts(List<int> ns) { @settings(kind: .Unordered) public List<int> Ns = ns; }"
   ],
   "returns": {
     "Declared": "2:3",
@@ -84,7 +100,11 @@
     "StopEarly": 0,
     "WriteLast": "Collection was modified; enumeration operation may not execute.",
     "AddKey": "Collection was modified; enumeration operation may not execute.",
-    "StoredChange": "Collection was modified; enumeration operation may not execute."
+    "StoredChange": "Collection was modified; enumeration operation may not execute.",
+    "ArgumentDeclared": "2:3 2:7",
+    "ArgumentLocal": "2:7",
+    "ArgumentScalars": 209,
+    "ArgumentOwned": true
   },
   "persists": {
     "EmptyAdd": "1:7",
@@ -97,6 +117,8 @@
     "FieldAdd": "3:6",
     "FieldRemove": "1:2",
     "EditThenAdd": 422,
-    "ReplaceSaved": "234298"
+    "ReplaceSaved": "234298",
+    "ArgumentAdd": "2:9",
+    "ArgumentStored": "2:17"
   }
 }
