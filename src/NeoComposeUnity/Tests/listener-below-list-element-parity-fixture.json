@@ -13,6 +13,7 @@
     " public static string ReadLog() => Log;",
     "}"
   ],
+  "returns": {},
   "listener": {
     "member": "7b2856a4-ea87-4fbe-aae2-d2cc29283cfd",
     "owner": "dc2475f5-1714-5ed0-97bd-bcd8b82bb257",
