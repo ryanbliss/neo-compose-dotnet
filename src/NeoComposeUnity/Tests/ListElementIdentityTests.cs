@@ -145,13 +145,37 @@ namespace NeoCompose.Tests
             string export = File.ReadAllText(Root + "cloned-argument-identity-parity-export.json");
             using NeoClient client = Open(export);
             Invoke(client, "PairsWrite");
-            string saved = client.SerializeSaveData();
-            foreach (JProperty pair in ((JObject)fixture["levelIds"]!).Properties())
-                foreach (JProperty held in ((JObject)pair.Value).Properties())
-                    StringAssert.Contains($"\"{held.Value.Value<string>()}\"", saved, held.Path);
-
-            using NeoClient reopened = Open(export, saved);
+            using NeoClient reopened = Open(export, client.SerializeSaveData());
             Assert.That(Invoke(reopened, "Pairs"), Is.EqualTo(fixture["persists"]!.Value<string>("Pairs")));
+        }
+
+        [Test]
+        public void AnArgumentAndItsCloneHaveTheWebsIds()
+        {
+            JObject fixture = JObject.Parse(File.ReadAllText(Root + "cloned-argument-identity-parity-fixture.json"));
+            using NeoClient client = Open(File.ReadAllText(Root + "cloned-argument-identity-parity-export.json"));
+            ProjectData project = client.ProjectDataForRuntime;
+            foreach (JProperty pair in ((JObject)fixture["ids"]!).Properties())
+            {
+                string classId = project.classes.Values.Single(type => type.name == pair.Name).id;
+                string root = project.values.Values.First(row => row is ObjectMemberValue instance && instance.classId == classId).id;
+                foreach (JProperty place in ((JObject)pair.Value).Properties())
+                    Assert.That(place.Name.Split('.').Aggregate(root, ChildId), Is.EqualTo(place.Value.Value<string>()), place.Path);
+            }
+
+            string ChildId(string owner, string key)
+            {
+                switch (client.ResolveValueRow(owner))
+                {
+                    case ArrayMemberValue list:
+                        return list.value![int.Parse(key)];
+                    case ObjectMemberValue row when row.value!.TryGetValue(key, out string? stored):
+                        return stored;
+                    default:
+                        Assert.IsTrue(client.TryGetVirtualClassChildValueId(owner, key, out string? child), $"{owner}.{key}");
+                        return child!;
+                }
+            }
         }
 
         // The web names an overridden field by its default too.
