@@ -382,7 +382,7 @@ namespace NeoCompose.Runtime
         private string InterpolateTextNodeText(DialogueTextNodeModel node)
         {
             string template = client.Localization.ResolveTextTemplate(node.text);
-            string interpolated = NeoTextInterpolator.InterpolateDialogue(
+            return NeoTextInterpolator.InterpolateDialogue(
                 client,
                 template,
                 node.text,
@@ -390,7 +390,6 @@ namespace NeoCompose.Runtime
                 memoryStore,
                 "text node",
                 node.id);
-            return client.Localization.FormatResolvedText(interpolated);
         }
 
         private string InterpolateOptionText(
@@ -402,7 +401,7 @@ namespace NeoCompose.Runtime
             {
                 Context.OptionId = optionModel.id;
                 string template = client.Localization.ResolveTextTemplate(optionModel.text);
-                string interpolated = NeoTextInterpolator.InterpolateDialogue(
+                return NeoTextInterpolator.InterpolateDialogue(
                     client,
                     template,
                     optionModel.text,
@@ -411,7 +410,6 @@ namespace NeoCompose.Runtime
                     "text option",
                     textNodeId,
                     optionModel.id);
-                return client.Localization.FormatResolvedText(interpolated);
             }
             finally
             {

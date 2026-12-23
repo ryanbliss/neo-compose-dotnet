@@ -23,8 +23,9 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// The localized template with the member's text variables filled
-        /// in, or the literal value, without formatting.
-        /// Supply arguments with <see cref="NeoLocalization.FormatResolvedText"/>.
+        /// in, or the literal value. A leading ICU binding supplies named
+        /// format arguments. Templates without bindings keep their placeholders
+        /// for <see cref="NeoLocalization.FormatResolvedText"/>.
         /// </summary>
         public string? Text => ResolveText(value);
 

@@ -7,7 +7,9 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
@@ -36,19 +38,19 @@ namespace NeoCompose.Runtime
         {
             if (string.IsNullOrEmpty(text) || text.IndexOf(VariableTokenPrefix, StringComparison.Ordinal) < 0)
             {
-                return text;
+                return client.Localization.FormatResolvedText(text);
             }
 
             if (optionId != null)
                 ownerId = $"{ownerId}/{optionId}";
             NeoTextTemplate template = Template(client, text, textId, ownerKind, ownerId);
             if (template.variables.Length == 0)
-                return text;
+                return client.Localization.FormatResolvedText(text);
             // One context serves every variable of this read.
             NSGetterEvaluator.Context ctx = NeoDialogueConditionEvaluator.RentContext(client, dialogueContext, memoryStore);
             string result = Fill(client, template, textId, null, ctx, ownerKind, ownerId);
             client.ReturnDirectFunctionContext(ctx, result);
-            return result;
+            return template.arguments == null ? client.Localization.FormatResolvedText(result) : result;
         }
 
         /// <summary>
@@ -132,7 +134,7 @@ namespace NeoCompose.Runtime
             if (!memos.TryGetValue(textId, out NeoTextMemo? memo) || (!plain && !ReferenceEquals(memo.template.source, text)))
             {
                 // A failed parse keeps nothing, so every read reports it.
-                var template = Parse(text, textId, table, "member", member.name);
+                var template = Parse(text, textId, table, "member", member.name, !plain);
                 memos[textId] = memo = new NeoTextMemo(textId, table, template);
             }
             memo.revision = localization.Revision;
@@ -276,7 +278,20 @@ namespace NeoCompose.Runtime
                 string[] literals = template.literals;
                 TextVariable[] variables = template.variables;
                 string text;
-                if (variables.Length != 1)
+                if (template.arguments is { } arguments)
+                {
+                    var values = new Dictionary<string, object?>(variables.Length, StringComparer.Ordinal);
+                    for (int i = 0; i < variables.Length; i++)
+                    {
+                        evaluating = variables[i];
+                        object? value = Evaluate(evaluating, ctx, frame);
+                        string display = value as string ?? Text(value, evaluating, textId, ownerKind, ownerId);
+                        values.Add(arguments.names[i], i < arguments.namedCount ? ArgumentValue(evaluating, display) : display);
+                        evaluating = null;
+                    }
+                    text = client.Localization.FormatNamedText(textId, arguments.format, values);
+                }
+                else if (variables.Length != 1)
                     text = Concat(template, ctx, textId, ownerKind, ownerId, frame, ref evaluating);
                 else
                 {
@@ -347,6 +362,25 @@ namespace NeoCompose.Runtime
                 Array.Clear(values, 0, variables.Length);
                 ArrayPool<string>.Shared.Return(values);
             }
+        }
+
+        // Text getters return invariant display strings. Only the compiler's
+        // numeric source types opt into number and plural formatting. Strings
+        // such as postal codes must keep their leading zeroes.
+        private static object ArgumentValue(TextVariable variable, string display)
+        {
+            if (variable.typeInfo is PrimitiveTypeInfo type)
+            {
+                if (display.Length == 0 && type.type is MemberKind.Int or MemberKind.Float or MemberKind.Decimal)
+                    return 0;
+                if (type.type == MemberKind.Decimal && decimal.TryParse(display, NumberStyles.Float, CultureInfo.InvariantCulture, out var amount))
+                    return amount;
+                if (type.type == MemberKind.Int && int.TryParse(display, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integer))
+                    return integer;
+                if (type.type == MemberKind.Float && float.TryParse(display, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+                    return number;
+            }
+            return display;
         }
 
         // The body binds its handlers in the read's frame, or on a context
@@ -426,7 +460,7 @@ namespace NeoCompose.Runtime
             string? textId,
             TextVariableTable? variables,
             string ownerKind,
-            string ownerId)
+            string ownerId, bool localized = true)
         {
             var literals = new List<string>();
             var slots = new List<TextVariable>();
@@ -452,7 +486,16 @@ namespace NeoCompose.Runtime
             literals.Add(text.Substring(literalStart));
             string[] runs = literals.ToArray();
             TextVariable[] read = slots.ToArray();
-            return new NeoTextTemplate(text, runs, read, variables is null ? null : Join(runs, read, variables));
+            NeoTextArguments? arguments;
+            try
+            {
+                arguments = localized ? NeoTextArguments.Parse(text, read) : null;
+            }
+            catch (FormatException error)
+            {
+                throw Named(new NSGetterRuntimeError($"Text '{textId}' on {ownerKind} '{ownerId}': {error.Message}"));
+            }
+            return new NeoTextTemplate(text, runs, read, variables is null || arguments != null ? null : Join(runs, read, variables), arguments);
         }
 
         /// <summary>
@@ -1064,6 +1107,85 @@ namespace NeoCompose.Runtime
             this.rowId == rowId && this.ownerId == ownerId && this.ownerOwnership == ownerOwnership;
     }
 
+    /// <summary>
+    /// A localized template opts into named arguments with one or more
+    /// leading [icu:name={{neo-var:id}}] declarations. Ordinary holes in
+    /// its body are data too, so their values cannot inject format syntax.
+    /// </summary>
+    internal sealed class NeoTextArguments
+    {
+        private const string Prefix = "[icu:";
+        private const string Token = "{{neo-var:";
+        internal readonly string[] names;
+        internal readonly int namedCount;
+        internal readonly string format;
+
+        private NeoTextArguments(string[] names, int namedCount, string format)
+        {
+            this.names = names;
+            this.namedCount = namedCount;
+            this.format = format;
+        }
+
+        internal static NeoTextArguments? Parse(string source, TextVariable[] variables)
+        {
+            int slots = variables.Length;
+            if (!source.StartsWith(Prefix, StringComparison.Ordinal) || slots == 0)
+                return null;
+            var names = new string[slots];
+            int cursor = ReadDeclarations(source, names, out int count);
+            if (cursor == 0)
+                return null;
+            for (int i = 0; i < count; ++i)
+                if (variables[i].typeInfo is EnumTypeInfo or LookupTypeInfo { entryTypeInfo: EnumTypeInfo })
+                    throw new FormatException($"Use .ToString() for ICU argument '{names[i]}' to select by enum name across translations.");
+            if (count == slots)
+                return new NeoTextArguments(names, slots, source.Substring(cursor));
+            var body = new StringBuilder();
+            for (int i = count; i < slots; i++)
+            {
+                int start = source.IndexOf(Token, cursor, StringComparison.Ordinal);
+                body.Append(source, cursor, start - cursor);
+                names[i] = "__neo" + i.ToString(CultureInfo.InvariantCulture);
+                body.Append('{').Append(names[i]).Append('}');
+                cursor = source.IndexOf("}}", start + Token.Length, StringComparison.Ordinal) + 2;
+            }
+            return new NeoTextArguments(names, count, body.Append(source, cursor, source.Length - cursor).ToString());
+        }
+
+        internal static int ReadDeclarations(string source) => ReadDeclarations(source, null, out _);
+
+        private static int ReadDeclarations(string source, string[]? names, out int index)
+        {
+            int cursor = 0;
+            index = 0;
+            HashSet<string>? seen = null;
+            while (source.AsSpan(cursor).StartsWith(Prefix.AsSpan(), StringComparison.Ordinal))
+            {
+                int start = cursor + Prefix.Length;
+                int end = start;
+                while (end < source.Length && (source[end] is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or '_' ||
+                    (end > start && source[end] is >= '0' and <= '9')))
+                    end++;
+                if (end == start || !source.AsSpan(end).StartsWith(("=" + Token).AsSpan(), StringComparison.Ordinal))
+                    break;
+                int id = end + 1 + Token.Length;
+                int close = source.IndexOf('}', id);
+                if (close <= id || !source.AsSpan(close).StartsWith("}}]".AsSpan(), StringComparison.Ordinal))
+                    break;
+                if (names != null)
+                {
+                    string name = source.Substring(start, end - start);
+                    if (name.StartsWith("__neo", StringComparison.Ordinal) || !(seen ??= new HashSet<string>(StringComparer.Ordinal)).Add(name))
+                        throw new FormatException($"Invalid or duplicate ICU argument '{name}'.");
+                    names[index++] = name;
+                }
+                cursor = close + 3;
+            }
+            return cursor;
+        }
+    }
+
     /// <summary>A text's literal runs around its variables: <c>literals.Length == variables.Length + 1</c>.</summary>
     internal sealed class NeoTextTemplate
     {
@@ -1073,8 +1195,11 @@ namespace NeoCompose.Runtime
         // The whole text as one getter body, or null when its variables run each alone.
         internal readonly FunctionWithReturnType? joined;
 
-        internal NeoTextTemplate(string source, string[] literals, TextVariable[] variables, FunctionWithReturnType? joined)
+        internal readonly NeoTextArguments? arguments;
+
+        internal NeoTextTemplate(string source, string[] literals, TextVariable[] variables, FunctionWithReturnType? joined, NeoTextArguments? arguments)
         {
+            this.arguments = arguments;
             this.source = source;
             this.literals = literals;
             this.variables = variables;

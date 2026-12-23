@@ -151,9 +151,9 @@ namespace NeoCompose.Runtime
             string? textId,
             IReadOnlyDictionary<string, object?>? arguments = null)
         {
-            if (TryResolveTextTemplate(textId, out var template))
+            if (TryResolveTextTemplate(textId, out var template, out var locale))
             {
-                return FormatResolvedText(template, arguments);
+                return FormatResolvedText(template, arguments, locale);
             }
             return textId ?? "";
         }
@@ -163,9 +163,9 @@ namespace NeoCompose.Runtime
             out string value,
             IReadOnlyDictionary<string, object?>? arguments = null)
         {
-            if (TryResolveTextTemplate(textId, out var template))
+            if (TryResolveTextTemplate(textId, out var template, out var locale))
             {
-                value = FormatResolvedText(template, arguments);
+                value = FormatResolvedText(template, arguments, locale);
                 return true;
             }
             value = textId ?? "";
@@ -193,8 +193,12 @@ namespace NeoCompose.Runtime
                 : textId ?? "";
         }
 
-        public bool TryResolveTextTemplate(string? textId, out string value)
+        public bool TryResolveTextTemplate(string? textId, out string value) =>
+            TryResolveTextTemplate(textId, out value, out _);
+
+        private bool TryResolveTextTemplate(string? textId, out string value, out string locale)
         {
+            locale = CurrentLocale;
             value = textId ?? "";
             if (string.IsNullOrEmpty(textId))
                 return false;
@@ -210,6 +214,7 @@ namespace NeoCompose.Runtime
                 if (candidate == null)
                     continue;
 
+                locale = chain[i];
                 value = candidate;
                 return true;
             }
@@ -224,8 +229,12 @@ namespace NeoCompose.Runtime
         public string FormatResolvedText(
             string template,
             IReadOnlyDictionary<string, object?>? arguments = null)
+            => FormatResolvedText(template, arguments, CurrentLocale);
+
+        private string FormatResolvedText(string template, IReadOnlyDictionary<string, object?>? arguments, string locale)
         {
-            return FormatText("<resolved>", CurrentLocale, template, arguments);
+            int start = arguments == null ? 0 : NeoTextArguments.ReadDeclarations(template);
+            return FormatText("<resolved>", locale, template.Substring(start), arguments, start > 0);
         }
 
         internal bool TryAddLoadedLocale(ProjectLocalizationLocaleFile? file)
@@ -334,14 +343,24 @@ namespace NeoCompose.Runtime
             return TryAddLoadedLocale(file) ? file : null;
         }
 
+        internal string FormatNamedText(string? textId, string template, IReadOnlyDictionary<string, object?> arguments)
+        {
+            // SmartFormat plural branches are positional. A fallback text
+            // needs the culture the exporter used to order those branches.
+            TryResolveTextTemplate(textId, out _, out var locale);
+            return FormatText(textId ?? "<resolved>", locale, template, arguments, true);
+        }
+
         private string FormatText(
             string textId,
             string locale,
             string template,
-            IReadOnlyDictionary<string, object?>? arguments)
+            IReadOnlyDictionary<string, object?>? arguments, bool localized)
         {
             try
             {
+                if (localized && arguments != null && formatter is NeoSmartFormatLocalizationFormatter smart)
+                    return smart.FormatLocalized(locale, template, arguments);
                 return formatter.Format(template, arguments);
             }
             catch (System.Exception ex)
