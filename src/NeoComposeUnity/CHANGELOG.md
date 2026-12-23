@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.105.0] - 2026-12-23
+
+- Dialogue groups below a lookup now match the exact ordered set of records. Generated methods take one typed argument per lookup. Direct requests use the stored bindings, and queued lines retain the selected records.
+- Each inherited condition runs with its own lookup record. Dialogue triggers use the innermost record and keep the dialogue's primary independent.
+- Actions can request a dialogue or group using the existing FIFO queue. A synchronous chain can start each dialogue up to 16 times per turn. Further requests for that ID return false and log one warning. Waiting for player input resets the count.
+
 ## [0.104.0] - 2026-12-23
 
 - Dialogue groups stop at the first match for `CanTrigger()`. Ranked requests reuse the priority order of unconditional dialogues and still check inherited conditions, visits and recency each time.

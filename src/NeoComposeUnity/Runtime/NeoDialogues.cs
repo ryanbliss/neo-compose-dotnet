@@ -26,6 +26,9 @@ namespace NeoCompose.Runtime
         private readonly HashSet<string> requestedIds = new(StringComparer.Ordinal);
         private NeoDialogueRequest? running;
         private NeoDialogueRequest? ended;
+        private const int MaxStartsPerTurn = 16;
+        private readonly Dictionary<string, int> starts = new(StringComparer.Ordinal);
+        private string? turnSource;
         private bool runningTurn;
         private bool warnedNoPresenter;
 
@@ -122,6 +125,24 @@ namespace NeoCompose.Runtime
             internal TriggerEntry[]? finalists;
         }
 
+        // A branch exists only for an authored prefix. Rankings and dynamic
+        // checks belong to the complete key, never to intermediate records.
+        private sealed class RouteBranch
+        {
+            internal Dictionary<string, RouteBranch>? children;
+            internal TriggerGroup? bucket;
+
+            internal RouteBranch Add(string key)
+            {
+                children ??= new(StringComparer.Ordinal);
+                if (!children.TryGetValue(key, out var next))
+                    children.Add(key, next = new());
+                return next;
+            }
+        }
+
+        private readonly RouteBranch routes = new();
+
         private void IndexTriggers()
         {
             foreach (var entry in client.dialogues)
@@ -130,9 +151,27 @@ namespace NeoCompose.Runtime
                 var settings = dialogue.triggerNode?.dialogueGroupSettings;
                 if (string.IsNullOrEmpty(settings?.dialogueGroupId))
                     continue;
-                var key = (settings.dialogueGroupId, settings.lookupValueId);
-                if (!dialoguesByTrigger.TryGetValue(key, out var group))
-                    dialoguesByTrigger.Add(key, group = new());
+                TriggerGroup group;
+                if (settings.route is { } route)
+                {
+                    var chain = GetGroupChain(settings.dialogueGroupId);
+                    if (RouteError(chain, settings, route) is { } error)
+                    {
+                        logger.LogWarning($"Dialogue '{dialogue.id}': {error}");
+                        continue;
+                    }
+                    var branch = routes.Add(settings.dialogueGroupId);
+                    foreach (var binding in route)
+                        branch = branch.Add(binding.valueId);
+                    group = branch.bucket ??= new();
+                }
+                else
+                {
+                    var key = (settings.dialogueGroupId, settings.lookupValueId);
+                    if (!dialoguesByTrigger.TryGetValue(key, out var found))
+                        dialoguesByTrigger.Add(key, found = new());
+                    group = found;
+                }
                 group.entries.Add(new TriggerEntry(entry.Key, dialogue));
                 if (dialogue.triggerNode!.conditions is { Length: > 0 }
                     || dialogue.triggerNode.occurrenceLimitSettings != null)
@@ -191,7 +230,7 @@ namespace NeoCompose.Runtime
             if (!client.dialogues.TryGetValue(dialogueId, out data))
                 return false;
 
-            var validationError = ValidateBody(data) ?? ValidateDirectLookup(data, out trigger);
+            var validationError = ValidateBody(data);
             if (validationError != null)
             {
                 error = validationError;
@@ -200,10 +239,16 @@ namespace NeoCompose.Runtime
 
             var groupId = data.triggerNode?.dialogueGroupSettings?.dialogueGroupId;
             var chain = GetGroupChain(groupId);
+            if (!string.IsNullOrEmpty(groupId) && chain.Length == 0)
+            {
+                error = new InvalidOperationException($"Dialogue '{dialogueId}' has an invalid group path '{groupId}'.");
+                return false;
+            }
             NeoDialogueContext? context = null;
             try
             {
-                if (!EvaluateGroupConditions(chain, groupId, trigger, data, ref context))
+                error = ValidateDirectLookup(data, chain, out trigger, out var records);
+                if (error != null || !EvaluateGroupConditions(chain, groupId, trigger, data, ref context, records))
                     return false;
                 return PassesOccurrenceLimit(data) && PassesConditions(data, trigger, context);
             }
@@ -247,6 +292,49 @@ namespace NeoCompose.Runtime
             return TrySelectAndEnqueue(groupId, lookup, lookupValueId, onFinish);
         }
 
+        internal bool RequestRoute(string groupId, object?[] records, string?[]? ids, bool rank, Action? onFinish)
+        {
+            client.EnsureNotDisposed();
+            if (rank && !HasPresenter())
+                return false;
+            var chain = GetGroupChain(groupId);
+            if (chain.Length == 0 || !InheritsLookup(chain) || chain[^1] is Json.FolderDialogueGroup)
+                return false;
+            if (routes.children == null || !routes.children.TryGetValue(groupId, out var next))
+                next = null;
+            int slot = 0;
+            foreach (var group in chain)
+            {
+                if (group is not Json.LookupDialogueGroup)
+                    continue;
+                string? id = slot >= records.Length ? null : ids == null ? GetValueId(records[slot]) : ids[slot];
+                if (string.IsNullOrEmpty(id) || records[slot] == null || !client.TryGetValue(id!, out Json.MemberValue? _))
+                {
+                    if (rank)
+                        logger.LogWarning($"Dialogue group '{groupId}' requires a valid record for slot {slot + 1} ('{group.id}').");
+                    return false;
+                }
+                if (next?.children == null || !next.children.TryGetValue(id!, out next))
+                    next = null;
+                slot++;
+            }
+            if (slot != records.Length)
+            {
+                if (rank)
+                    logger.LogWarning($"Dialogue group '{groupId}' has no slot {slot + 1}.");
+                return false;
+            }
+            if (next?.bucket == null)
+                return false;
+            var trigger = records[^1];
+            bool selected = TrySelectGroupDialogue(groupId, trigger, null, rank, out var data, out var warnings,
+                records, next.bucket);
+            if (warnings != null)
+                foreach (var warning in warnings)
+                    logger.LogWarning(warning);
+            return selected && (!rank || Enqueue(data!, trigger, onFinish));
+        }
+
         private bool TrySelectAndEnqueue(
             string groupId,
             object? trigger,
@@ -282,6 +370,17 @@ namespace NeoCompose.Runtime
 
         private bool Enqueue(DialogueModel data, object? trigger, Action? onFinish)
         {
+            // Completed requests release their ID before the next callback. Bound
+            // automatic handoffs without limiting distinct dialogues or later clicks.
+            if (starts.TryGetValue(data.id, out int count) && count >= MaxStartsPerTurn)
+            {
+                if (count == MaxStartsPerTurn)
+                {
+                    starts[data.id] = count + 1;
+                    logger.LogWarning($"Dialogue '{turnSource}' cannot start '{data.id}' more than {MaxStartsPerTurn} times in one synchronous turn.");
+                }
+                return false;
+            }
             if (!requestedIds.Add(data.id))
                 return false;
             requests.Enqueue(new NeoDialogueRequest(this, data, trigger, onFinish));
@@ -307,6 +406,7 @@ namespace NeoCompose.Runtime
                 {
                     if (ended != null)
                     {
+                        turnSource = ended.data.id;
                         Action? onFinish = ended.onFinish;
                         ended = null;
                         RunOnFinish(onFinish);
@@ -319,6 +419,8 @@ namespace NeoCompose.Runtime
             }
             finally
             {
+                starts.Clear();
+                turnSource = null;
                 runningTurn = false;
             }
         }
@@ -333,6 +435,9 @@ namespace NeoCompose.Runtime
                 ClearRequests();
                 return;
             }
+            turnSource = request.data.id;
+            starts.TryGetValue(turnSource, out int count);
+            starts[turnSource] = count + 1;
             running = request;
             NeoDialogue? dialogue = null;
             try
@@ -400,12 +505,13 @@ namespace NeoCompose.Runtime
             string? lookupValueId,
             bool rank,
             out DialogueModel? selected,
-            out List<string>? warnings)
+            out List<string>? warnings,
+            object?[]? records = null, TriggerGroup? indexed = null)
         {
             selected = null;
             warnings = null;
             var chain = GetGroupChain(groupId);
-            if (chain.Length == 0)
+            if (chain.Length == 0 || chain[^1] is Json.FolderDialogueGroup || (records == null && InheritsLookup(chain)))
             {
                 if (rank)
                     logger.LogWarning($"Dialogue group '{groupId}' was not found.");
@@ -414,7 +520,7 @@ namespace NeoCompose.Runtime
             NeoDialogueContext? context = null;
             try
             {
-                if (!EvaluateGroupConditions(chain, groupId, trigger, null, ref context))
+                if (!EvaluateGroupConditions(chain, groupId, trigger, null, ref context, records))
                     return false;
             }
             catch (Exception ex)
@@ -424,7 +530,7 @@ namespace NeoCompose.Runtime
                 return false;
             }
 
-            if (!dialoguesByTrigger.TryGetValue((groupId, lookupValueId), out var indexed))
+            if (indexed == null && !dialoguesByTrigger.TryGetValue((groupId, lookupValueId), out indexed))
             {
                 if (rank)
                     logger.LogWarning(lookupValueId is null
@@ -633,11 +739,55 @@ namespace NeoCompose.Runtime
             return null;
         }
 
-        private Exception? ValidateDirectLookup(DialogueModel dialogue, out object? trigger)
+        private static bool InheritsLookup(DialogueGroupModel[] chain)
+        {
+            for (int i = 0; i + 1 < chain.Length; i++)
+                if (chain[i] is Json.LookupDialogueGroup)
+                    return true;
+            return false;
+        }
+
+        private static string? RouteError(DialogueGroupModel[] chain, Json.DialogueGroupSettings settings,
+            Json.DialogueRouteBinding[] route)
+        {
+            if (!InheritsLookup(chain) || chain[^1] is Json.FolderDialogueGroup || settings.lookupValueId != null)
+                return $"Invalid route encoding for group '{settings.dialogueGroupId}'.";
+            int slot = 0;
+            foreach (var group in chain)
+            {
+                if (group is not Json.LookupDialogueGroup)
+                    continue;
+                if (slot >= route.Length || route[slot]?.groupId != group.id || string.IsNullOrEmpty(route[slot].valueId))
+                    return $"Expected lookup group '{group.id}' at slot {slot + 1}.";
+                slot++;
+            }
+            return slot == route.Length ? null : $"Unexpected slot {slot + 1} for '{settings.dialogueGroupId}'.";
+        }
+
+        private Exception? ValidateDirectLookup(DialogueModel dialogue, DialogueGroupModel[] chain,
+            out object? trigger, out object?[]? records)
         {
             trigger = null;
+            records = null;
             var settings = dialogue.triggerNode!.dialogueGroupSettings;
             var groupId = settings?.dialogueGroupId;
+            if (settings?.route is { } route)
+            {
+                if (RouteError(chain, settings, route) is { } error)
+                    return new InvalidOperationException(error);
+                records = new object?[route.Length];
+                for (int i = 0; i < route.Length; i++)
+                {
+                    var binding = route[i];
+                    if (!client.TryGetValue(binding.valueId, out Json.MemberValue? _)
+                        || (records[i] = ResolveValue(binding.valueId)) == null)
+                        return new InvalidOperationException($"Invalid value '{binding.valueId}' for '{binding.groupId}' at slot {i + 1}.");
+                }
+                trigger = records[^1];
+                return null;
+            }
+            if (InheritsLookup(chain))
+                return new InvalidOperationException($"Missing route for group '{groupId}'.");
             if (groupId != null
                 && client.dialogueGroups.TryGetValue(groupId, out var group)
                 && group is NeoCompose.Runtime.Json.LookupDialogueGroup)
@@ -675,12 +825,25 @@ namespace NeoCompose.Runtime
             string? groupId,
             object? trigger,
             DialogueModel? data,
-            ref NeoDialogueContext? context)
+            ref NeoDialogueContext? context, object?[]? records)
         {
+            int slot = -1;
             foreach (var group in chain)
             {
+                if (group is Json.LookupDialogueGroup)
+                    slot++;
                 if (group.conditions is not { Length: > 0 })
                     continue;
+                if (records != null)
+                {
+                    var subject = records[Math.Max(0, slot)];
+                    var local = data != null ? CreateContext(data, subject)
+                        : new NeoDialogueContext("", groupId, subject, null, NeoDialogueContext.EmptyLinks);
+                    local.CurrentPrimary = subject;
+                    if (!NeoDialogueConditionEvaluator.EvaluateAll(client, group.conditions, local, memoryStore))
+                        return false;
+                    continue;
+                }
                 context ??= data != null ? CreateContext(data, trigger)
                     : new NeoDialogueContext("", groupId, trigger, null, NeoDialogueContext.EmptyLinks);
                 context.CurrentPrimary = trigger;
@@ -700,8 +863,9 @@ namespace NeoCompose.Runtime
             {
                 groupChains.Clear();
                 dialoguesByTrigger.Clear();
-                IndexTriggers();
+                routes.children?.Clear();
                 indexedSchema = client.SchemaResolution;
+                IndexTriggers();
             }
             if (groupChains.TryGetValue(groupId!, out var cached))
                 return cached;
@@ -715,7 +879,7 @@ namespace NeoCompose.Runtime
                 chain.Add(group);
                 currentId = group.parentDialogueGroupId;
             }
-            if (chain.Count == 0)
+            if (chain.Count == 0 || !string.IsNullOrEmpty(currentId))
                 return Array.Empty<DialogueGroupModel>();
             chain.Reverse();
             return groupChains[groupId!] = chain.ToArray();
@@ -1020,6 +1184,18 @@ namespace NeoCompose.Runtime
         {
             OnEligibleError?.Invoke(error);
         }
+    }
+
+    public abstract class NeoRoutedDialogueGroup : NeoTriggerableDialogueGroup
+    {
+        protected NeoRoutedDialogueGroup(NeoDialoguesBase root, string groupId)
+            : base(root, groupId) { }
+
+        protected bool CanTriggerRoute(params object?[] records) =>
+            root.RequestRoute(groupId, records, null, false, null);
+
+        protected bool TryTriggerRoute(Action? onFinish, params object?[] records) =>
+            root.RequestRoute(groupId, records, null, true, onFinish);
     }
 
     public abstract class NeoStandardDialogueGroup : NeoTriggerableDialogueGroup

@@ -9880,6 +9880,28 @@ namespace NeoCompose.Runtime.NeoScript
             NeoScriptScope scope,
             Context ctx)
         {
+            if (info.valuePointers is { } inputs)
+            {
+                if (info.valuePointer != null)
+                    throw new NSGetterRuntimeError($"Dialogue group '{info.groupId}' has mixed lookup encodings.");
+                var ids = new string?[inputs.Length];
+                for (int i = 0; i < inputs.Length; i++)
+                    ids[i] = FindRowReference(EvalPointer(inputs[i], scope, ctx), ctx)?.valueId;
+                var callback = DialogueOnFinish(info.onFinishPointer, scope, ctx);
+                var root = ctx.client.DialoguesApi;
+                if (root == null)
+                    return false;
+                var records = new object?[ids.Length];
+                for (int i = 0; i < ids.Length; i++)
+                    if (ids[i] is string id)
+                        records[i] = root.ResolveValue(id);
+                return info.op switch
+                {
+                    DialogueOp.CanTrigger => root.RequestRoute(info.groupId, records, ids, false, null),
+                    DialogueOp.TryTrigger => root.RequestRoute(info.groupId, records, ids, true, callback),
+                    _ => throw new NSGetterRuntimeError($"Unknown dialogue request '{info.op}'."),
+                };
+            }
             string? lookupValueId = info.valuePointer is null
                 ? null
                 : FindRowReference(EvalPointer(info.valuePointer, scope, ctx), ctx)?.valueId;

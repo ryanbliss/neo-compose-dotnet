@@ -188,7 +188,8 @@ namespace NeoCompose.Runtime
                 ? null
                 : client.Localization.ResolveText(data.description);
             this.GroupId = groupId;
-            LookupValueId = data.triggerNode?.dialogueGroupSettings?.lookupValueId;
+            var settings = data.triggerNode?.dialogueGroupSettings;
+            LookupValueId = settings?.route is { Length: > 0 } route ? route[^1].valueId : settings?.lookupValueId;
             Primary = context.Primary;
             LinkedValues = context.LinkedValues;
             client.RegisterDialogue(this);
