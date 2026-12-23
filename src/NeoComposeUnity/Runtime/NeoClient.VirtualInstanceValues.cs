@@ -3471,9 +3471,9 @@ namespace NeoCompose.Runtime
                     }
                     matches.Enqueue(entry.id);
                 }
-                // An authored replacement has its own container id and complete membership.
-                // A saved overlay at the replayed id can still inherit virtual default entries.
-                bool replacesDefault = effectiveId != node.virtualId && data.values.ContainsKey(effectiveId);
+                // An authored list row has complete membership. A saved row at the
+                // replayed id can still inherit virtual default entries.
+                bool replacesDefault = data.values.ContainsKey(effectiveId);
                 foreach (VirtualExpansionNode child in node.listChildren)
                 {
                     string? childMaterializedId = null;

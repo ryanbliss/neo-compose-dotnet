@@ -5917,14 +5917,23 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Declared constructor for '{resolved.classTypeInfo.classId}' lost its root row '{rootValueId}' before creation provenance could be recorded.");
             }
-            client.StampLiveConstructionProvenance(
-                live,
-                ownership,
-                resolved.link.record?.id,
-                SerializeConstructionProvenanceArgs(
-                    client,
-                    resolved.link.record,
-                    CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope, replayedArguments: replayedArguments)));
+            bool unplaced = client.BeginConstructionRoot(rootValueId);
+            try
+            {
+                client.StampLiveConstructionProvenance(
+                    live,
+                    ownership,
+                    resolved.link.record?.id,
+                    SerializeConstructionProvenanceArgs(
+                        client,
+                        resolved.link.record,
+                        CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope, replayedArguments: replayedArguments)));
+            }
+            finally
+            {
+                if (unplaced)
+                    client.EndConstructionRoot(rootValueId);
+            }
         }
 
         /// <summary>

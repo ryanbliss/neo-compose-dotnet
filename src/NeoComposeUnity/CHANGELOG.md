@@ -8,6 +8,8 @@
 - A field that a variant overrides keeps the id its class default gives it, as in the CLI. It used to get one of its own.
 - Assigning a scalar to a field of a copied object no longer drops the row the field was copied from.
 - A project loads when a constructor argument fills an unordered list field, as in `class Squad(List<Rank> men)` with `Men = men`. Loading used to fail with "already belongs to unordered list".
+- An unordered list that the project stores with its entries no longer loads each entry twice when a constructor argument fills it.
+- A script can pass a list, dictionary or tuple argument on to a second constructor, as in `class Crate(List<Rank> men)` with `Contents = new Drawer(men)`. It used to fail with "already owned by".
 - Requires `@neocompose/cli` 0.123.0 or later, which exports listener paths with the same ids.
 
 ## [0.105.1] - 2026-12-23

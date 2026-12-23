@@ -73,6 +73,23 @@
     " public static string ArgumentAdd() { return Shape(Kept.Items); }",
     " public static void ArgumentStoredWrite() { Swapped.Squad = new Squad([new Item(8), new Item(9)]); }",
     " public static string ArgumentStored() { return Shape(Swapped.Squad.Items); }",
+    " public static Drawer Drawn = new Drawer([new Item(1), new Item(2)]);",
+    " public static Crate Packed = new Crate([new Item(3), new Item(4)]);",
+    " public static Topped Filled = new Topped([new Item(1), new Item(2)]);",
+    " public static Chest Stowed = new Chest(new Drawer([]));",
+    " public static OrderedCrate Sorted = new OrderedCrate([new Item(3), new Item(4)]);",
+    " public static Crate Emptied = new Crate([]);",
+    " static string Read(Drawer drawer) { return $\"{drawer.Count} {drawer.Sum} {drawer.Seen} {Shape(drawer.Items)}\"; }",
+    " public static string ArgumentRead() { return Read(Drawn); }",
+    " public static string ArgumentReadLocal() { return Read(new Drawer([new Item(3), new Item(4)])); }",
+    " public static string ArgumentPassedOn() { Crate crate = new Crate([new Item(5), new Item(6)]); return $\"{Shape(Packed.Squad.Items)} {Shape(crate.Squad.Items)}\"; }",
+    " public static string ArgumentPassedOnOrdered() { OrderedCrate crate = new OrderedCrate([new Item(5), new Item(6)]); return $\"{Shape(Sorted.Squad.Items)} {Shape(crate.Squad.Items)}\"; }",
+    " public static int ArgumentTuple() { Pair pair = new Pair((new Item(3), new Item(4))); return pair.Items.Item1.N * 10 + pair.Items.Item2.N; }",
+    " public static void ArgumentMovedWrite() { Emptied = new Crate([new Item(8), new Item(9)]); foreach (Item item in Emptied.Squad.Items) { if (item.N == 8) { Emptied.Squad.Items.Remove(item); Added.Add(item); break; } } }",
+    " public static string ArgumentMoved() { return $\"{Shape(Emptied.Squad.Items)} {Shape(Added)}\"; }",
+    " public static string ArgumentBodyAdd() { Topped topped = new Topped([new Item(3)]); return $\"{Shape(Filled.Items)} {Shape(topped.Items)}\"; }",
+    " public static void ArgumentReadStoredWrite() { Stowed.Drawer = new Drawer([new Item(8), new Item(9)]); }",
+    " public static string ArgumentReadStored() { return Read(Stowed.Drawer); }",
     "}",
     "class Bags { public List<List<int>> Ord = []; public Dictionary<string,List<int>> Dict = {}; @settings(kind: .Unordered) public List<List<List<int>>> Nested = []; public List<Item> Items = []; public Dictionary<string,Item> Map = {}; public Set<int> Numbers = []; public Dictionary<string,int> Values = {}; }",
     "class NestedSub(int k) { public int K = k; }",
@@ -80,7 +97,14 @@
     "class NestedHolder { @settings(kind: .Unordered) public List<NestedItem> Items = [new NestedItem(1), new NestedItem(2)]; }",
     "class Squad(List<Item> items) { @settings(kind: .Unordered) public List<Item> Items = items; }",
     "class Team(Squad squad) { public Squad Squad = squad; }",
-    "class Counts(List<int> ns) { @settings(kind: .Unordered) public List<int> Ns = ns; }"
+    "class Counts(List<int> ns) { @settings(kind: .Unordered) public List<int> Ns = ns; }",
+    "class Drawer(List<Item> items) { public int Count = items.Count; @settings(kind: .Unordered) public List<Item> Items = items; public int Sum = 0; public int Seen = 0; init { foreach (Item item in items) { Sum += item.N; } foreach (Item item in Items) { Seen += item.N; } } }",
+    "class Crate(List<Item> items) { public Squad Squad = new Squad(items); }",
+    "class OrderedSquad(List<Item> items) { public List<Item> Items = items; }",
+    "class OrderedCrate(List<Item> items) { public OrderedSquad Squad = new OrderedSquad(items); }",
+    "class Pair((Item, Item) items) { public (Item, Item) Items = items; }",
+    "class Topped(List<Item> items) { @settings(kind: .Unordered) public List<Item> Items = items; init { Items.Add(new Item(5)); } }",
+    "class Chest(Drawer drawer) { public Drawer Drawer = drawer; }"
   ],
   "returns": {
     "Declared": "2:3",
@@ -104,7 +128,13 @@
     "ArgumentDeclared": "2:3 2:7",
     "ArgumentLocal": "2:7",
     "ArgumentScalars": 209,
-    "ArgumentOwned": true
+    "ArgumentOwned": true,
+    "ArgumentRead": "2 3 3 2:3",
+    "ArgumentReadLocal": "2 7 7 2:7",
+    "ArgumentPassedOn": "2:7 2:11",
+    "ArgumentPassedOnOrdered": "2:7 2:11",
+    "ArgumentTuple": 34,
+    "ArgumentBodyAdd": "3:8 2:8"
   },
   "persists": {
     "EmptyAdd": "1:7",
@@ -119,6 +149,8 @@
     "EditThenAdd": 422,
     "ReplaceSaved": "234298",
     "ArgumentAdd": "2:9",
-    "ArgumentStored": "2:17"
+    "ArgumentStored": "2:17",
+    "ArgumentMoved": "1:9 3:11",
+    "ArgumentReadStored": "2 17 17 2:17"
   }
 }
