@@ -36,7 +36,7 @@ namespace NeoCompose.Runtime
         private NeoDeferredFunctionBase? activeDeferredFunction;
         private bool started;
         // Tells the queue this dialogue ended; fires once (P105 §1.4).
-        private Action? ended;
+        private NeoDialogueRequest? request;
         // A Dispose() inside OnFinish or OnError is part of the same end.
         private bool endHandlerRunning;
 
@@ -171,10 +171,10 @@ namespace NeoCompose.Runtime
             INeoDialogueMemoryStore? memoryStore,
             NeoDialogueValueResolver? valueResolver,
             string? groupId = null,
-            Action? ended = null)
+            NeoDialogueRequest? request = null)
         {
             this.client = client;
-            this.ended = ended;
+            this.request = request;
             this.logger = logger;
             this.options = options;
             this.memoryStore = memoryStore;
@@ -303,13 +303,10 @@ namespace NeoCompose.Runtime
                 return;
             }
 
-            bool optionSelected = false;
-            bool saveChoice =
-                node.optionSettings?.saveChoice
-                ?? Data.settings?.defaultSaveOptionChoices
-                ?? false;
+            var shown = new NeoDialogueTextNode(this, node, text, memoryStore);
             var optionModels = node.optionSettings?.options ?? Array.Empty<DialogueTextOptionModel>();
-            List<NeoDialogueTextOption>? options = null;
+            NeoDialogueTextOption[]? options = null;
+            int count = 0;
             List<NeoDialogueHiddenTextOption>? hiddenOptions = null;
             foreach (var optionModel in optionModels)
             {
@@ -348,54 +345,37 @@ namespace NeoCompose.Runtime
                     Fail(ex);
                     return;
                 }
-                (options ??= new(optionModels.Length)).Add(new NeoDialogueTextOption(
-                    Id,
-                    node.id,
-                    optionModel.id,
-                    optionText,
-                    optionModel.name,
-                    saveChoice,
-                    memoryStore,
-                    selectable,
-                    () =>
-                    {
-                        if (optionSelected)
-                        {
-                            throw new InvalidOperationException(
-                                $"Text node '{node.id}' has already selected an option.");
-                        }
-                        optionSelected = true;
-                        Context.OptionId = optionModel.id;
-                        if (saveChoice)
-                        {
-                            try
-                            {
-                                SaveTextNodeChoice(node.id, optionModel.id);
-                            }
-                            catch (Exception ex)
-                            {
-                                Fail(ex);
-                                return;
-                            }
-                        }
-                        EnterNode(optionModel.toNodeId);
-                    },
-                    EnsureActive));
+                options ??= new NeoDialogueTextOption[optionModels.Length];
+                options[count++] = new NeoDialogueTextOption(shown, optionModel, optionText, selectable);
             }
 
-            OnShow?.Invoke(new NeoDialogueTextNode(
-                Id,
-                node.id,
-                text,
-                node.name,
-                Context.CurrentPrimary,
-                NeoDialogueContext.ResolveLinks(node.linkedValues, valueResolver),
-                saveChoice,
-                memoryStore,
-                options is null ? Array.Empty<NeoDialogueTextOption>() : options,
-                hiddenOptions is null ? Array.Empty<NeoDialogueHiddenTextOption>() : hiddenOptions,
-                () => EnterNode(node.toNodeId),
-                EnsureActive));
+            var show = OnShow;
+            if (show != null)
+            {
+                if (options != null && count != options.Length)
+                    Array.Resize(ref options, count);
+                shown.Complete(Context.CurrentPrimary, NeoDialogueContext.ResolveLinks(node.linkedValues, valueResolver),
+                    options, hiddenOptions);
+                show(shown);
+            }
+        }
+
+        internal void SelectOption(string nodeId, DialogueTextOptionModel option, bool saveChoice)
+        {
+            Context.OptionId = option.id;
+            if (saveChoice)
+            {
+                try
+                {
+                    SaveTextNodeChoice(nodeId, option.id);
+                }
+                catch (Exception ex)
+                {
+                    Fail(ex);
+                    return;
+                }
+            }
+            EnterNode(option.toNodeId);
         }
 
         private string InterpolateTextNodeText(DialogueTextNodeModel node)
@@ -700,7 +680,7 @@ namespace NeoCompose.Runtime
             if (memory == null)
                 return;
             memory.VisitCount += 1;
-            memory.LastVisitedAt = CurrentUtcIso();
+            memory.LastVisitedAt = options.VisitTimestamp();
         }
 
         private void RecordTextNodeVisit(string textNodeId)
@@ -710,7 +690,7 @@ namespace NeoCompose.Runtime
             if (memory == null)
                 return;
             memory.VisitCount += 1;
-            memory.LastVisitedAt = CurrentUtcIso();
+            memory.LastVisitedAt = options.VisitTimestamp();
         }
 
         private void SaveTextNodeChoice(string textNodeId, string optionId)
@@ -722,7 +702,7 @@ namespace NeoCompose.Runtime
             memory.MostRecentChoiceId = optionId;
             if (!memory.HasChoice(optionId))
             {
-                memory.AddChoice(optionId, CurrentUtcIso());
+                memory.AddChoice(optionId, options.VisitTimestamp());
             }
         }
 
@@ -736,12 +716,7 @@ namespace NeoCompose.Runtime
             return valueResolver?.Invoke(primaryLinkedValueId!);
         }
 
-        private string CurrentUtcIso()
-        {
-            return options.ResolveUtcNow().ToString("o");
-        }
-
-        private void EnsureActive()
+        internal void EnsureActive()
         {
             if (State == NeoDialogueState.Disposed || State == NeoDialogueState.Finished)
             {
@@ -818,7 +793,7 @@ namespace NeoCompose.Runtime
         /// <summary>Client teardown: the dialogue stops without ending its turn.</summary>
         internal void DisposeFromClient()
         {
-            ended = null;
+            request = null;
             if (State == NeoDialogueState.Disposed)
                 return;
             activePauseAction?.DisposeFromOwner("NeoClient disposed");
@@ -832,9 +807,9 @@ namespace NeoCompose.Runtime
 
         private void NotifyEnded()
         {
-            Action? notify = ended;
-            ended = null;
-            notify?.Invoke();
+            var notify = request;
+            request = null;
+            notify?.owner.End(notify);
         }
 
         private void ClearListeners()
@@ -966,10 +941,13 @@ namespace NeoCompose.Runtime
     /// </summary>
     public sealed class NeoDialogueTextNode
     {
-        private readonly string dialogueId;
-        private readonly INeoDialogueMemoryStore? memoryStore;
-        private readonly Action next;
-        private readonly Action ensureActive;
+        internal readonly string dialogueId;
+        internal readonly INeoDialogueMemoryStore? memoryStore;
+        private readonly Action? next;
+        private readonly Action? ensureActive;
+        private readonly NeoDialogue? owner;
+        private readonly DialogueTextNodeModel? model;
+        private bool optionSelected;
 
         /// <summary>
         /// Stable text node id from the exported Neo Compose dialogue graph.
@@ -1001,7 +979,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         public object? Primary
         {
-            get;
+            get; private set;
         }
 
         /// <summary>
@@ -1009,7 +987,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         public IReadOnlyDictionary<string, object?> LinkedValues
         {
-            get;
+            get; private set;
         }
 
         /// <summary>
@@ -1026,7 +1004,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         public IReadOnlyList<NeoDialogueTextOption> Options
         {
-            get;
+            get; private set;
         }
 
         /// <summary>
@@ -1035,7 +1013,52 @@ namespace NeoCompose.Runtime
         /// </summary>
         public IReadOnlyList<NeoDialogueHiddenTextOption> HiddenOptions
         {
-            get;
+            get; private set;
+        }
+
+        // A shown node owns the one selection shared by all its options.
+        // Keep it separate per visit, even when a dialogue loops to this node.
+        internal NeoDialogueTextNode(NeoDialogue owner, DialogueTextNodeModel model, string text,
+            INeoDialogueMemoryStore? memoryStore)
+        {
+            this.owner = owner;
+            this.model = model;
+            this.memoryStore = memoryStore;
+            dialogueId = owner.Id;
+            Id = model.id;
+            Text = text;
+            Name = model.name;
+            SaveChoice = model.optionSettings?.saveChoice ?? owner.Data.settings?.defaultSaveOptionChoices ?? false;
+            LinkedValues = NeoDialogueContext.EmptyLinks;
+            Options = Array.Empty<NeoDialogueTextOption>();
+            HiddenOptions = Array.Empty<NeoDialogueHiddenTextOption>();
+        }
+
+        internal void Complete(object? primary, IReadOnlyDictionary<string, object?> linkedValues,
+            NeoDialogueTextOption[]? options, List<NeoDialogueHiddenTextOption>? hiddenOptions)
+        {
+            Primary = primary;
+            LinkedValues = linkedValues;
+            if (options != null)
+                Options = options;
+            if (hiddenOptions != null)
+                HiddenOptions = hiddenOptions;
+        }
+
+        internal void EnsureActive()
+        {
+            if (owner != null)
+                owner.EnsureActive();
+            else
+                ensureActive!();
+        }
+
+        internal void Select(DialogueTextOptionModel option)
+        {
+            if (optionSelected)
+                throw new InvalidOperationException($"Text node '{Id}' has already selected an option.");
+            optionSelected = true;
+            owner!.SelectOption(Id, option, SaveChoice);
         }
 
         /// <summary>
@@ -1099,13 +1122,16 @@ namespace NeoCompose.Runtime
         /// </exception>
         public void Next()
         {
-            ensureActive();
+            EnsureActive();
             if (Options.Count > 0)
             {
                 throw new InvalidOperationException(
                     $"Text node '{Id}' has options; select an option instead of calling Next().");
             }
-            next();
+            if (owner != null)
+                owner.EnterNode(model!.toNodeId);
+            else
+                next!();
         }
     }
 
@@ -1118,8 +1144,10 @@ namespace NeoCompose.Runtime
         private readonly string textNodeId;
         private readonly bool saveChoice;
         private readonly INeoDialogueMemoryStore? memoryStore;
-        private readonly Action select;
-        private readonly Action ensureActive;
+        private readonly Action? select;
+        private readonly Action? ensureActive;
+        private readonly NeoDialogueTextNode? node;
+        private readonly DialogueTextOptionModel? model;
         private bool selected;
 
         /// <summary>
@@ -1153,6 +1181,21 @@ namespace NeoCompose.Runtime
         public bool Selectable
         {
             get;
+        }
+
+        internal NeoDialogueTextOption(NeoDialogueTextNode node, DialogueTextOptionModel model,
+            string text, bool selectable)
+        {
+            this.node = node;
+            this.model = model;
+            dialogueId = node.dialogueId;
+            textNodeId = node.Id;
+            Id = model.id;
+            Text = text;
+            Name = model.name;
+            saveChoice = node.SaveChoice;
+            memoryStore = node.memoryStore;
+            Selectable = selectable;
         }
 
         /// <summary>
@@ -1213,7 +1256,10 @@ namespace NeoCompose.Runtime
         /// </exception>
         public void Select()
         {
-            ensureActive();
+            if (node != null)
+                node.EnsureActive();
+            else
+                ensureActive!();
             if (!Selectable)
             {
                 throw new InvalidOperationException(
@@ -1224,7 +1270,10 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException($"Dialogue option '{Id}' has already been selected.");
             }
             selected = true;
-            select();
+            if (node != null)
+                node.Select(model!);
+            else
+                select!();
         }
     }
 

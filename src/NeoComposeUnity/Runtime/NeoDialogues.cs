@@ -18,10 +18,9 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<(string groupId, string? lookupValueId), TriggerGroup>
             dialoguesByTrigger = new();
         private readonly Dictionary<string, DialogueGroupModel[]> groupChains = new(StringComparer.Ordinal);
-        private readonly Dictionary<DialogueModel, NeoDialogueContext> unlinkedContexts = new();
         private object indexedSchema;
-        private List<DialogueModel>? spareCandidates;
-        private readonly Dictionary<DialogueModel, (string text, DateTime utc)> lastVisits = new();
+        private TriggerEntry[]? spareCandidates;
+        private readonly INeoIndexedDialogueMemoryStore? indexedMemory;
         private readonly Queue<NeoDialogueRequest> requests = new();
         // The running dialogue's id and every queued one, so none queues twice.
         private readonly HashSet<string> requestedIds = new(StringComparer.Ordinal);
@@ -68,6 +67,11 @@ namespace NeoCompose.Runtime
             INeoDialogueMemoryStore? memoryStore)
             : this(project.Client, options, memoryStore, project.ResolveValue)
         {
+            // Existing generated projects supply their exact generated memory
+            // type. A custom store or override must opt in on its own.
+            if (indexedMemory == null && memoryStore is NeoGeneratedClassValue view
+                && ReferenceEquals(view.Client, client) && project.ClassIdsByType.ContainsKey(view.GetType()))
+                indexedMemory = new GeneratedMemoryIndex(project, view, memoryStore);
         }
 
         protected NeoDialoguesBase(
@@ -80,6 +84,7 @@ namespace NeoCompose.Runtime
             this.options = options ?? new NeoDialogueRuntimeOptions();
             logger = this.options.ResolveLogger();
             this.memoryStore = memoryStore;
+            indexedMemory = memoryStore as INeoIndexedDialogueMemoryStore;
             this.valueResolver = valueResolver;
             indexedSchema = client.SchemaResolution;
             IndexTriggers();
@@ -89,11 +94,32 @@ namespace NeoCompose.Runtime
             client.RegisterDialoguesApi(this);
         }
 
+        private sealed class TriggerEntry
+        {
+            internal readonly string key;
+            internal readonly DialogueModel dialogue;
+            internal NeoDialogueContext? context;
+            internal bool validBody;
+            internal NeoDialogueConditionEvaluator.ScalarTest? test;
+            internal string? lastVisit;
+            internal DateTime lastUtc;
+            internal INeoDialogueMemory? memory;
+            internal long? memoryRevision;
+            internal NeoMemberInt? visits;
+            internal NeoMemberString? timestamp;
+
+            internal TriggerEntry(string key, DialogueModel dialogue)
+            {
+                this.key = key;
+                this.dialogue = dialogue;
+            }
+        }
+
         private sealed class TriggerGroup
         {
-            internal readonly List<KeyValuePair<string, DialogueModel>> entries = new();
+            internal readonly List<TriggerEntry> entries = new();
             internal bool hasDynamicTriggers;
-            internal DialogueModel[]? finalists;
+            internal TriggerEntry[]? finalists;
         }
 
         private void IndexTriggers()
@@ -107,7 +133,7 @@ namespace NeoCompose.Runtime
                 var key = (settings.dialogueGroupId, settings.lookupValueId);
                 if (!dialoguesByTrigger.TryGetValue(key, out var group))
                     dialoguesByTrigger.Add(key, group = new());
-                group.entries.Add(entry);
+                group.entries.Add(new TriggerEntry(entry.Key, dialogue));
                 if (dialogue.triggerNode!.conditions is { Length: > 0 }
                     || dialogue.triggerNode.occurrenceLimitSettings != null)
                     group.hasDynamicTriggers = true;
@@ -258,7 +284,7 @@ namespace NeoCompose.Runtime
         {
             if (!requestedIds.Add(data.id))
                 return false;
-            requests.Enqueue(new NeoDialogueRequest(data, trigger, onFinish));
+            requests.Enqueue(new NeoDialogueRequest(this, data, trigger, onFinish));
             client.RunDialogueTurn();
             return true;
         }
@@ -311,7 +337,7 @@ namespace NeoCompose.Runtime
             NeoDialogue? dialogue = null;
             try
             {
-                dialogue = CreateDialogue(request, () => End(request));
+                dialogue = CreateDialogue(request);
                 presenter(dialogue);
             }
             catch (Exception error)
@@ -339,7 +365,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void End(NeoDialogueRequest request)
+        internal void End(NeoDialogueRequest request)
         {
             requestedIds.Remove(request.data.id);
             running = null;
@@ -411,57 +437,57 @@ namespace NeoCompose.Runtime
             // priority band. Group conditions above and visit ties below stay live.
             if (indexed.finalists is { } finalists)
             {
-                if (!rank || finalists.Length == 1)
-                {
-                    selected = finalists[0];
-                    return true;
-                }
+                selected = !rank || finalists.Length == 1 ? finalists[0].dialogue : BreakVisitAndRecencyTie(finalists);
+                return true;
             }
 
             // CanTrigger is existential. Only a request needs the full set,
             // including warnings for candidates which lose the ranking.
-            var candidates = rank ? spareCandidates ?? new List<DialogueModel>(indexed.entries.Count) : null;
+            TriggerEntry[]? candidates = null;
+            int count = 0;
             if (rank)
+            {
+                int size = indexed.entries.Count;
+                candidates = spareCandidates != null && spareCandidates.Length >= size ? spareCandidates : new TriggerEntry[size];
                 spareCandidates = null;
+            }
             try
             {
-                if (indexed.finalists != null)
-                {
-                    candidates!.AddRange(indexed.finalists);
-                    selected = BreakVisitAndRecencyTie(candidates);
-                    return true;
-                }
                 bool checkIds = false;
                 for (int i = 0; i < indexed.entries.Count; i++)
                 {
                     var entry = indexed.entries[i];
-                    var dialogue = entry.Value;
-                    var invalid = ValidateBody(dialogue);
-                    if (invalid != null)
+                    var dialogue = entry.dialogue;
+                    if (!entry.validBody)
                     {
-                        if (rank)
-                            (warnings ??= new()).Add(invalid.Message);
-                        continue;
+                        if (ValidateBody(dialogue) is { } invalid)
+                        {
+                            if (rank)
+                                (warnings ??= new()).Add(invalid.Message);
+                            continue;
+                        }
+                        entry.validBody = true;
                     }
                     if (!PassesOccurrenceLimit(dialogue))
                         continue;
                     if (dialogue.triggerNode!.conditions is { Length: > 0 }
-                        && !PassesCandidateConditions(dialogue, trigger, rank, ref warnings))
+                        && !PassesCandidateConditions(entry, trigger, rank, ref warnings))
                         continue;
                     if (!rank)
                         return true;
                     // The export map already guarantees unique keys.
-                    checkIds |= entry.Key != dialogue.id;
-                    candidates!.Add(dialogue);
+                    checkIds |= entry.key != dialogue.id;
+                    candidates![count++] = entry;
                 }
-                if (candidates is not { Count: > 0 })
+                if (count == 0)
                     return false;
+                var eligible = candidates.AsSpan(0, count);
                 if (checkIds)
-                    ValidateDistinctIds(candidates);
-                FilterByPriority(candidates, chain, groupId, ref warnings);
+                    ValidateDistinctIds(eligible);
+                var band = eligible.Slice(0, FilterByPriority(eligible, chain, groupId, ref warnings));
                 if (!indexed.hasDynamicTriggers && warnings == null)
-                    indexed.finalists = candidates.ToArray();
-                selected = candidates.Count == 1 ? candidates[0] : BreakVisitAndRecencyTie(candidates);
+                    indexed.finalists = band.ToArray();
+                selected = band.Length == 1 ? band[0].dialogue : BreakVisitAndRecencyTie(band);
                 return true;
             }
             finally
@@ -469,29 +495,29 @@ namespace NeoCompose.Runtime
                 // Resolvers and script callbacks can make nested requests.
                 if (candidates != null)
                 {
-                    candidates.Clear();
+                    Array.Clear(candidates, 0, count);
                     spareCandidates = candidates;
                 }
             }
         }
 
-        private bool PassesCandidateConditions(DialogueModel dialogue, object? trigger, bool rank, ref List<string>? warnings)
+        private bool PassesCandidateConditions(TriggerEntry entry, object? trigger, bool rank, ref List<string>? warnings)
         {
             try
             {
-                // A standard trigger with no linked values has only export
-                // ids in its context. Reuse that read-only input, never its result.
+                var dialogue = entry.dialogue;
                 if (trigger == null && string.IsNullOrEmpty(dialogue.primaryLinkedValueId)
                     && string.IsNullOrEmpty(dialogue.triggerNode!.primaryLinkedValueId)
                     && dialogue.linkedValues is not { Length: > 0 })
                 {
-                    if (!unlinkedContexts.TryGetValue(dialogue, out var context))
-                    {
-                        context = NeoDialogueContext.UnlinkedTrigger(dialogue.id,
-                            dialogue.triggerNode.dialogueGroupSettings?.dialogueGroupId);
-                        unlinkedContexts.Add(dialogue, context);
-                    }
-                    return NeoDialogueConditionEvaluator.EvaluateAll(client, dialogue.triggerNode.conditions, context, memoryStore);
+                    var conditions = dialogue.triggerNode.conditions!;
+                    if (entry.test?.Match(client, conditions) is bool result)
+                        return result;
+                    entry.context ??= NeoDialogueContext.UnlinkedTrigger(dialogue.id,
+                        dialogue.triggerNode.dialogueGroupSettings?.dialogueGroupId);
+                    bool matches = NeoDialogueConditionEvaluator.EvaluateAll(client, conditions, entry.context, memoryStore);
+                    entry.test = NeoDialogueConditionEvaluator.ScalarTest.Bind(conditions, matches, entry.test);
+                    return matches;
                 }
                 return PassesConditions(dialogue, trigger, null);
             }
@@ -546,7 +572,7 @@ namespace NeoCompose.Runtime
         /// Builds a request's dialogue when its turn comes, so a queued one
         /// registers nothing and records no visit while it waits.
         /// </summary>
-        private NeoDialogue CreateDialogue(NeoDialogueRequest request, Action ended)
+        private NeoDialogue CreateDialogue(NeoDialogueRequest request)
         {
             DialogueModel data = request.data;
             return new NeoDialogue(
@@ -558,7 +584,7 @@ namespace NeoCompose.Runtime
                 memoryStore,
                 valueResolver,
                 data.triggerNode?.dialogueGroupSettings?.dialogueGroupId,
-                ended);
+                request);
         }
 
         protected NeoDialogueContext CreateContext(
@@ -674,8 +700,6 @@ namespace NeoCompose.Runtime
             {
                 groupChains.Clear();
                 dialoguesByTrigger.Clear();
-                lastVisits.Clear();
-                unlinkedContexts.Clear();
                 IndexTriggers();
                 indexedSchema = client.SchemaResolution;
             }
@@ -709,11 +733,12 @@ namespace NeoCompose.Runtime
             return visitCount < limit.count;
         }
 
-        private static void ValidateDistinctIds(List<DialogueModel> candidates)
+        private static void ValidateDistinctIds(ReadOnlySpan<TriggerEntry> candidates)
         {
-            var ids = new HashSet<string>(candidates.Count, StringComparer.Ordinal);
-            foreach (var dialogue in candidates)
+            var ids = new HashSet<string>(candidates.Length, StringComparer.Ordinal);
+            foreach (var entry in candidates)
             {
+                var dialogue = entry.dialogue;
                 if (dialogue.id is null)
                     throw new ArgumentNullException(nameof(dialogue.id));
                 if (!ids.Add(dialogue.id))
@@ -721,8 +746,8 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void FilterByPriority(
-            List<DialogueModel> candidates,
+        private int FilterByPriority(
+            Span<TriggerEntry> candidates,
             DialogueGroupModel[] chain,
             string groupId,
             ref List<string>? warnings)
@@ -733,9 +758,9 @@ namespace NeoCompose.Runtime
             int topPriority = int.MaxValue;
             // Any explicit int, even int.MaxValue, precedes an omitted order.
             long bestOrder = long.MaxValue;
-            for (int i = 0; i < candidates.Count; i++)
+            for (int i = 0; i < candidates.Length; i++)
             {
-                var dialogue = candidates[i];
+                var dialogue = candidates[i].dialogue;
                 int priority = PriorityIndex(dialogue, priorityGroup, ref warnings);
                 long order = dialogue.triggerNode?.dialogueGroupSettings?.priority?.relativeOrder ?? long.MaxValue;
                 if (priority > topPriority)
@@ -748,11 +773,11 @@ namespace NeoCompose.Runtime
                     bestOrder = order;
                     bestCount = 0;
                 }
-                candidates[bestCount++] = dialogue;
+                candidates[bestCount++] = candidates[i];
             }
-            candidates.RemoveRange(bestCount, candidates.Count - bestCount);
             if (bestCount > 1 && bestOrder != long.MaxValue)
                 (warnings ??= new()).Add($"Multiple dialogues share relativeOrder {bestOrder} in group '{groupId}'.");
+            return bestCount;
         }
 
         private PriorityGroupModel? ResolvePriorityGroup(
@@ -812,14 +837,30 @@ namespace NeoCompose.Runtime
             return lowest;
         }
 
-        private DialogueModel BreakVisitAndRecencyTie(List<DialogueModel> candidates)
+        private DialogueModel BreakVisitAndRecencyTie(ReadOnlySpan<TriggerEntry> candidates)
         {
+            int length = candidates.Length;
+            // Nested triggers can share the same fixed band. Compact only indexes.
+            Span<int> ties = length <= 256 ? stackalloc int[length] : new int[length];
+            var store = indexedMemory is GeneratedMemoryIndex generated && !generated.CanReuse ? null : indexedMemory;
+            long revision = store?.DialogueMemoryRevision ?? 0;
             int lowest = int.MaxValue;
             int count = 0;
-            for (int i = 0; i < candidates.Count; i++)
+            for (int i = 0; i < length; i++)
             {
-                var dialogue = candidates[i];
-                int visits = VisitCount(dialogue);
+                var entry = candidates[i];
+                int visits;
+                if (store == null)
+                {
+                    visits = memoryStore?.FindDialogueMemory(entry.dialogue.id)?.VisitCount ?? 0;
+                }
+                else
+                {
+                    if (entry.memoryRevision != revision)
+                        BindMemory(store, entry, revision);
+                    visits = entry.visits is { isDisposed: false, CommittedRow: Json.NumberMemberValue { value: double number } }
+                        ? (int)number : entry.memory?.VisitCount ?? 0;
+                }
                 if (visits > lowest)
                     continue;
                 if (visits < lowest)
@@ -827,61 +868,109 @@ namespace NeoCompose.Runtime
                     lowest = visits;
                     count = 0;
                 }
-                candidates[count++] = dialogue;
+                ties[count++] = i;
             }
             if (count == 1)
-                return candidates[0];
-            candidates.RemoveRange(count, candidates.Count - count);
-            return WeightedRandomByLastVisitedAt(candidates);
-        }
-
-        private int VisitCount(DialogueModel dialogue)
-        {
-            return memoryStore?.FindDialogueMemory(dialogue.id)?.VisitCount ?? 0;
-        }
-
-        private DialogueModel WeightedRandomByLastVisitedAt(List<DialogueModel> candidates)
-        {
+                return candidates[ties[0]].dialogue;
             var now = options.ResolveUtcNow();
+            // The host's clock callback can load a different save.
+            long currentRevision = store?.DialogueMemoryRevision ?? 0;
             double total = 0;
             double halfLife = Math.Max(1, options.ResolveRecencyHalfLife().TotalSeconds);
-            Span<double> weights = candidates.Count <= 256
-                ? stackalloc double[candidates.Count]
-                : new double[candidates.Count];
-            for (int i = 0; i < candidates.Count; i++)
+            Span<double> weights = count <= 256 ? stackalloc double[count] : new double[count];
+            // A game clock can stamp many visits at the same tick.
+            // The time and half-life are fixed within this draw.
+            string? previous = null;
+            bool sameTimestamp = true;
+            double weight = 4;
+            for (int i = 0; i < count; i++)
             {
-                weights[i] = RecencyWeight(candidates[i], now, halfLife);
-                total += weights[i];
+                var entry = candidates[ties[i]];
+                string? text;
+                if (store == null)
+                {
+                    text = memoryStore?.FindDialogueMemory(entry.dialogue.id)?.LastVisitedAt;
+                }
+                else
+                {
+                    if (revision != currentRevision)
+                        BindMemory(store, entry, currentRevision);
+                    text = entry.timestamp is
+                    {
+                        isDisposed: false, CommittedRow: Json.StringMemberValue
+                        { neoLocalizationMode: Json.NeoStringLocalizationMode.Literal } literal
+                    }
+                        ? literal.value : entry.memory?.LastVisitedAt;
+                }
+                if (!ReferenceEquals(text, previous))
+                {
+                    sameTimestamp &= i == 0;
+                    previous = text;
+                    weight = RecencyWeight(entry, text, now, halfLife);
+                }
+                weights[i] = weight;
+                total += weight;
             }
 
-            double selected = options.ResolveRandomDouble() * total;
-            for (int i = 0; i < candidates.Count; i++)
+            double draw = options.ResolveRandomDouble();
+            // All unvisited or all just visited. With weights 4 and 1
+            // scaling is exact, including the original inclusive boundary.
+            if (sameTimestamp && (weight == 4 || weight == 1))
+                return candidates[ties[Math.Max(0, (int)Math.Ceiling(draw * count) - 1)]].dialogue;
+
+            double selected = draw * total;
+            for (int i = 0; i < count; i++)
             {
                 selected -= weights[i];
                 if (selected <= 0)
-                    return candidates[i];
+                    return candidates[ties[i]].dialogue;
             }
-            return candidates[candidates.Count - 1];
+            return candidates[ties[count - 1]].dialogue;
         }
 
-        private double RecencyWeight(DialogueModel dialogue, DateTime now, double halfLife)
+        private static void BindMemory(INeoIndexedDialogueMemoryStore store, TriggerEntry entry, long revision)
         {
-            string? text = memoryStore?.FindDialogueMemory(dialogue.id)?.LastVisitedAt;
+            entry.memory = store.FindDialogueMemory(entry.dialogue.id);
+            entry.memoryRevision = revision;
+            entry.visits = null;
+            entry.timestamp = null;
+            // Keep the generated accessors' field bindings, never their
+            // values. Custom stores always dispatch their own properties.
+            if (store is GeneratedMemoryIndex index && entry.memory is NeoGeneratedClassValue view
+                && index.IsGenerated(view) && view.BoundNode is { isDisposed: false } bound)
+            {
+                bound.TryGet(nameof(INeoDialogueMemory.VisitCount), out entry.visits);
+                bound.TryGet(nameof(INeoDialogueMemory.LastVisitedAt), out entry.timestamp);
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static double RecencyWeight(TriggerEntry entry, string? text, DateTime now, double halfLife)
+        {
             if (string.IsNullOrEmpty(text))
                 return 4;
-            if (!lastVisits.TryGetValue(dialogue, out var visit) || visit.text != text)
-            {
-                if (!DateTime.TryParse(text, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime parsed))
-                    return 4;
-                visit = (text!, parsed);
-                // Only retain complete UTC timestamps. Other accepted formats
-                // (e.g. a time without a date) can depend on the day of parsing.
-                if (text!.Length >= 20 && text[10] == 'T' && text[^1] == 'Z')
-                    lastVisits[dialogue] = visit;
-            }
-            double age = Math.Max(0, (now - visit.utc).TotalSeconds);
+            DateTime utc = entry.lastUtc;
+            if (entry.lastVisit != text && !TryParseVisit(entry, text!, out utc))
+                return 4;
+            if (utc >= now)
+                return 1;
+            double age = (now - utc).TotalSeconds;
             return Math.Min(4, 1 + age / halfLife);
+        }
+
+        private static bool TryParseVisit(TriggerEntry entry, string text, out DateTime utc)
+        {
+            if (!DateTime.TryParse(text, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out utc))
+                return false;
+            // Other accepted formats (e.g. a time without a date) can depend
+            // on the day of parsing.
+            if (text.Length >= 20 && text[10] == 'T' && text[^1] == 'Z')
+            {
+                entry.lastVisit = text;
+                entry.lastUtc = utc;
+            }
+            return true;
         }
     }
 
@@ -986,12 +1075,14 @@ namespace NeoCompose.Runtime
     /// <summary>A selected dialogue waiting for its turn, or the one running.</summary>
     internal sealed class NeoDialogueRequest
     {
+        internal readonly NeoDialoguesBase owner;
         internal readonly DialogueModel data;
         internal readonly object? trigger;
         internal readonly Action? onFinish;
 
-        internal NeoDialogueRequest(DialogueModel data, object? trigger, Action? onFinish)
+        internal NeoDialogueRequest(NeoDialoguesBase owner, DialogueModel data, object? trigger, Action? onFinish)
         {
+            this.owner = owner;
             this.data = data;
             this.trigger = trigger;
             this.onFinish = onFinish;

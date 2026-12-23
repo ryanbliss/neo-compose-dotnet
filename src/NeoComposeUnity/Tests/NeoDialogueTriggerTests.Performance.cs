@@ -150,7 +150,7 @@ namespace NeoCompose.Tests
                     data.dialogueGroups[id] = new FolderDialogueGroup { id = id, parentDialogueGroupId = parent };
                     parent = id;
                 }
-                foreach (string id in new[] { "ordered", "limited", "conditional", "last", "tied" })
+                foreach (string id in new[] { "ordered", "limited", "conditional", "last", "tied", "score" })
                     data.dialogueGroups[id] = new StandardDialogueGroup { id = id, parentDialogueGroupId = parent };
                 for (int i = 0; i < size; i++)
                 {
@@ -160,6 +160,8 @@ namespace NeoCompose.Tests
                         conditions: new[] { Condition(ContextEquals("groupId", "conditional")) }));
                     Add(Dialogue($"last-{i}", "Last", "last",
                         conditions: new[] { Condition(ContextEquals("dialogueId", $"last-{size - 1}")) }));
+                    Add(Dialogue($"score-{i}", "Score", "score",
+                        conditions: new[] { Condition(ScoreEquals(i)) }));
                     Add(Dialogue($"lookup-{i}", "Lookup", "group-lookup", "npc", relativeOrder: i));
                     Add(Dialogue($"tied-{i}", "Tied", "tied"));
                 }
@@ -201,6 +203,11 @@ namespace NeoCompose.Tests
             SampleDialogue("ranked", 500, () => ordered.TryTrigger());
             SampleDialogue("ranked-lookup", 500, () => lookup.TryTrigger(npc));
             SampleDialogue("recency", 256, () => tied.TryTrigger());
+            var scoreGroup = new TestStandardDialogueGroup(root, "score");
+            client.SetSaveValue(new NumberMemberValue { id = "score-value", createdAt = Now, updatedAt = Now, value = size - 1 });
+            SampleDialogue("save-last", 100, scoreGroup.CanTrigger);
+            client.SetSaveValue(new NumberMemberValue { id = "score-value", createdAt = Now, updatedAt = Now, value = -1 });
+            Assert.IsFalse(scoreGroup.CanTrigger());
             client.SetSaveValue(new NumberMemberValue { id = "score-value", createdAt = Now, updatedAt = Now, value = 1 });
             SampleDialogue("action", 3000, () => root.TryTrigger("dialogue-action-assign"));
             Assert.IsTrue(client.TryGetValue("score-value", out NumberMemberValue? score));
@@ -216,12 +223,52 @@ namespace NeoCompose.Tests
             instance.Dispose();
             Assert.Zero(client.ActiveDialogueCount);
 
+            var indexed = new IndexedTestMemoryStore();
+            for (int i = 0; i < size; i++)
+                indexed.GetOrCreateDialogueMemory($"tied-{i}").LastVisitedAt = Now;
+            var indexedRoot = new TestDialogues(client, new NeoDialogueRuntimeOptions
+            {
+                UtcNow = () => new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                RandomDouble = () => 0.5,
+            }, indexed);
+            indexedRoot.OnTrigger -= indexedRoot.Present;
+            indexedRoot.OnTrigger += dialogue => dialogue.OnShow += Advance;
+            var indexedGroup = new TestStandardDialogueGroup(indexedRoot, "tied");
+            SampleDialogue("indexed-recency", 256, () => indexedGroup.TryTrigger());
+            Assert.Zero(client.ActiveDialogueCount);
+
             using var project = new global::Assets.Scripts.Neo.TestProjectNeo(
                 NeoTestSaveStack.LoadClient(LoadFixture("synth-example.json")));
             project.Dialogues.OnTrigger += dialogue => dialogue.OnShow += Advance;
             SampleDialogue("generated-can", 1000, () => project.Dialogues.CanTrigger("dialogue-linked-hero"));
             SampleDialogue("generated-play", 1000, () => project.Dialogues.TryTrigger("dialogue-linked-hero"));
             SampleDialogue("generated-history", 1000, () => project.Dialogues.HasVisited("dialogue-linked-hero"));
+            Assert.Zero(project.Client.ActiveDialogueCount);
+
+            var generated = project.Client.ProjectDataForRuntime;
+            generated.dialogueGroups["tied"] = new StandardDialogueGroup { id = "tied" };
+            for (int i = 0; i < size; i++)
+            {
+                string id = $"tied-{i}";
+                generated.dialogues[id] = Dialogue(id, "Tied", "tied");
+                project.Save.NeoMemory.GetOrCreateDialogueMemory(id).LastVisitedAt = Now;
+            }
+            var generatedRoot = new TestDialogues(project, new NeoDialogueRuntimeOptions
+            {
+                UtcNow = () => new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                RandomDouble = () => 0.5,
+            });
+            generatedRoot.OnTrigger -= generatedRoot.Present;
+            generatedRoot.OnTrigger += dialogue => dialogue.OnShow += Advance;
+            var generatedGroup = new TestStandardDialogueGroup(generatedRoot, "tied");
+            SampleDialogue("generated-recency", 256, () => generatedGroup.TryTrigger());
+            bool flag = false;
+            SampleDialogue("generated-recency-write", 256, () =>
+            {
+                flag = !flag;
+                project.Save.Flag = flag;
+                return generatedGroup.TryTrigger();
+            });
             Assert.Zero(project.Client.ActiveDialogueCount);
 
             static void Advance(NeoDialogueTextNode node)

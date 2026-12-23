@@ -99,6 +99,47 @@ namespace NeoCompose.Runtime
         INeoDialogueMemory? FindDialogueMemory(string dialogueId);
     }
 
+    /// <summary>
+    /// Optional contract for stores that expose live memory objects. Advance
+    /// the revision whenever FindDialogueMemory can return a different object
+    /// (including additions, removals or loading a save). Changes to the
+    /// object's fields need no revision. Lookups and property reads must be side-effect free.
+    /// </summary>
+    public interface INeoIndexedDialogueMemoryStore : INeoDialogueMemoryStore
+    {
+        long DialogueMemoryRevision
+        {
+            get;
+        }
+    }
+
+    // The generated dictionary owns the bindings. A counter or date change
+    // leaves them intact, while loading a partition, rebinding the root or
+    // replacing a dictionary entry makes the previous views stale.
+    internal sealed class GeneratedMemoryIndex : INeoIndexedDialogueMemoryStore
+    {
+        private readonly NeoProjectClient project;
+        private readonly NeoGeneratedClassValue root;
+        private readonly INeoDialogueMemoryStore store;
+
+        internal GeneratedMemoryIndex(NeoProjectClient project, NeoGeneratedClassValue root, INeoDialogueMemoryStore store)
+        {
+            this.project = project;
+            this.root = root;
+            this.store = store;
+        }
+
+        internal bool IsGenerated(NeoGeneratedClassValue view) =>
+            ReferenceEquals(view.Client, project.Client) && project.ClassIdsByType.ContainsKey(view.GetType());
+
+        internal bool CanReuse => !root.IsDisposed && root.Client.ReadsUnobserved && root.Client.InfersCommittedParents;
+
+        public long DialogueMemoryRevision => project.Client.GeneratedViewRevision;
+
+        public INeoDialogueMemory GetOrCreateDialogueMemory(string dialogueId) => store.GetOrCreateDialogueMemory(dialogueId);
+        public INeoDialogueMemory? FindDialogueMemory(string dialogueId) => store.FindDialogueMemory(dialogueId);
+    }
+
     public interface INeoDialogueMemory
     {
         int VisitCount

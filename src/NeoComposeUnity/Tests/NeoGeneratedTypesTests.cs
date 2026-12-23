@@ -1610,6 +1610,36 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void GeneratedDialogue_RepeatedVisitsKeepHistoryAndRefreshDisposedLinks()
+        {
+            using var app = LoadGeneratedClient(out _);
+            var shown = new List<NeoDialogueTextNode>();
+            app.Dialogues.OnTrigger += dialogue => dialogue.OnShow += node =>
+            {
+                shown.Add(node);
+                Assert.AreSame(node.Primary, node.LinkedValues["v-dict"]);
+                Assert.AreSame(dialogue.Primary, node.Primary);
+                node.Options[0].Select();
+            };
+            const string id = "dialogue-linked-hero";
+            Assert.IsTrue(app.Dialogues.TryTrigger(id));
+            var first = (Hero)shown[0].Primary!;
+            Assert.IsTrue(app.Dialogues.TryTrigger(id));
+            Assert.AreSame(first, shown[1].Primary);
+            first.Dispose();
+            Assert.IsTrue(app.Dialogues.TryTrigger(id));
+            Assert.AreNotSame(first, shown[2].Primary);
+            Assert.AreSame(first, shown[0].LinkedValues["v-dict"]);
+            Assert.Throws<System.ObjectDisposedException>(() => shown[0].Options[0].Select());
+            var memory = app.Save.NeoMemory.FindDialogueMemory(id)!;
+            var text = (NeoTextNodeMemory)memory.FindTextNodeMemory("dialogue-linked-hero-text")!;
+            Assert.AreEqual(3, memory.VisitCount);
+            Assert.AreEqual(3, text.VisitCount);
+            Assert.AreEqual(1, text.ChoiceHistory.Count);
+            Assert.Zero(app.Client.ActiveDialogueCount);
+        }
+
+        [Test]
         public void GeneratedDialogueGroup_UsesGeneratedValueResolverAndMemoryStore()
         {
             var now = new System.DateTime(

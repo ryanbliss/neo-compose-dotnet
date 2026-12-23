@@ -28,6 +28,8 @@ namespace NeoCompose.Runtime
     public sealed class NeoDialogueRuntimeOptions
     {
         private static readonly System.Random DefaultRandom = new();
+        private DateTime lastClock;
+        private string? lastTimestamp;
 
         public Func<DateTime>? UtcNow
         {
@@ -63,6 +65,17 @@ namespace NeoCompose.Runtime
         internal DateTime ResolveUtcNow()
         {
             return UtcNow?.Invoke().ToUniversalTime() ?? DateTime.UtcNow;
+        }
+
+        // A game clock can stay at the same tick for many visits. Always
+        // ask it for the time, sharing just the immutable ISO representation.
+        internal string VisitTimestamp()
+        {
+            DateTime now = ResolveUtcNow();
+            if (now == lastClock && lastTimestamp != null)
+                return lastTimestamp;
+            lastClock = now;
+            return lastTimestamp = now.ToString("o");
         }
 
         internal double ResolveRandomDouble()
@@ -260,6 +273,13 @@ namespace NeoCompose.Runtime
         {
             if (links is not { Length: > 0 })
                 return EmptyLinks;
+            if (links.Length == 1 && !string.IsNullOrEmpty(links[0].valueId)
+                && resolver?.Target is NeoProjectClient project)
+            {
+                var id = links[0].valueId;
+                var resolved = resolver(id);
+                return project.SingleLink(id, resolved) ?? new Dictionary<string, object?>(1) { [id] = resolved };
+            }
             var values = new Dictionary<string, object?>(links.Length);
             foreach (var link in links)
             {

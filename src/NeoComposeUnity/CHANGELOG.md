@@ -6,6 +6,10 @@
 - A dialogue resolves linked values when a condition needs its context or when the dialogue starts. For custom resolvers, a failed link during group selection skips that candidate and logs a warning on request. If the failure occurs at startup, the accepted request logs the exception and calls its finish callback without presenting.
 - Plain dialogue lines skip Smart Format parsing. Text nodes and options read visit and choice history directly.
 
+- Unlinked dialogue triggers reuse validated scalar comparisons. Numeric references still read live values. Generated dialogues reuse asset views and can share a read-only linked-value map when a node links one asset.
+- Generated dialogue groups reuse memory bindings when ranking ties. Custom stores can implement `INeoIndexedDialogueMemoryStore` and advance `DialogueMemoryRevision` when bindings change. Visit counts, timestamps, clock and random draws stay live.
+- Playback creates fewer per-option delegates. Generated int and string assignments can update an existing scalar through the leaf writer while preserving row snapshots and change notifications.
+
 ## [0.103.0] - 2026-12-22
 
 - **Breaking.** Inserting, removing or reordering authored list elements no longer moves saved values between them. An element's defaulted values used to be keyed by its position. They are now keyed by the element's own id. Saves that changed a defaulted value inside a list element of an authored instance need their ids remapped, and the SDK doesn't do that. An element with no authored id, such as one a constructor body adds, is still keyed by position. Values nested in a list, tuple or dictionary that a class default fills in still move with position for one element: the first element that shares that default. Inserting before it, removing it or moving it changes which element that is.

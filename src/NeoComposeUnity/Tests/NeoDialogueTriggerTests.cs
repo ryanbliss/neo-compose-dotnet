@@ -333,6 +333,185 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void GeneratedRecencyFollowsReplacedDictionaryEntries()
+        {
+            using var project = new global::Assets.Scripts.Neo.TestProjectNeo(
+                NeoTestSaveStack.LoadClient(LoadFixture("synth-example.json")));
+            var data = project.Client.ProjectDataForRuntime;
+            data.dialogueGroups["visits"] = new StandardDialogueGroup { id = "visits" };
+            data.dialogues["a"] = Dialogue("a", "A", "visits");
+            data.dialogues["b"] = Dialogue("b", "B", "visits");
+            var memory = project.Save.NeoMemory;
+            memory.GetOrCreateDialogueMemory("a").VisitCount = 3;
+            memory.GetOrCreateDialogueMemory("b").VisitCount = 5;
+            var root = new TestDialogues(project, new NeoDialogueRuntimeOptions { RandomDouble = () => 0 });
+            var group = new TestStandardDialogueGroup(root, "visits");
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual("a", root.LastPresented.Id);
+            root.LastPresented.Dispose();
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual("a", root.LastPresented.Id);
+            root.LastPresented.Dispose();
+            Assert.IsTrue(memory.DialogueMemories.Remove("b"));
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual("b", root.LastPresented.Id);
+            root.LastPresented.Dispose();
+            Assert.AreEqual(1, memory.FindDialogueMemory("b")!.VisitCount);
+
+            using (project.Client.CaptureValueReads(new HashSet<string>()))
+            {
+                Assert.IsFalse(project.Client.ReadsUnobserved);
+                Assert.IsTrue(group.TryTrigger());
+                Assert.AreEqual("b", root.LastPresented.Id);
+                root.LastPresented.Dispose();
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RecencyReadsReplacementMemoryAfterClockCallback(bool generated)
+        {
+            using var project = new global::Assets.Scripts.Neo.TestProjectNeo(
+                NeoTestSaveStack.LoadClient(LoadFixture("synth-example.json")));
+            var data = project.Client.ProjectDataForRuntime;
+            data.dialogueGroups["visits"] = new StandardDialogueGroup { id = "visits" };
+            data.dialogues["a"] = Dialogue("a", "A", "visits");
+            data.dialogues["b"] = Dialogue("b", "B", "visits");
+            var plain = new TestMemoryStore();
+            INeoDialogueMemoryStore store = generated ? project.Save.NeoMemory : plain;
+            var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            store.GetOrCreateDialogueMemory("a").LastVisitedAt = Now;
+            store.GetOrCreateDialogueMemory("b").LastVisitedAt = now.ToString("o");
+            bool reset = false;
+            var options = new NeoDialogueRuntimeOptions
+            {
+                RandomDouble = () => 0.5,
+                UtcNow = () =>
+                {
+                    if (!reset)
+                    {
+                        reset = true;
+                        if (generated)
+                            project.Save.NeoMemory.DialogueMemories.Clear();
+                        else
+                            plain.Reset();
+                        store.GetOrCreateDialogueMemory("a").LastVisitedAt = now.ToString("o");
+                        store.GetOrCreateDialogueMemory("b").LastVisitedAt = Now;
+                    }
+                    return now;
+                },
+            };
+            var root = generated ? new TestDialogues(project, options) : new TestDialogues(project.Client, options, plain);
+            var group = new TestStandardDialogueGroup(root, "visits");
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual("b", root.LastPresented.Id);
+            root.LastPresented.Dispose();
+        }
+
+        [Test]
+        public void NumericTriggerReadsTheCurrentSaveAfterEveryWrite()
+        {
+            using var client = CreateClient(data =>
+            {
+                data.dialogues.Remove("dialogue-visit-b");
+                data.dialogues["dialogue-visit-a"] = Dialogue("dialogue-visit-a", "A", "group-visits",
+                    conditions: new[] { Condition(ScoreEquals(7)) });
+            });
+            var root = new TestDialogues(client);
+            var group = new TestStandardDialogueGroup(root, "group-visits");
+            foreach (int value in new[] { 7, 7, 8, 7, 0 })
+            {
+                client.SetSaveValue(new NumberMemberValue { id = "score-value", createdAt = Now, updatedAt = Now, value = value });
+                Assert.AreEqual(value == 7, group.CanTrigger());
+                Assert.AreEqual(root.CanTrigger("dialogue-visit-a"), group.CanTrigger());
+            }
+        }
+
+        [TestCase(0d, "dialogue-visit-a")]
+        [TestCase(0.5d, "dialogue-visit-a")]
+        [TestCase(0.5000000000000001d, "dialogue-visit-b")]
+        [TestCase(1d, "dialogue-visit-b")]
+        public void EqualWeightDrawKeepsInclusiveBoundary(double draw, string expected)
+        {
+            using var client = CreateClient();
+            var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var store = new TestMemoryStore();
+            var root = new TestDialogues(client, new NeoDialogueRuntimeOptions
+            {
+                UtcNow = () => now,
+                RandomDouble = () => draw,
+            }, store);
+            var group = new TestStandardDialogueGroup(root, "group-visits");
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual(expected, root.LastPresented.Id);
+            root.LastPresented.Dispose();
+            string timestamp = now.ToString("o");
+            foreach (var id in new[] { "dialogue-visit-a", "dialogue-visit-b" })
+            {
+                var memory = store.GetOrCreateDialogueMemory(id);
+                memory.VisitCount = 1;
+                memory.LastVisitedAt = timestamp;
+            }
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual(expected, root.LastPresented.Id);
+            root.LastPresented.Dispose();
+        }
+
+        [Test]
+        public void IndexedRecencyReadsLiveVisitsAndRebindsAfterReset()
+        {
+            using var client = CreateClient();
+            var store = new IndexedTestMemoryStore();
+            var a = store.GetOrCreateDialogueMemory("dialogue-visit-a");
+            var b = store.GetOrCreateDialogueMemory("dialogue-visit-b");
+            var root = new TestDialogues(client, new NeoDialogueRuntimeOptions { RandomDouble = () => 0 }, store);
+            var group = new TestStandardDialogueGroup(root, "group-visits");
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual("dialogue-visit-a", root.LastPresented.Id);
+            root.LastPresented.Dispose();
+
+            a.VisitCount = 10;
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual("dialogue-visit-b", root.LastPresented.Id);
+            root.LastPresented.Dispose();
+
+            store.Reset();
+            store.GetOrCreateDialogueMemory("dialogue-visit-b").VisitCount = 20;
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual("dialogue-visit-a", root.LastPresented.Id);
+            root.LastPresented.Dispose();
+            Assert.AreEqual(10, a.VisitCount);
+            Assert.AreEqual(1, b.VisitCount);
+        }
+
+        [Test]
+        public void IdConditionRechecksValidatedBodyAndOccurrenceLimit()
+        {
+            var getter = ContextEquals("dialogueId", "dialogue-visit-a");
+            using var client = CreateClient(data =>
+            {
+                data.dialogues.Remove("dialogue-visit-b");
+                data.dialogues["dialogue-visit-a"] = Dialogue("dialogue-visit-a", "A", "group-visits",
+                    occurrenceLimit: 1, conditions: new[] { Condition(getter) });
+            });
+            var memory = new TestMemoryStore();
+            var root = new TestDialogues(client, memoryStore: memory);
+            var group = new TestStandardDialogueGroup(root, "group-visits");
+            Assert.IsTrue(group.CanTrigger());
+            Assert.IsTrue(group.CanTrigger());
+            getter.compilerRevision = -1;
+            Assert.IsFalse(group.CanTrigger());
+            getter.compilerRevision = FunctionWithReturnType.CurrentCompilerRevision;
+            getter.instructions = ContextEquals("groupId", "other").instructions;
+            Assert.IsFalse(group.CanTrigger());
+            getter.instructions = ContextEquals("groupId", "group-visits").instructions;
+            Assert.IsTrue(group.CanTrigger());
+            memory.GetOrCreateDialogueMemory("dialogue-visit-a").VisitCount = 1;
+            Assert.IsFalse(group.CanTrigger());
+            Assert.IsFalse(group.TryTrigger());
+        }
+
+        [Test]
         public void WarmEligibilityAndChoiceReadsDoNotAllocate()
         {
             using var client = CreateClient(data =>
@@ -3880,6 +4059,10 @@ namespace NeoCompose.Tests
             };
         }
 
+        private static FunctionWithReturnType ScoreEquals(int expected) => BoolExpressionGetter(
+            new ReferencePointer { type = PointerKind.Reference, valueId = "score-value" },
+            OperatorKind.EqualTo, NumberPointer(expected));
+
         private static FunctionWithReturnType ContextEquals(string key, string value)
         {
             return BoolExpressionGetter(
@@ -4477,6 +4660,12 @@ namespace NeoCompose.Tests
             /// <summary>Every dialogue <see cref="NeoDialoguesBase.OnTrigger"/> presented, in order.</summary>
             public readonly List<NeoDialogue> Presented = new();
 
+            public TestDialogues(global::Assets.Scripts.Neo.TestProjectNeo project, NeoDialogueRuntimeOptions options)
+                : base(project, options, project.Save.NeoMemory)
+            {
+                OnTrigger += Present;
+            }
+
             public TestDialogues(
                 NeoClient client,
                 NeoDialogueRuntimeOptions? options = null,
@@ -4551,9 +4740,23 @@ namespace NeoCompose.Tests
                 : base(valueId) { }
         }
 
-        private sealed class TestMemoryStore : INeoDialogueMemoryStore
+        private sealed class IndexedTestMemoryStore : TestMemoryStore, INeoIndexedDialogueMemoryStore
         {
-            private readonly Dictionary<string, TestDialogueMemory> dialogues = new();
+            private long previousCount;
+            public long DialogueMemoryRevision => previousCount + dialogues.Count;
+
+            public override void Reset()
+            {
+                previousCount += dialogues.Count + 1;
+                base.Reset();
+            }
+        }
+
+        private class TestMemoryStore : INeoDialogueMemoryStore
+        {
+            protected readonly Dictionary<string, TestDialogueMemory> dialogues = new();
+
+            public virtual void Reset() => dialogues.Clear();
 
             public TestDialogueMemory GetOrCreateTestDialogueMemory(string dialogueId)
             {

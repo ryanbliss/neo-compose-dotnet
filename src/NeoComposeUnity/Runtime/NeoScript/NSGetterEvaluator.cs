@@ -8964,6 +8964,13 @@ namespace NeoCompose.Runtime.NeoScript
             }
             // The usual comparison: two unboxed numbers. IEEE comparisons
             // preserve NaN and equal infinities.
+            return op == ComparisonOp.Unknown
+                ? CompareOperands(condition, op, left, leftNumber, right, rightNumber, ctx)
+                : CompareNumbers(op, leftNumber, rightNumber);
+        }
+
+        internal static bool CompareNumbers(ComparisonOp op, double leftNumber, double rightNumber)
+        {
             switch (op)
             {
                 case ComparisonOp.EqualTo:
@@ -8979,7 +8986,7 @@ namespace NeoCompose.Runtime.NeoScript
                 case ComparisonOp.LessThanOrEqualTo:
                     return leftNumber <= rightNumber;
                 default:
-                    return CompareOperands(condition, op, left, leftNumber, right, rightNumber, ctx);
+                    throw new ArgumentOutOfRangeException(nameof(op));
             }
         }
 
@@ -9033,21 +9040,8 @@ namespace NeoCompose.Runtime.NeoScript
                 // IEEE comparisons preserve NaN and equal infinities without boxing.
                 leftNumber = ArithmeticValue.NumberOf(left, leftNumber);
                 rightNumber = ArithmeticValue.NumberOf(right, rightNumber);
-                switch (op)
-                {
-                    case ComparisonOp.EqualTo:
-                        return leftNumber == rightNumber;
-                    case ComparisonOp.DoesNotEqual:
-                        return leftNumber != rightNumber;
-                    case ComparisonOp.GreaterThan:
-                        return leftNumber > rightNumber;
-                    case ComparisonOp.GreaterThanOrEqualTo:
-                        return leftNumber >= rightNumber;
-                    case ComparisonOp.LessThan:
-                        return leftNumber < rightNumber;
-                    case ComparisonOp.LessThanOrEqualTo:
-                        return leftNumber <= rightNumber;
-                }
+                if (op != ComparisonOp.Unknown)
+                    return CompareNumbers(op, leftNumber, rightNumber);
             }
             var a = ArithmeticValue.Box(left, leftNumber);
             var b = ArithmeticValue.Box(right, rightNumber);

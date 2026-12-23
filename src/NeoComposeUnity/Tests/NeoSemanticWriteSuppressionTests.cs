@@ -93,6 +93,67 @@ namespace NeoCompose.Tests
             Assert.That(client.save.Get<NeoMemberIntWritable>("Score").value!.value, Is.EqualTo(41d));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BoundScalarPublishesOnceAndPreservesOldRows(bool useInt)
+        {
+            using var app = new TestProjectNeo(NeoTestSaveStack.LoadClient(File.ReadAllText(ProjectFixture)));
+            var client = app.Client;
+            app.Save.Score = 17;
+            var child = client.save.Get<NeoMemberIntWritable>("Score");
+            var first = child.value!;
+            var calls = new List<string>();
+            using var subscription = app.Save.OnChanged(Root.Fields.Score, (score, _) => calls.Add($"field {score}"));
+            client.OnSaveValueChanged += id =>
+            {
+                if (id == first.id)
+                    calls.Add($"save {app.Save.Score}");
+            };
+            void Set(int value) => client.save.SetSerializedValue("Score",
+                useInt ? NeoValueWritePayload.FromInt(value) : NeoValueWritePayload.FromValue((double)value));
+
+            Set(17);
+            Assert.IsEmpty(calls);
+            Set(18);
+            Set(18);
+            CollectionAssert.AreEqual(new[] { "field 18", "save 18" }, calls);
+            Assert.AreEqual(17, first.value);
+            Assert.AreEqual(18, child.value!.value);
+            child.member.Mutability = NeoMemberMutabilityKind.ReadOnly;
+            Assert.Throws<InvalidOperationException>(() => Set(19));
+            Assert.AreEqual(18, child.value!.value);
+        }
+
+        [Test]
+        public void BoundScalarRebindsAfterChildDisposalDuringNotification()
+        {
+            using var app = new TestProjectNeo(NeoTestSaveStack.LoadClient(File.ReadAllText(ProjectFixture)));
+            app.Save.Score = 17;
+            var child = app.Client.save.Get<NeoMemberIntWritable>("Score");
+            string id = child.value!.id;
+            app.Client.OnSaveValueChanged += changed =>
+            {
+                if (changed == id)
+                    child.Dispose();
+            };
+            app.Save.Score = 18;
+            Assert.AreEqual(18, app.Save.Score);
+            Assert.AreNotSame(child, app.Client.save.Get<NeoMemberIntWritable>("Score"));
+        }
+
+        [Test]
+        public void BoundScalarUsesSessionStorageUnderSaveRoot()
+        {
+            var data = JObject.Parse(File.ReadAllText(ProjectFixture));
+            data["members"]!["member-root-score"]!["storage"] = (int)NeoMemberStorage.Session;
+            using var app = new TestProjectNeo(NeoTestSaveStack.LoadClient(data.ToString(Formatting.None)));
+            app.Save.Score = 17;
+            app.Save.Score = 18;
+            Assert.AreEqual(18, app.Save.Score);
+            Assert.IsTrue(app.Client.sessionValues.ContainsKey("v-score"));
+            Assert.IsFalse(app.Client.saveValues.ContainsKey("v-score"));
+        }
+
         [Test]
         public void ConstructorNumericArgumentsRetainIdentityAcrossJsonNumberKinds()
         {
