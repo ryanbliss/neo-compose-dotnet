@@ -45,6 +45,8 @@ namespace NeoCompose.Runtime
             get; private set;
         } = NextRevision();
 
+        internal event System.Action? RevisionChanged;
+
         private static long lastRevision;
 
         private static long NextRevision() => System.Threading.Interlocked.Increment(ref lastRevision);
@@ -107,6 +109,7 @@ namespace NeoCompose.Runtime
                 return;
             CurrentLocale = resolved;
             Revision = NextRevision();
+            RevisionChanged?.Invoke();
         }
 
         public bool LoadLocale(string locale)
@@ -231,6 +234,7 @@ namespace NeoCompose.Runtime
                 return false;
             loadedLocales[file.locale] = file;
             Revision = NextRevision();
+            RevisionChanged?.Invoke();
             return true;
         }
 

@@ -671,6 +671,61 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void LocalizedGetterMemo_FollowsLocaleChangesAndLoadsWithoutEvictingUnrelatedGetters()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var outer = NSPropertyMember("m-template-outer", "Outer");
+                outer.getter = ReturnFunction(KeyOf(ThisPointer(), "GreetingGetter"), MemberKind.String);
+                data.members[outer.id] = outer;
+                data.classes["class-template"].schema["Outer"] = outer.id;
+            });
+            const string root = "v-template-root";
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, root);
+            var greeting = node.Get<NeoMemberNSProperty>("GreetingGetter");
+            var outer = node.Get<NeoMemberNSProperty>("Outer");
+            var score = node.Get<NeoMemberNSProperty>("ScoreLineGetter");
+            object? previousScore = score.Compute(root).value;
+            object? previousGreeting = greeting.Compute(root).value;
+            Assert.AreEqual("Hi Lotus, score 7.", previousGreeting);
+            Assert.AreEqual(previousGreeting, outer.Compute(root).value);
+            client.Localization.SetLocale("en-US");
+            Assert.AreSame(previousGreeting, greeting.Compute(root).value, "an unchanged locale keeps the memo");
+
+            client.Localization.SetLocale("fr");
+            Assert.AreEqual("Hi Lotus-fr, score 7.", outer.Compute(root).value);
+            Assert.AreEqual("Hi Lotus-fr, score 7.", greeting.Compute(root).value);
+            Assert.IsTrue(client.Localization.TryAddLoadedLocale(LocaleFile("project-member-templates", "fr", new Dictionary<string, string?>
+            {
+                ["text-name"] = "Lys",
+            })));
+            Assert.AreEqual("Hi Lys, score 7.", outer.Compute(root).value);
+            Assert.AreSame(previousScore, score.Compute(root).value, "a getter that reads only numbers stays cached");
+        }
+
+        [Test]
+        public void LocalizedGetterMemo_CapturesAnAlreadyCachedTemplate()
+        {
+            using var client = MemberTemplateClient(out ClassMember assets, configure: data =>
+            {
+                var shout = NSPropertyMember("m-template-shout", "Shout");
+                shout.getter = ReturnFunction(KeyOf(ThisPointer(), "Greeting"), MemberKind.String);
+                data.members[shout.id] = shout;
+                data.classes["class-template"].schema["Shout"] = shout.id;
+            });
+            var node = (NeoMemberClass)NeoMember.Create(client, assets, "v-template-root");
+            var shout = node.Get<NeoMemberNSProperty>("Shout");
+            Assert.AreEqual("Hi Lotus, score 7.", node.Get<NeoMemberString>("Greeting").Text);
+            Assert.AreEqual("Hi Lotus, score 7.", shout.Compute("v-template-root").value);
+            using IDisposable watch = client.WatchGetters("v-template-root", node);
+            NeoMember? changed = null;
+            node.OnChanged += child => changed = child;
+            client.Localization.SetLocale("fr");
+            Assert.AreSame(shout, changed);
+            Assert.AreEqual("Salut Lotus-fr.", shout.Compute("v-template-root").value);
+        }
+
+        [Test]
         public void MemberTextVariables_FollowTheLocale()
         {
             using var client = MemberTemplateClient(out _);

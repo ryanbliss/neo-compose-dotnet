@@ -47,7 +47,7 @@ namespace NeoCompose.Runtime
             if (!IsLocalized(member, row))
                 return FillsPlain(member, row) ? ResolveVariables(row) : row.value;
             if (member.textVariables == null)
-                return client.Localization.ResolveTextTemplate(row.value);
+                return client.ReadLocalization().ResolveTextTemplate(row.value);
             return ResolveVariables(row);
         }
 
@@ -138,7 +138,7 @@ namespace NeoCompose.Runtime
                 return null;
             if (!IsLocalized(member, row))
                 return row.value;
-            return client.Localization.ResolveTextTemplate(row.value);
+            return client.ReadLocalization().ResolveTextTemplate(row.value);
         }
 
         /// <summary>A string's text where its member declares text variables, which read <paramref name="owner"/>.</summary>
