@@ -949,7 +949,7 @@ namespace NeoCompose.Tests
         {
             using var client = CreateClientWithLocalization(new Dictionary<string, string?>
             {
-                [ScoreVariablesText] = "[icu:count={{neo-var:score}}][icu:other={{neo-var:asset-score}}]{count:plural:one seed|{count} seeds}, {other:plural:one seed|{other} seeds} / {other:N0} / {{neo-var:score}}"
+                [ScoreVariablesText] = "[icu:count={{neo-var:score}}][icu:other={{neo-var:asset-score}}]{count:plural:one seed|{count:#,0.###} seeds}, {other:plural:one seed|{other:#,0.###} seeds} / {other:N0} / {{neo-var:score}}"
             });
             var dialogue = new TestDialogues(client).Create("dialogue-text-variables-root");
             NeoDialogueTextNode? shown = null;
