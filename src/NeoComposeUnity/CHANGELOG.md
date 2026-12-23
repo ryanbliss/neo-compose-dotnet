@@ -1,11 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.104.0] - 2026-12-23
 
 - Dialogue groups stop at the first match for `CanTrigger()`. Ranked requests reuse the priority order of unconditional dialogues and still check inherited conditions, visits and recency each time.
 - A dialogue resolves linked values when a condition needs its context or when the dialogue starts. For custom resolvers, a failed link during group selection skips that candidate and logs a warning on request. If the failure occurs at startup, the accepted request logs the exception and calls its finish callback without presenting.
 - Plain dialogue lines skip Smart Format parsing. Text nodes and options read visit and choice history directly.
-
 - Unlinked dialogue triggers reuse validated scalar comparisons. Numeric references still read live values. Generated dialogues reuse asset views and can share a read-only linked-value map when a node links one asset.
 - Generated dialogue groups reuse memory bindings when ranking ties. Custom stores can implement `INeoIndexedDialogueMemoryStore` and advance `DialogueMemoryRevision` when bindings change. Visit counts, timestamps, clock and random draws stay live.
 - Playback creates fewer per-option delegates. Generated int and string assignments can update an existing scalar through the leaf writer while preserving row snapshots and change notifications.
