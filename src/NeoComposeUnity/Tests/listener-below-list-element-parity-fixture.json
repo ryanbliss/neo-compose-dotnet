@@ -4,30 +4,46 @@
     "@storage(allowed: .Save) class Kit { public List<Rank> Ranks = [new(), new()]; }",
     "@storage(allowed: .Save) class Bag { public List<Kit> Made = []; public Kit After = new(); public Bag() { Made.Add(new Kit()); } }",
     "@storage(allowed: .Save) class Shift { public Bag Own = new(); }",
-    "@storage(allowed: .Save) class Camp { public Shift Direct = new(); public List<Shift> Shifts = []; public Camp() { Shifts.Add(new Shift()); } }",
+    "@storage(allowed: .Save) class Crew { public List<List<Rank>> Rows = [[new()]]; public Crew() { Rows[0].Add(Rows[0][0].Clone()); } }",
+    "@storage(allowed: .Save) class Camp { public Shift Direct = new(); public Crew Lead = new(); public List<Shift> Shifts = []; public Camp() { Shifts.Add(new Shift()); } }",
     "class Probe {",
     " @storage(allowed: .Save) public static Camp Base = new();",
     " @storage(allowed: .Save) public static string Log = \"\";",
     " public static void Heard(int level) { Log += $\"{level} \"; }",
-    " public static void Write() { Base.Direct.Own.Made[0].Ranks[0].Level = 5; Base.Direct.Own.After.Ranks[0].Level = 6; Base.Shifts[0].Own.Made[0].Ranks[0].Level = 7; Base.Shifts[0].Own.After.Ranks[0].Level = 8; }",
+    " public static void Write() { Base.Direct.Own.Made[0].Ranks[0].Level = 5; Base.Direct.Own.After.Ranks[0].Level = 6; Base.Shifts[0].Own.Made[0].Ranks[0].Level = 7; Base.Shifts[0].Own.After.Ranks[0].Level = 8; Base.Lead.Rows[0][0].Level = 9; Base.Lead.Rows[0][1].Level = 4; }",
     " public static string ReadLog() => Log;",
     "}"
   ],
   "returns": {},
-  "listener": {
-    "member": "7b2856a4-ea87-4fbe-aae2-d2cc29283cfd",
-    "owner": "dc2475f5-1714-5ed0-97bd-bcd8b82bb257",
-    "field": "4e13b05b-dfeb-4dab-b1af-4108be294b00",
-    "handler": "4b166c54-fef6-46d9-a81d-24ffb434765c",
-    "endpoint": {
-      "pathKey": "$/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}",
-      "memberId": "48506b40-cf68-59c8-874a-895ab9fffecf",
-      "sourceValueId": "0d73c29d-8808-4e23-b367-f09ebcaa7d23"
+  "listeners": [
+    {
+      "member": "7b2856a4-ea87-4fbe-aae2-d2cc29283cfd",
+      "owner": "1f041dc1-68f7-5f9b-a92d-f626641ba237",
+      "field": "4e13b05b-dfeb-4dab-b1af-4108be294b00",
+      "handler": "0d73c29d-8808-4e23-b367-f09ebcaa7d23",
+      "endpoint": {
+        "pathKey": "$/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}",
+        "memberId": "48506b40-cf68-59c8-874a-895ab9fffecf",
+        "sourceValueId": "99ecb71c-3191-44ba-8b78-b4e8a1889783"
+      }
+    },
+    {
+      "member": "21e9e9a1-913c-40c2-9a1a-126f84164f16",
+      "owner": "6ff5fea4-0ec0-58bc-b2ae-87f002ac0ed1",
+      "field": "4e13b05b-dfeb-4dab-b1af-4108be294b00",
+      "handler": "0d73c29d-8808-4e23-b367-f09ebcaa7d23",
+      "endpoint": {
+        "pathKey": "$/{\"kind\":\"list\",\"index\":1}",
+        "memberId": "53ca46ad-997f-57f0-a4d3-6a71a33727d9",
+        "sourceValueId": "d7a0d71a-1bc4-429c-96f9-8bb9eea4d8c2",
+        "entryIdentities": ["303807f6-5d9d-47d0-ade2-06df9caf88a7"]
+      }
     }
-  },
+  ],
   "heard": [
     "$/{\"kind\":\"class\",\"schemaKey\":\"Direct\"}/{\"kind\":\"class\",\"schemaKey\":\"Own\"}/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}",
+    "$/{\"kind\":\"class\",\"schemaKey\":\"Lead\"}/{\"kind\":\"class\",\"schemaKey\":\"Rows\"}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"list\",\"index\":1}",
     "$/{\"kind\":\"class\",\"schemaKey\":\"Shifts\"}/{\"kind\":\"list\",\"index\":0}/{\"kind\":\"class\",\"schemaKey\":\"Own\"}/{\"kind\":\"class\",\"schemaKey\":\"After\"}/{\"kind\":\"class\",\"schemaKey\":\"Ranks\"}/{\"kind\":\"list\",\"index\":0}"
   ],
-  "log": "6 8 "
+  "log": "6 8 4 "
 }

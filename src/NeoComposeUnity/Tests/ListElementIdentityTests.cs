@@ -114,8 +114,10 @@ namespace NeoCompose.Tests
         public void ADefaultListenerKeepsItsOwnRowBelowAnEntryWithNoSource()
         {
             JObject fixture = JObject.Parse(File.ReadAllText(Root + "listener-below-list-element-parity-fixture.json"));
-            using NeoClient client = Open(AddListener(
-                File.ReadAllText(Root + "listener-below-list-element-parity-export.json"), fixture["listener"]!));
+            string export = File.ReadAllText(Root + "listener-below-list-element-parity-export.json");
+            foreach (JToken listener in fixture["listeners"]!)
+                export = AddListener(export, listener);
+            using NeoClient client = Open(export);
             Invoke(client, "Write");
             Assert.That(Invoke(client, "ReadLog"), Is.EqualTo(fixture.Value<string>("log")));
         }

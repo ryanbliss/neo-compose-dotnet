@@ -244,8 +244,9 @@ namespace NeoCompose.Runtime
             /// <summary>
             /// The row below <paramref name="within"/> whose identity in that row's
             /// scope is <paramref name="name"/> followed by <paramref name="position"/>.
+            /// A bare source has no position. The scope's own row has an empty one.
             /// </summary>
-            private VirtualExpansionNode? Locate(VirtualExpansionNode within, string name, string position)
+            private VirtualExpansionNode? Locate(VirtualExpansionNode within, string name, string? position)
             {
                 string path = within.path + position;
                 if (name.StartsWith(PositionPrefix, StringComparison.Ordinal))
@@ -276,7 +277,7 @@ namespace NeoCompose.Runtime
                         continue;
                     if (!ownsSource && candidate.identityScope.PositionalLength == within.childScope.PositionalLength)
                     {
-                        if (position.Length == 0)
+                        if (position is null)
                             return candidate;
                         ownsSource = true;
                         continue;
@@ -299,7 +300,7 @@ namespace NeoCompose.Runtime
             {
                 int start = identity.IndexOf(":$", StringComparison.Ordinal);
                 return start < 0
-                    ? Locate(within, identity, string.Empty)
+                    ? Locate(within, identity, null)
                     : Locate(within, identity.Substring(0, start), identity.Substring(start + 2));
             }
 
