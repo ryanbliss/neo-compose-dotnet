@@ -242,6 +242,7 @@ namespace NeoCompose.Runtime.Json
         public string groupId = null!;
         /// <summary>The lookup entry; present exactly for a lookup group.</summary>
         public Pointer? valuePointer;
+        public Pointer[]? valuePointers;
         /// <summary><c>NeoDelegate&lt;void&gt;?</c>; only <c>TryTrigger</c> carries it.</summary>
         public Pointer? onFinishPointer;
     }

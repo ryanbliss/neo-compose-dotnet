@@ -514,6 +514,250 @@ namespace NeoCompose.Tests
             return Convert.ToDouble(NSGetterEvaluator.Evaluate(read, ctx));
         }
 
+        [Test]
+        public void TerminalRequestsAreBoundedPerDrain()
+        {
+            const string a = "dialogue-action-assign", b = "dialogue-action-assign-compound";
+            using var client = CreateClient(data =>
+            {
+                foreach (var id in new[] { a, b })
+                {
+                    var node = (DialogueActionsNode)data.dialogues[id].nodes["actions-start"];
+                    var logic = (UILogicAction)((DialogueLogicEditMemberAction)node.actions[0]).logic;
+                    logic.action.instructions = new Instruction[] {new FunctionCallInstruction
+                    {
+                        type=InstructionKind.FunctionCall, call=Request(DialogueOp.TryTrigger,StringPointer(id == a ? b : a))
+                    }};
+                    node.toNodeId = null;
+                }
+            });
+            var root = CreateLoggedDialogues(client, out var logger);
+            root.OnTrigger += d => { if (root.Presented.Count > 64) d.Dispose(); };
+            Assert.IsTrue(root.TryTrigger(a));
+            Assert.AreEqual(32, root.Presented.Count);
+            Assert.AreEqual(1, logger.Warnings.Count);
+            StringAssert.Contains(a, logger.Warnings[0]);
+            StringAssert.Contains(b, logger.Warnings[0]);
+            Assert.IsTrue(root.TryTrigger(b));
+            Assert.AreEqual(64, root.Presented.Count);
+            Assert.Zero(client.ActiveDialogueCount);
+        }
+
+        [Test]
+        public void PresenterDisposalAndCompletionCallbacksShareTheGuard()
+        {
+            using var client = CreateClient();
+            var root = CreateLoggedDialogues(client, out var logger);
+            root.OnTrigger += d => d.Dispose();
+            int callbacks = 0;
+            bool accepted = true;
+            void Again()
+            {
+                if (++callbacks < 20)
+                    accepted = root.TryTrigger("dialogue-direct", Again);
+            }
+            Assert.IsTrue(root.TryTrigger("dialogue-direct", Again));
+            Assert.IsFalse(accepted);
+            Assert.AreEqual(16, callbacks);
+            Assert.AreEqual(1, logger.Warnings.Count);
+            Assert.IsTrue(root.TryTrigger("dialogue-direct"));
+        }
+
+        private sealed class GiftRoute : NeoRoutedDialogueGroup
+        {
+            public GiftRoute(NeoDialoguesBase root) : base(root, "love") { }
+            public bool CanTrigger(TestLookupValue npc, TestLookupValue item) => CanTriggerRoute(npc, item);
+            public bool TryTrigger(TestLookupValue npc, TestLookupValue item) => TryTriggerRoute(null, npc, item);
+        }
+
+        [Test]
+        public void InheritedRoutesAreExactAndPreservePrimaryAndInnerTrigger()
+        {
+            using var client = CreateClient(data =>
+            {
+                data.dialogueGroups["between"] = new FolderDialogueGroup
+                {
+                    id = "between",
+                    parentDialogueGroupId = "group-lookup",
+                    conditions = new[] { Condition(ThisEqualsContextTrigger()) }
+                };
+                data.dialogueGroups["byItem"] = new LookupDialogueGroup { id = "byItem", parentDialogueGroupId = "between" };
+                data.dialogueGroups["love"] = new StandardDialogueGroup { id = "love", parentDialogueGroupId = "byItem" };
+                Add("fan-carrot", "lookup-value-direct", "asset-item-value");
+                Add("fan-other", "lookup-value-direct", "asset-item-value-b");
+                Add("shop-carrot", "asset-item-value", "asset-item-value");
+                void Add(string id, string npc, string item)
+                {
+                    var line = Dialogue(id, id, "love", primaryLinkedValueId: npc, linkedValueIds: npc == item ? new[] { npc } : new[] { npc, item });
+                    line.triggerNode.dialogueGroupSettings!.route = new[]
+                    {
+                        new DialogueRouteBinding {groupId="group-lookup",valueId=npc},
+                        new DialogueRouteBinding {groupId="byItem",valueId=item},
+                    };
+                    data.dialogues.Add(id, line);
+                }
+            });
+            var root = new TestDialogues(client, valueResolver: id => new TestLookupValue(id));
+            var group = new GiftRoute(root);
+            var fan = new TestLookupValue("lookup-value-direct");
+            var carrot = new DerivedTestLookupValue("asset-item-value");
+            var other = new TestLookupValue("asset-item-value-b");
+            Assert.IsTrue(group.CanTrigger(fan, carrot));
+            Assert.IsFalse(group.CanTrigger(carrot, other));
+            Assert.IsFalse(root.CanTriggerGroup("love", null, null));
+            Assert.IsTrue(group.TryTrigger(fan, carrot));
+            Assert.IsFalse(root.TryTrigger("fan-carrot"));
+            Assert.AreEqual("fan-carrot", root.LastPresented.Id);
+            Assert.AreSame(carrot, root.LastPresented.Context.Trigger);
+            Assert.IsTrue(group.TryTrigger(fan, other));
+            root.LastPresented.Dispose();
+            Assert.AreEqual("fan-other", root.LastPresented.Id);
+            Assert.AreSame(other, root.LastPresented.Context.Trigger);
+            root.LastPresented.Dispose();
+            Assert.IsTrue(root.TryTrigger("fan-carrot"));
+            Assert.AreEqual(fan.valueId, ((TestLookupValue)root.LastPresented.Context.Primary!).valueId);
+            Assert.AreEqual(carrot.valueId, ((TestLookupValue)root.LastPresented.Context.Trigger!).valueId);
+            root.LastPresented.Dispose();
+            Assert.IsTrue(group.TryTrigger(carrot, carrot));
+            Assert.AreEqual("shop-carrot", root.LastPresented.Id);
+        }
+
+        [TestCase("direct", "dialogue-direct")]
+        [TestCase("standard", "dialogue-priority-high")]
+        [TestCase("lookup", "dialogue-lookup-direct")]
+        [TestCase("ineligible", null)]
+        [TestCase("self", null)]
+        [TestCase("terminal", "dialogue-direct")]
+        public void TriggerActionContinuesInOrder(string kind, string? expected)
+        {
+            const string a = "dialogue-action-assign";
+            var client = CreateClient(d =>
+            {
+                var actions = (DialogueActionsNode)d.dialogues[a].nodes["actions-start"];
+                var logic = (UILogicAction)((DialogueLogicEditMemberAction)actions.actions[0]).logic;
+                var call = kind switch
+                {
+                    "standard" => GroupRequest(DialogueOp.TryTrigger, "group-priority"),
+                    "lookup" => GroupRequest(DialogueOp.TryTrigger, "group-lookup", LookupDirectValue()),
+                    _ => Request(DialogueOp.TryTrigger, StringPointer(kind == "self" ? a : kind == "ineligible" ? "dialogue-condition-false" : "dialogue-direct"))
+                };
+                logic.action.instructions = new Instruction[] { new FunctionCallInstruction { type = InstructionKind.FunctionCall, call = call } };
+                if (kind == "terminal")
+                    actions.toNodeId = null;
+            });
+            var root = CreateScriptDialogues(client);
+            var events = new List<string>();
+            NeoDialogueTextNode? shown = null;
+            root.OnTrigger += d =>
+            {
+                events.Add("trigger " + d.Id + " " + d.State);
+                d.OnShow += n => { shown = n; events.Add("show " + n.Id); };
+                d.OnError += e => events.Add("ERROR " + e);
+            };
+            Assert.IsTrue(root.TryTrigger(a, () => events.Add("finish A")));
+            if (kind != "terminal")
+            {
+                CollectionAssert.AreEqual(new[] { "trigger " + a + " Created", "show text-after-action" }, events);
+                shown!.Next();
+            }
+            int offset = kind == "terminal" ? 1 : 2;
+            Assert.AreEqual("finish A", events[offset]);
+            Assert.AreEqual(offset + (expected == null ? 1 : 3), events.Count);
+            if (expected != null)
+                Assert.AreEqual("trigger " + expected + " Created", events[offset + 1]);
+            client.Dispose();
+        }
+
+        [Test]
+        public void ThreeLookupActionPreservesTheInnermostTriggerAndResolvesTheWholeRoute()
+        {
+            const string source = "dialogue-action-assign";
+            const string destination = "gift-witness";
+            using var client = CreateClient(data =>
+            {
+                data.dialogueGroups["item"] = new LookupDialogueGroup { id = "item", parentDialogueGroupId = "group-lookup" };
+                data.dialogueGroups["witness"] = new LookupDialogueGroup { id = "witness", parentDialogueGroupId = "item" };
+                var line = Dialogue(destination, destination, "witness", linkedValueIds: new[] { "lookup-value-direct", "asset-item-value", "asset-item-value-b" });
+                line.triggerNode.dialogueGroupSettings!.route = new[]{
+                    new DialogueRouteBinding{groupId="group-lookup",valueId="lookup-value-direct"},
+                    new DialogueRouteBinding{groupId="item",valueId="asset-item-value"},
+                    new DialogueRouteBinding{groupId="witness",valueId="asset-item-value-b"}
+                };
+                data.dialogues.Add(destination, line);
+                var node = (DialogueActionsNode)data.dialogues[source].nodes["actions-start"];
+                var logic = (UILogicAction)((DialogueLogicEditMemberAction)node.actions[0]).logic;
+                var call = (FunctionPointer)GroupRequest(DialogueOp.TryTrigger, "witness");
+                ((DialogueGroupFunction)call.function).info.valuePointers = new Pointer[]{ LookupDirectValue(),
+                   new ReferencePointer{type=PointerKind.Reference,valueId="asset-item-value"},
+                   new ReferencePointer{type=PointerKind.Reference,valueId="asset-item-value-b"}};
+                logic.action.instructions = new Instruction[] { new FunctionCallInstruction { type = InstructionKind.FunctionCall, call = call } };
+                node.toNodeId = null;
+            });
+            var root = CreateScriptDialogues(client);
+            Assert.IsTrue(root.TryTrigger(source));
+            Assert.AreEqual(destination, root.LastPresented.Id);
+            Assert.AreEqual("asset-item-value-b", client.dialogues[destination].triggerNode.dialogueGroupSettings!.route![2].valueId);
+            Assert.IsNotNull(root.LastPresented.Context.Trigger);
+            root.LastPresented.Dispose();
+            Assert.IsTrue(root.TryTrigger(destination));
+        }
+
+        [Test]
+        public void DistinctDialoguesDoNotConsumeEachOthersSynchronousLimit()
+        {
+            const int length = 64;
+            using var client = CreateClient(data =>
+            {
+                for (int i = 0; i < length; i++)
+                {
+                    var id = $"step-{i}";
+                    data.dialogues.Add(id, Dialogue(id, id, "group-priority"));
+                }
+            });
+            var root = CreateLoggedDialogues(client, out var logger);
+            root.OnTrigger += d => d.Dispose();
+            int step = 0;
+            void Next()
+            {
+                if (++step < length)
+                    root.TryTrigger($"step-{step}", Next);
+            }
+            Assert.IsTrue(root.TryTrigger("step-0", Next));
+            Assert.AreEqual(length, step);
+            Assert.IsEmpty(logger.Warnings);
+        }
+
+        [Test]
+        public void SparseRoutedGroupsOnlyResolveOnePairsLinks()
+        {
+            using var client = CreateClient(data =>
+            {
+                data.dialogueGroups["items"] = new LookupDialogueGroup { id = "items", parentDialogueGroupId = "group-lookup" };
+                for (int i = 0; i < 11000; i++)
+                {
+                    var id = i < 1000 ? $"npc-{i}" : $"item-{i - 1000}";
+                    data.values.Add(id, new ObjectMemberValue { id = id, createdAt = Now, updatedAt = Now, value = new Dictionary<string, string>() });
+                }
+                for (int i = 0; i < 20; i++)
+                {
+                    var npc = $"npc-{i * 50}";
+                    var item = $"item-{i * 500}";
+                    var id = $"line-{i}";
+                    var line = Dialogue(id, id, "items", linkedValueIds: new[] { npc, item }, conditions: new[] { Condition(ThisEqualsContextTrigger()) });
+                    line.triggerNode.dialogueGroupSettings!.route = new[] { new DialogueRouteBinding { groupId = "group-lookup", valueId = npc }, new DialogueRouteBinding { groupId = "items", valueId = item } };
+                    data.dialogues.Add(id, line);
+                }
+            });
+            var resolved = new HashSet<string>();
+            var root = new TestDialogues(client, valueResolver: id => { resolved.Add(id); return new TestLookupValue(id); });
+            var npc = new TestLookupValue("npc-950");
+            Assert.IsFalse(root.RequestRoute("items", new object[] { npc, new TestLookupValue("item-0") }, null, false, null));
+            Assert.IsEmpty(resolved);
+            Assert.IsTrue(root.RequestRoute("items", new object[] { npc, new TestLookupValue("item-9500") }, null, true, null));
+            Assert.AreEqual("line-19", root.LastPresented.Id);
+            CollectionAssert.AreEquivalent(new[] { "npc-950", "item-9500" }, resolved);
+        }
+
         private static TestDialogues CreateScriptDialogues(NeoClient client)
         {
             return new TestDialogues(

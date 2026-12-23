@@ -394,6 +394,7 @@ namespace NeoCompose.Runtime.NeoScript
                 case DialogueGroupFunction group:
                     return (group.info.valuePointer is not null
                             && AnyPointer(group.info.valuePointer, predicate))
+                        || (group.info.valuePointers is { } inputs && AnyPointer(inputs, predicate))
                         || (group.info.onFinishPointer is not null
                             && AnyPointer(group.info.onFinishPointer, predicate));
                 case DialogueFunction dialogue:

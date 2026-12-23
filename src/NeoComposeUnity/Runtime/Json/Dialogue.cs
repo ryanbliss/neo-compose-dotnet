@@ -303,10 +303,17 @@ namespace NeoCompose.Runtime.Json
         public LogicCondition[] conditions = null!;
     }
 
+    public class DialogueRouteBinding
+    {
+        public string groupId = null!;
+        public string valueId = null!;
+    }
+
     public class DialogueGroupSettings
     {
         public string dialogueGroupId = null!;
         public string? lookupValueId;
+        public DialogueRouteBinding[]? route;
         public DialogueGroupPrioritySettings priority = null!;
     }
 
