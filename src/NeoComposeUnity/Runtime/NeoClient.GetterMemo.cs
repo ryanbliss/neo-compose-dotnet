@@ -793,11 +793,16 @@ namespace NeoCompose.Runtime
         // Like the random seed, localization is one input to the read index.
         // Reuse its dependency edges so nested readers and their watchers
         // follow locale changes without checking a revision on every memo hit.
-        private const string LocaleDependency = "\0localization";
+        internal const string LocaleDependency = "\0localization";
+        internal long LocalizationReads
+        {
+            get; private set;
+        }
 
         internal NeoLocalization ReadLocalization()
         {
-            CaptureRowRead(LocaleDependency, null);
+            LocalizationReads++;
+            NoteRowRead(LocaleDependency);
             return Localization;
         }
 

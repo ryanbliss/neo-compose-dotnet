@@ -162,6 +162,8 @@ namespace NeoCompose.Runtime
             string? result = null;
             try
             {
+                if (member.Format != NeoStringFormatKind.Plain)
+                    client.ReadLocalization();
                 result = owner.Reader is { } reader
                     ? FillInReader(client, memo, owner, reader, member.name)
                     : FillRented(client, memo, owner, member.name);
