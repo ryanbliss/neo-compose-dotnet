@@ -2231,6 +2231,13 @@ namespace NeoCompose.Runtime
                 }
                 return;
             }
+            if (tombstone && row is not null && IsAuthoredArgument(valueId))
+            {
+                MemberValue unlinked = CloneRowForWrite(row);
+                unlinked.containerId = MemberValue.NoContainer;
+                plan.Set(ownership, unlinked);
+                return;
+            }
             if (writable && plan.ReclaimingEntries && ReferenceEquals(row, stored) && IsStoredLeaf(row))
             {
                 RemoveOwnedRow(plan, ownership, valueId);

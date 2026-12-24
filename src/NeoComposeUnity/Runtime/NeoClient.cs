@@ -4380,6 +4380,10 @@ namespace NeoCompose.Runtime
                     InvalidateGetterMemoForRow(sourceValueId);
                 return sourceValueId;
             }
+            // Its defaults belong to the store that holds it, so they come
+            // before a replay's temporary copy at the same id.
+            if (currentDestinationValueId == sourceValueId)
+                EnsureVirtualReplayArgumentReady(sourceValueId);
             Member? sourceMember = TryInferMemberForValueId(
                 sourceValueId,
                 out Member? inferredSourceMember)
@@ -4823,8 +4827,12 @@ namespace NeoCompose.Runtime
             return clone;
         }
 
-        private string ClonedGraphId(NeoValueOwnership ownership, MemberValue row, ClonedValueOccurrence copies)
+        private string ClonedGraphId(NeoValueOwnership ownership, MemberValue row, Member? member, ClonedValueOccurrence copies)
         {
+            // An authored unordered list replaces the default entries. Its copy
+            // would inherit them again at the replayed id.
+            if (member is ListMember list && IsUnorderedList(list) && data.values.ContainsKey(row.id))
+                return NeoGeneratedTypesSupport.NewRowId();
             // Keep an expansion's descendants in the copy's new namespace.
             // Giving every spine an unrelated id makes it an independent
             // constructor root, recursively replaying the same character parts.
@@ -4895,7 +4903,7 @@ namespace NeoCompose.Runtime
 
                 // The copy reads the plan's pending source as-is. Track its
                 // inputs without flushing that plan while the clone is staged.
-                string freshId = ClonedGraphId(sourceOwnership, sourceRow, copies);
+                string freshId = ClonedGraphId(sourceOwnership, sourceRow, sourceMember, copies);
                 MemberValue clone = FreshCopy(sourceRow, freshId, clonedContainerId);
                 copies.Values.Add((sourceOwnership, sourceValueId), (clone.id, sourceMember));
                 // P127 §12.1: a copied row reads its type from the copy of the
@@ -4921,7 +4929,11 @@ namespace NeoCompose.Runtime
                             {
                                 // A constructor can clone a sparse shared value
                                 // before its ordinary load-order replay has run.
+                                // That replay publishes only rows this copy hasn't read.
+                                bool current = plan.BaseRevision >= foreignWriteRevision;
                                 EnsureVirtualReplayArgumentReady(sourceObject.id);
+                                if (current)
+                                    plan.Rebase();
                                 foreach (var link in EnumerateConstructorSettledAggregateLinks(sourceObject, sourceMember))
                                     effectiveFields[link.schemaKey] = link.valueId;
                                 if (TryResolveVirtualClassChildren(sourceObject.id, out var virtualChildren))
@@ -5072,9 +5084,12 @@ namespace NeoCompose.Runtime
                     {
                         NeoValueOwnership entryOwnership =
                             ChildOwnership(entryMember, sourceOwnership);
-                        foreach (string memberId in EnumerateContainerMemberValueIds(
-                            sourceOwnership,
-                            sourceValueId))
+                        IEnumerable<string> memberIds = EnumerateContainerMemberValueIds(sourceOwnership, sourceValueId);
+                        // An entry the store holds replaces the default one.
+                        if (virtualEntriesByContainer.TryGetValue(sourceValueId, out var defaultEntries))
+                            memberIds = System.Linq.Enumerable.Union(memberIds, new List<string>(defaultEntries).FindAll(
+                                id => sourceOwnership == NeoValueOwnership.Asset || !GetWritableStore(sourceOwnership).values.ContainsKey(id)));
+                        foreach (string memberId in memberIds)
                         {
                             CloneOwnedValueGraphWithFreshIds(
                                 plan,
@@ -6776,8 +6791,8 @@ namespace NeoCompose.Runtime
             if (requiredChildId is not null && childValueId != requiredChildId)
                 return false;
             member = ResolveOwnedMemberType(parent, sourceMember, parent.classId!, parameter.member);
-            if (string.IsNullOrWhiteSpace(childValueId)
-                || member is not (ClassMember or ListMember or DictionaryMember or TupleMember))
+            // Only a class value stays the argument's row. A collection or tuple field holds a copy.
+            if (string.IsNullOrWhiteSpace(childValueId) || member is not ClassMember)
             {
                 childValueId = null;
                 member = null;
@@ -9096,7 +9111,7 @@ namespace NeoCompose.Runtime
             MemberValue? row = plan == null ? PeekValueRow(id) : plan.Resolve(id);
             if (row == null || row.IsRemoved)
                 return false;
-            if (!string.IsNullOrEmpty(row.containerId))
+            if (row.containerId is not null)
                 return row.containerId == container;
             if (plan?.DetachedObjects?.ContainsKey(id) == true)
                 return false;
@@ -9245,7 +9260,7 @@ namespace NeoCompose.Runtime
                 if (effective.containerId is null && (candidateReadPlan?.DetachedObjects?.ContainsKey(memberId) == true
                     || ActiveScriptContext?.allocationTracker.DetachedStore(memberId) is not null))
                     continue;
-                if (!string.IsNullOrEmpty(effective.containerId) && effective.containerId != containerValueId)
+                if (effective.containerId is not null && effective.containerId != containerValueId)
                     continue;
                 members.Add(memberId);
             }
@@ -12785,7 +12800,7 @@ namespace NeoCompose.Runtime
                     || defaults?.Contains(id) == true || staticRoots.Contains(id)
                     || candidateReadPlan is not null && BindsValue(candidateReadPlan, ownership, id))
                     return false;
-                if (IsAuthoredClassOwnedBy(id, ownership))
+                if (IsAuthoredClassOwnedBy(id, ownership) && !ReleasesEntry(ownership, id))
                     return false;
                 if (store.values.TryGetValue(id, out var stored)
                     && !string.IsNullOrEmpty(stored.mapKey) && !loadedPartitionRowIds.ContainsKey(stored.mapKey!))
@@ -12868,6 +12883,14 @@ namespace NeoCompose.Runtime
             }
             return true;
         }
+
+        /// <summary>
+        /// Whether the write being prepared takes an entry out of its
+        /// collection. An authored entry's own row still names that collection.
+        /// </summary>
+        private bool ReleasesEntry(NeoValueOwnership ownership, string id) =>
+            candidateReadPlan?.HeldBy is { } batch
+            && batch.TryGetEntryParent(ownership, id, out string? parentId) && parentId is null;
 
         private static bool BindsValue(NeoWritePlan plan, NeoValueOwnership ownership, string valueId)
         {
@@ -12995,7 +13018,8 @@ namespace NeoCompose.Runtime
             }
             foreach (string rowId in AuthoredClassOwnedRoots(ownership))
             {
-                MarkReachableValue(ownership, rowId, reachable);
+                if (!ReleasesEntry(ownership, rowId))
+                    MarkReachableValue(ownership, rowId, reachable);
             }
             if (includeOtherStoreInputs)
                 MarkOtherStoreConstructorInputs(ownership, reachable);
@@ -13100,7 +13124,7 @@ namespace NeoCompose.Runtime
                             yield return id;
                         continue;
                     }
-                    if (emitted.Add(id))
+                    if (!ReleasesEntry(ownership, id) && emitted.Add(id))
                         yield return id;
                 }
             }

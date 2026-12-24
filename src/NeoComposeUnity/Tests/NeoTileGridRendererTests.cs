@@ -2126,7 +2126,6 @@ namespace NeoCompose.Tests
             {
                 var constructor = ConfigureSparseListConstructor(schemaClient, "virtual-objects-constructor",
                     ObjectLayerLinkClassId, "object-layer-link-objects-member", "Objects", ObjectClassId);
-                constructor.action!.typeInfo.required = true;
                 var objectsMember = (ListMember)schemaClient.members[schemaClient.classes[ObjectLayerLinkClassId].schema["Objects"]];
                 objectsMember.defaultValue!.init!.code = "[new Shop()]";
                 var body = objectsMember.defaultValue.init.compiled!;
@@ -3737,27 +3736,22 @@ namespace NeoCompose.Tests
         public void ObjectPlacementsCloneConstructorSettledSparseChildrenRecursively()
         {
             var data = BuildClassBackedTileGridProjectData();
-            var client = NeoTestSaveStack.ClientFromSchema(data);
-            var asset = (TestComposedObject)NeoGeneratedTypesSupport.ResolveClassValue(
-                client,
-                "shop-object",
-                BuildClassBackedReadOnlyFactories(),
-                BuildClassBackedWritableFactories())!;
+            using var schemaClient = NeoTestSaveStack.ClientFromSchema(data);
             ConstructorRecord rootConstructor = ConfigureSparseListConstructor(
-                client,
+                schemaClient,
                 "shop-object-constructor",
                 ObjectClassId,
                 "object-children-member",
                 "Children",
                 TileLayerLinkClassId);
             ConstructorRecord childConstructor = ConfigureSparseListConstructor(
-                client,
+                schemaClient,
                 "shop-child-constructor",
                 TileLayerLinkClassId,
                 "tile-layer-link-tiles-member",
                 "Tiles",
                 BaseTileClassId);
-            var authored = (Dictionary<string, MemberValue>)client.values;
+            var authored = data.values;
             var assetRow = (ObjectMemberValue)authored["shop-object"];
             assetRow.instanceConstructorId = rootConstructor.id;
             assetRow.constructorArgs = new Dictionary<string, JToken?>
@@ -3802,6 +3796,12 @@ namespace NeoCompose.Tests
                 value = new NeoVector2Value { x = 23, y = -17 },
             };
 
+            var client = NeoTestSaveStack.ClientFromSchema(data);
+            var asset = (TestComposedObject)NeoGeneratedTypesSupport.ResolveClassValue(
+                client,
+                "shop-object",
+                BuildClassBackedReadOnlyFactories(),
+                BuildClassBackedWritableFactories())!;
             var primitive = NeoTileGridPrimitive.ResolveForSave(
                 client,
                 "town-grid",
@@ -3818,27 +3818,21 @@ namespace NeoCompose.Tests
             Assert.IsTrue(layer.SpawnClone(new Vector2Int(4, 5), asset).Ok);
             NeoObjectProjection placed = layer.GetObjectProjection(new Vector2Int(4, 5))!;
             var placedRoot = (ObjectMemberValue)client.saveValues[placed.InstanceId.Value];
-            var placedChildren = (ArrayMemberValue)client.saveValues[
-                placedRoot.value!["Children"]];
-            var placedChild = (ObjectMemberValue)client.saveValues[
-                placedChildren.value!.Single()];
-            var placedTiles = (ArrayMemberValue)client.saveValues[
-                placedChild.value!["Tiles"]];
-            var placedTile = (ObjectMemberValue)client.saveValues[
-                placedTiles.value!.Single()];
-            var placedCell = (Vector2MemberValue)client.saveValues[
-                placedTile.value!["Cell"]];
+            // The placement replays its own lists from the asset's arguments.
+            var placedChildren = (ArrayMemberValue)client.ResolveClassChildRow(placedRoot, "Children")!;
+            var placedChild = (ObjectMemberValue)client.ResolveValueRow(placedChildren.value!.Single())!;
+            var placedTiles = (ArrayMemberValue)client.ResolveClassChildRow(placedChild, "Tiles")!;
+            var placedTile = (ObjectMemberValue)client.ResolveValueRow(placedTiles.value!.Single())!;
+            var placedCell = (Vector2MemberValue)client.ResolveClassChildRow(placedTile, "Cell")!;
 
-            Assert.AreEqual("shop-constructor-children", placedChildren.sourceValueId);
-            Assert.AreEqual("shop-constructor-child", placedChild.sourceValueId);
-            Assert.AreEqual("shop-constructor-child-tiles", placedTiles.sourceValueId);
-            Assert.AreEqual("shop-constructor-tile", placedTile.sourceValueId);
-            Assert.AreEqual("shop-constructor-tile-cell", placedCell.sourceValueId);
+            Assert.AreNotEqual("shop-constructor-children", placedChildren.id);
+            Assert.AreNotEqual("shop-constructor-child", placedChild.id);
+            Assert.AreNotEqual("shop-constructor-child-tiles", placedTiles.id);
+            Assert.AreNotEqual("shop-constructor-tile", placedTile.id);
             Assert.AreEqual(23, placedCell.value!.x);
             Assert.AreEqual(-17, placedCell.value.y);
-            CollectionAssert.DoesNotContain(
-                client.sessionValues.Keys,
-                placedTiles.id,
+            Assert.IsTrue(client.TryGetValueOwnership(placedTiles.id, out NeoValueOwnership tilesOwnership));
+            Assert.AreEqual(NeoValueOwnership.Save, tilesOwnership,
                 "the nested Save member must remain in the placement's Save ownership");
         }
 
@@ -12045,7 +12039,7 @@ namespace NeoCompose.Tests
             {
                 compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
                 parameters = ((ListMember)members[listMemberId]).defaultValue!.init!.compiled!.parameters,
-                typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null },
+                typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null, required = true },
                 instructions = Array.Empty<Instruction>(),
             };
             constructors[constructor.id] = constructor;

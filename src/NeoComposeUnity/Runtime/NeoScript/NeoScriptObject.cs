@@ -81,7 +81,6 @@ namespace NeoCompose.Runtime.NeoScript
         {
             internal RuntimeSetReferences? setReferences;
             internal string? sharedReadKey;
-            internal object?[]? storedLists;
             internal object?[]? constructorArgs;
             internal ConstructorRecord? constructor;
             internal NeoGeneratedClassValue? view;
@@ -254,16 +253,6 @@ namespace NeoCompose.Runtime.NeoScript
         }
         /// <summary>A declared constructor is still running, so a materialization may leave required members unset.</summary>
         internal bool constructing;
-        /// <summary>The local list each List slot was stored from during construction, so a constructor argument the body stored records as that field's row.</summary>
-        internal object?[]? storedLists
-        {
-            get => extras?.storedLists;
-            set
-            {
-                if (value != null || extras != null)
-                    (extras ??= new()).storedLists = value;
-            }
-        }
         // Hold the row, never a reusable buffer after its owner leaves Save.
         internal ObjectMemberValue? PlacementRow
         {

@@ -43,13 +43,23 @@ namespace NeoCompose.Runtime
         internal bool TryGetReplayReference(string id, [NotNullWhen(true)] out MemberValue? row, NeoValueOwnership? ownership = null)
         {
             if (!isReplayingVirtualInstance || capturedValueReads is null)
-                return ownership is NeoValueOwnership store ? TryGetValue(store, id, out row) : TryGetValue(id, out row);
+                return Find(out row);
             var reads = ConsumedValueReads;
             using var capture = SuppressValueReads();
-            bool found = ownership is NeoValueOwnership preferred ? TryGetValue(preferred, id, out row) : TryGetValue(id, out row);
+            bool found = Find(out row);
             reads?.Add(row is ObjectMemberValue { classId: not null } ? "identity:" + id : id);
             getterValueReadCapture?.Add(row is ObjectMemberValue { classId: not null } ? "identity:" + id : id);
             return found;
+
+            bool Find([NotNullWhen(true)] out MemberValue? row)
+            {
+                if (ownership is not NeoValueOwnership store)
+                    return TryGetValue(id, out row);
+                // No store owns an argument that only its construction names,
+                // but what the argument holds can also be a stored field's.
+                return TryGetValue(store, id, out row)
+                    || store == NeoValueOwnership.Asset && isReplayingVirtualInstance && TryGetValue(id, out row);
+            }
         }
 
         /// <summary>

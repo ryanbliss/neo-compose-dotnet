@@ -7528,7 +7528,9 @@ namespace NeoCompose.Runtime
                     // fresh row as an unbound slot does.
                     bool released = slotWrite == SlotWrite.Release
                         || (bound && SharesStringRoot(client, existingId))
-                        || (bound && NeoClient.IsConstructorArgument(parent, existingId));
+                        || (bound && NeoClient.IsConstructorArgument(parent, existingId))
+                        || (bound && member is ClassMember or ObjectMember && parentOwnership != NeoValueOwnership.Asset
+                            && client.IsConstructorArgumentEntry(parent, existingId));
                     if (bound && !released)
                         NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, member, assignedCollection, targetEnv);
                     // P112 §4.1. A collection slot that holds a row keeps it,

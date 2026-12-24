@@ -18,6 +18,32 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
+        /// Whether a collection that a construction's arguments name holds the
+        /// row, as when a constructor keeps one entry of its list.
+        /// </summary>
+        internal bool IsConstructorArgumentEntry(ObjectMemberValue? construction, string id)
+        {
+            if (construction?.constructorArgs is not { Count: > 0 })
+                return false;
+            HashSet<string> parents = RentIdSet();
+            try
+            {
+                CollectPlacementParents(id, parents);
+                foreach (string parentId in parents)
+                    if (parentId != construction.id
+                        && TryGetValue(parentId, out MemberValue? parent)
+                        && parent is not ObjectMemberValue { classId: not null }
+                        && (IsConstructorArgument(construction, parentId) || IsConstructorArgumentEntry(construction, parentId)))
+                        return true;
+                return false;
+            }
+            finally
+            {
+                ReturnIdSet(parents);
+            }
+        }
+
+        /// <summary>
         /// The rows a construction's arguments name, and every stored row those
         /// own. Collected when a replay first asks about a row it did not make.
         /// </summary>
@@ -50,12 +76,46 @@ namespace NeoCompose.Runtime
             /// <summary>Whether the row is an argument's.</summary>
             internal bool Contains(string id) => !IsNew(id) && Ids.Contains(id);
 
+            /// <summary>
+            /// Whether an argument's stored row has the id a replay derives.
+            /// Climbs from the row, since the rows an argument owns can be a
+            /// whole scene.
+            /// </summary>
+            internal bool TakesDerivedId(string id)
+            {
+                if (!IsSaved(id) && !client.sessionData.values.ContainsKey(id))
+                    return false;
+                List<string> owners = client.RentIdList();
+                HashSet<string> seen = client.RentIdSet();
+                try
+                {
+                    owners.Add(id);
+                    for (int i = 0; i < owners.Count; i++)
+                    {
+                        string owner = owners[i];
+                        if (owner == root.id || !seen.Add(owner))
+                            continue;
+                        if (IsConstructorArgument(root, owner))
+                            return true;
+                        client.CollectPlacementParents(owner, owners);
+                    }
+                    return false;
+                }
+                finally
+                {
+                    client.ReturnIdSet(seen);
+                    client.ReturnIdList(owners);
+                }
+            }
+
             // Most rows of a replay are its own. A body that writes to an
             // argument publishes the stored row again under its id.
             private bool IsNew(string id) =>
-                replayed?.Contains(id) == true && client.candidateReplay is null
-                && !client.data.values.ContainsKey(id) && !client.saveData.values.ContainsKey(id)
-                && !client.userSource.userData.values.ContainsKey(id);
+                replayed?.Contains(id) == true && client.candidateReplay is null && !IsSaved(id);
+
+            private bool IsSaved(string id) =>
+                client.data.values.ContainsKey(id) || client.saveData.values.ContainsKey(id)
+                || client.userSource.userData.values.ContainsKey(id);
 
             /// <summary>
             /// Whether the row is an argument's, including one that only the
@@ -74,8 +134,10 @@ namespace NeoCompose.Runtime
 
             private HashSet<string> Collect()
             {
-                var collected = new HashSet<string>(StringComparer.Ordinal);
+                // An argument can lead back to the construction, whose own rows don't count.
+                var collected = new HashSet<string>(StringComparer.Ordinal) { root.id };
                 CollectArguments(root, collected);
+                collected.Remove(root.id);
                 return collected;
             }
 

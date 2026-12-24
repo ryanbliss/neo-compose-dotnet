@@ -251,7 +251,9 @@ namespace NeoCompose.Runtime
                             parents.Add(container);
                     foreach (string parentId in parents)
                     {
-                        if (removing.Contains(parentId) || seen.Contains(parentId))
+                        // An object can name one child as an argument and hold
+                        // another in a field, so a seen parent is read again.
+                        if (removing.Contains(parentId))
                             continue;
                         bool stored = false;
                         foreach (NeoValueOwnership store in WritableStores)
@@ -281,6 +283,19 @@ namespace NeoCompose.Runtime
                     ReturnIdSet(parents);
                 }
             }
+        }
+
+        /// <summary>Whether an authored construction needs the authored row <paramref name="valueId"/> as an argument or an entry of one.</summary>
+        private bool IsAuthoredArgument(string valueId)
+        {
+            if (!ValueInferenceIndex.Parents.TryGetValue(valueId, out var parents))
+                return false;
+            foreach (var parent in parents)
+                if (parent.Value is ObjectMemberValue { classId: not null } recipe
+                    ? ConstructorArgsReference(recipe, valueId)
+                    : IsAuthoredArgument(parent.Key))
+                    return true;
+            return false;
         }
 
         /// <summary>

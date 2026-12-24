@@ -854,8 +854,6 @@ namespace NeoCompose.Runtime
             private readonly string? constructedClassId;
             private NeoScript.NSGetterEvaluator.Context? evaluationContext;
             internal ObjectMemberValue? initializerReceiver;
-            // The row an initializer stored a collection in, by the collection object.
-            private Dictionary<object, string>? initializedRows;
 
             internal NeoConstructionScope(
                 NeoClient client,
@@ -879,18 +877,10 @@ namespace NeoCompose.Runtime
                 referenceOwnership?.Clear();
                 listenerInitializers?.Clear();
                 initializerSources?.Clear();
-                initializedRows?.Clear();
             }
 
             internal void RecordInitializerSource(string path, string sourceId) =>
                 (initializerSources ??= new(StringComparer.Ordinal))[path] = sourceId;
-
-            internal void RecordInitializedRow(object value, string id) =>
-                (initializedRows ??= new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance))[value] = id;
-
-            /// <summary>The row an initializer stored <paramref name="value"/> in, or null.</summary>
-            internal string? InitializedRow(object? value) =>
-                value is not null && initializedRows?.TryGetValue(value, out string? id) == true ? id : null;
 
             /// <summary>
             /// Per-class recursion guard for literal defaults: false when
@@ -5927,7 +5917,7 @@ namespace NeoCompose.Runtime
                     SerializeConstructionProvenanceArgs(
                         client,
                         resolved.link.record,
-                        CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope, replayedArguments: replayedArguments)));
+                        CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, replayedArguments)));
             }
             finally
             {
@@ -5965,8 +5955,6 @@ namespace NeoCompose.Runtime
             object?[] argumentValues,
             NeoScript.NSGetterEvaluator.Context ctx,
             bool deferLiterals,
-            NeoConstructionScope? construction = null,
-            NeoScript.NeoScriptObject? detached = null,
             IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             ConstructorRecord? record = resolved.link.record;
@@ -6007,11 +5995,9 @@ namespace NeoCompose.Runtime
                     : argument;
                 argumentType = NeoTypeRules.Declared(argumentType);
                 MemberKind declaredKind = argumentType.type;
-                // A collection an initializer or the body stored is recorded as that row: the argument and the field are one object.
                 string? rowId = NeoTypeSources.ConstructorArgumentStoresRow(declaredKind)
                     ? NeoScript.NSGetterEvaluator.ConstructorReferenceOf(value, ctx)?.valueId
-                        ?? construction?.InitializedRow(value)
-                        ?? StoredListRow(detached, value)
+                        ?? ReplayedArgumentRow(replayedArguments, record, index)
                     : null;
                 // P127 §1.3. A box or Type value records as the box row it mints.
                 bool boxes = declaredKind == MemberKind.Object && value is NeoScript.NeoBox or NeoScript.NeoTypeValue;
@@ -6094,6 +6080,14 @@ namespace NeoCompose.Runtime
             }
             return recorded;
         }
+
+        /// <summary>The row a replayed recipe names for a collection, tuple or box argument, which decoding copied.</summary>
+        private static string? ReplayedArgumentRow(
+            IReadOnlyDictionary<string, JToken?>? replayedArguments, ConstructorRecord record, int index) =>
+            replayedArguments is not null
+            && replayedArguments.TryGetValue(NeoClient.ConstructorParameterId(record, index), out JToken? token)
+                ? NeoClient.ConstructorArgumentRowId(token)
+                : null;
 
         private static void PublishConstructorArgumentRows(
             NeoClient client, Member member, string rootId, List<MemberValue> rows, NeoConstructionScope scope, string path)
@@ -7909,6 +7903,7 @@ namespace NeoCompose.Runtime
                         $"Stored {subject} references missing value '{valueId}' in {storage} storage.");
                 // Constructor-only rows have no field placement to supply a descriptor.
                 // Decode their children through the declared parameter type, including tuples.
+                bool unplaced = sourceMember is null;
                 sourceMember ??= NeoTypeBindingViews.View(NeoTypeBindings.ArgumentOf(expectedType));
                 // Selection Sets store ids directly, rather than child value rows.
                 bool selectionSet = expectedType.type == MemberKind.Set && sourceMember is
@@ -7956,7 +7951,8 @@ namespace NeoCompose.Runtime
                             IEnumerable<string> ids = sourceMember is ListMember list && client.IsUnorderedList(list)
                                 ? client.GetUnorderedListEntryIds(valueId)
                                 : listRow.value;
-                            if (sourceMember is null && listRow.value.Length == 0)
+                            // An unordered field once shared its row with the argument.
+                            if (unplaced && listRow.value.Length == 0)
                                 ids = client.GetUnorderedListEntryIds(valueId);
                             var values = new List<object?>();
                             foreach (string id in ids)
@@ -8961,6 +8957,9 @@ namespace NeoCompose.Runtime
             // P130 §4: this initializer's reads belong to the value it produces.
             NeoClient.ReadFrame? initializerFrame = client.EnterReadFrame();
             object? produced = scope.EvaluateInitializer(member, authored.init!, env);
+            // A stored tuple's collections carry entry ids, not their entries.
+            if (produced is NeoScript.RuntimeTuple tuple && scope.ExistingEvaluationContext is { } evaluation)
+                produced = NeoScript.NSGetterEvaluator.ResolveStoredCollection(tuple, evaluation);
             if (produced is not null
                 && (member is ListMember || member is DictionaryMember))
             {
@@ -9014,8 +9013,6 @@ namespace NeoCompose.Runtime
                     else if (!client.HasWritableValue(NeoValueOwnership.Session, id) || scope.IsAllocatedSessionRoot(id))
                         scope.RecordInitializerSource(path, sourceId);
                 }
-                if (produced is object?[] or IDictionary<string, object?> or NeoScript.RuntimeSet or NeoScript.RuntimeTuple && id is not null)
-                    scope.RecordInitializedRow(produced, id);
                 if (produced is not null && id is not null && authored.changeListeners is { Count: > 0 })
                     (scope.listenerInitializers ??= new())[path] = new InitializedListenerOccurrence
                     {
