@@ -2780,6 +2780,9 @@ namespace NeoCompose.Runtime
             {
                 sourceIdentity = identity;
                 id = DerivedId(identity);
+                // An argument can be stored where a field that copies it goes.
+                if (member is not ClassMember && arguments?.TakesDerivedId(id) == true)
+                    return false;
                 return claimedVirtualIds.TryAdd(id, path) || claimedVirtualIds[id] == path;
             }
             return node;
@@ -3451,14 +3454,14 @@ namespace NeoCompose.Runtime
             if (node.payloadMember is TupleMember || node.payloadMember is ListMember list && !IsUnorderedList(list))
             {
                 string[]? stored = (materialized as ArrayMemberValue)?.value;
-                for (int index = 0; index < node.listChildren.Count; index++)
+                // A stored list has complete membership.
+                int count = stored is null ? node.listChildren.Count : Math.Min(stored.Length, node.listChildren.Count);
+                for (int index = 0; index < count; index++)
                 {
                     OverlaySparseInstance(
                         expansion,
                         node.listChildren[index],
-                        stored is not null && index < stored.Length
-                            ? stored[index]
-                            : null,
+                        stored?[index],
                         ownership,
                         instanceRoot);
                 }
@@ -3483,9 +3486,9 @@ namespace NeoCompose.Runtime
                     }
                     matches.Enqueue(entry.id);
                 }
-                // An authored list row has complete membership. A saved row at the
-                // replayed id can still inherit virtual default entries.
-                bool replacesDefault = data.values.ContainsKey(effectiveId);
+                // A stored list row has complete membership, unless it was saved at
+                // the replayed id: that one still inherits virtual default entries.
+                bool replacesDefault = effectiveId != node.virtualId || data.values.ContainsKey(effectiveId);
                 foreach (VirtualExpansionNode child in node.listChildren)
                 {
                     string? childMaterializedId = null;
@@ -3673,15 +3676,24 @@ namespace NeoCompose.Runtime
         private bool IsMaterializedSpine(ObjectMemberValue stored, VirtualExpansionNode node)
         {
             // An argument is its own construction, even at the id its place derives.
-            if (node.row.sourceValueId == stored.id)
+            if (node.row.sourceValueId == stored.id || node.row.id == stored.id)
                 return false;
             if (stored.id != node.virtualId || !SameClass(stored, node) || !SameVariantSelection(stored, node.row))
                 return false;
             if ((stored.constructorArgs?.Count ?? 0) == 0 && (node.row.constructorArgs?.Count ?? 0) == 0)
                 return stored.instanceConstructorId == node.row.instanceConstructorId;
             var replayed = RewriteVirtualRow(node, stored);
-            return stored.instanceConstructorId == replayed.instanceConstructorId
-                && NeoSemanticJson.MapsEqual(stored.constructorArgs, replayed.constructorArgs);
+            if (stored.instanceConstructorId != replayed.instanceConstructorId)
+                return false;
+            if (NeoSemanticJson.MapsEqual(stored.constructorArgs, replayed.constructorArgs))
+                return true;
+            // Each replay makes its own argument rows and drops them. A recipe
+            // that names a dropped row was written by an earlier replay of this
+            // place. A construction of its own keeps its arguments.
+            foreach (var argument in EnumerateTypedConstructorReferences(stored, node.effectiveOwnership))
+                if (!TryGetValue(argument.id, out MemberValue? _))
+                    return true;
+            return false;
         }
 
         private static bool SameClass(ObjectMemberValue stored, VirtualExpansionNode node)

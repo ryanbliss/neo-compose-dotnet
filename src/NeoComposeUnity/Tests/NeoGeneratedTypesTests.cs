@@ -1261,9 +1261,9 @@ namespace NeoCompose.Tests
             NeoMemberList clonedNested = counted.Get<NeoMemberList>("Nested");
             string clonedNestedId = clonedNested.value!.id;
             Assert.AreEqual(
-                clonedNestedId,
+                nestedSourceValueId,
                 cloned.constructorArgs!["__arg_1__"]!.ToObject<string>(),
-                "aggregate constructor arguments must follow the cloned graph");
+                "a list argument stays the source's row; only the field's list is copied");
             Assert.AreNotEqual(nestedSourceValueId, clonedNestedId);
             Assert.AreNotEqual(sourceValueId, cloned.id);
             Assert.IsEmpty(((ArrayMemberValue)clonedNested.value).value!);

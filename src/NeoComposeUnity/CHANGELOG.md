@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.108.0] - 2026-12-23
+
+- **Breaking.** A list, dictionary or tuple field that starts as a constructor argument, as in `List<Rank> Men = men;`, is now a list of its own, as in the CLI. Before, the field and the argument were one list, and changing one changed the other. Entries that the project stores keep their ids. The ids of others, such as those a class default builds, change once. A save from 0.107.0 or earlier that changed such a list stored it under the argument's id. That change can be lost, or the save can fail to load. Other saves load as before.
+- A save loads after a script removes an entry that the constructor reads, as in `Kept.RemoveAt(0)` with `Copy = ranks[0].Clone()`. The constructor used to receive the changed list and fail, and the whole save with it.
+- An unordered list in an object that a script created loads with the entries it was saved with. Each load used to add the entries the constructor builds again. The same goes for an unordered list that a script assigned to a project object.
+- After a script removes an entry from an unordered list, later changes in the same script see the entries that are left. `RemoveAt(0)` followed by `Clear()` used to keep them, and a second `RemoveAt(0)` failed.
+- `Clone()` called from C# copies the default entries of an unordered list. The clone's list used to be empty.
+- A save reloads after a script replaces a field of a nested object that a class default builds from a list, as in `Bag Bag = new Bag([new Rank()])`.
+- A field can take an object out of a clone that nothing stores, as in `Rank Deep = box.Clone().Rank`, and a field can keep a tuple argument that holds a list of objects. Such projects used to fail to load.
+- Requires `@neocompose/cli` 0.125.0 or later, which exports the same ids for these fields.
+
 ## [0.107.0] - 2026-12-23
 
 - Changing languages now refreshes cached getters and collection lookups that depend on localized text. Unrelated cached values stay warm.

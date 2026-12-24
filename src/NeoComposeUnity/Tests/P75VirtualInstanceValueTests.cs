@@ -5567,12 +5567,6 @@ namespace NeoCompose.Tests
                     nested.value,
                     ExternalArgumentId,
                     UuidLookingLiteral);
-                Assert.AreEqual(
-                    nested.Get<NeoMemberList>("Items").value!.id,
-                    nested.value.constructorArgs["__arg_3__"]!.Value<string>());
-                Assert.AreEqual(
-                    nested.Get<NeoMemberDictionary>("Labels").value!.id,
-                    nested.value.constructorArgs["__arg_4__"]!.Value<string>());
                 // A nested root stored at its virtual id, as SDKs before
                 // 0.71.4 wrote one for ToVariant on a nested receiver.
                 nested.value.instanceAppliedVariantId = "previous-variant";
@@ -5591,24 +5585,12 @@ namespace NeoCompose.Tests
                     ExternalArgumentId,
                     UuidLookingLiteral);
                 // Match the persisted sparse shape: construction-equal
-                // collection fields are omitted, so replay must attach the
-                // recorded aggregate arguments rather than read stored body
-                // links that happen to mask a copied CLR value.
+                // collection fields are omitted, and the list arguments name
+                // rows that this replay dropped. The reload still reads both
+                // fields from the outer construction.
+                Assert.IsNull(first.ResolveValueRow(written.constructorArgs["__arg_3__"]!.Value<string>()!));
                 written.value!.Remove("Items");
                 written.value.Remove("Labels");
-                first.RefreshVirtualInstanceVariant(
-                    nested,
-                    NeoValueOwnership.Save);
-                Assert.AreEqual(
-                    "item value",
-                    ((NeoMemberStringWritable)nested
-                        .Get<NeoMemberList>("Items")
-                        .Single()).value!.value);
-                Assert.AreEqual(
-                    "label value",
-                    ((NeoMemberStringWritable)((NeoMemberList)nested
-                        .Get<NeoMemberDictionary>("Labels")
-                        .Single().Value).Single()).value!.value);
                 saved = first.SerializeSaveData();
             }
 

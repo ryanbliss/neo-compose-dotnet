@@ -7141,9 +7141,15 @@ namespace NeoCompose.Runtime.NeoScript
         private static bool Answers(
             NeoWriteBatch batch, NeoWriteBatch.PendingCollection pending, PendingRead read, Member? member = null)
         {
-            if (read == PendingRead.Target)
+            // A dictionary target needs no member.
+            if (read == PendingRead.Target && pending is not NeoWriteBatch.PendingList)
                 return true;
             batch.ResolveMembers(pending, member);
+            // Its entries name the list, so the pending row doesn't hold them.
+            if (pending.CollectionMember is ListMember list && batch.Plan.Client.IsUnorderedList(list))
+                return false;
+            if (read == PendingRead.Target)
+                return true;
             return pending.CollectionMember switch
             {
                 SetMember => true,

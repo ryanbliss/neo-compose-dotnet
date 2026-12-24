@@ -1415,8 +1415,11 @@ namespace NeoCompose.Runtime
             }
             if (releases is not null)
                 foreach (var released in releases)
-                    if (released.tombstone && TryGetEntryParent(released.ownership, released.id, out string? owner) && owner is null
-                        && Plan.Rows.TryGetValue((released.ownership, released.id), out var removed) && removed is null)
+                {
+                    if (!released.tombstone || !TryGetEntryParent(released.ownership, released.id, out string? owner) || owner is not null
+                        || !Plan.Rows.TryGetValue((released.ownership, released.id), out var removed))
+                        continue;
+                    if (removed is null)
                         Plan.Set(released.ownership, new NullMemberValue
                         {
                             id = released.id,
@@ -1424,6 +1427,14 @@ namespace NeoCompose.Runtime
                             createdAt = NeoTimestamp.Now(),
                             updatedAt = NeoTimestamp.Now()
                         }, "mark");
+                    // Something else still holds the row, such as an argument.
+                    else if (!removed.IsRemoved && removed.containerId is null && Plan.Client.values.ContainsKey(released.id))
+                    {
+                        MemberValue unlinked = Plan.Client.CloneRowForWrite(removed);
+                        unlinked.containerId = MemberValue.NoContainer;
+                        Plan.Set(released.ownership, unlinked);
+                    }
+                }
         }
 
         /// <summary>Ordered dictionary mutations; materializes the wire map only at a read or commit.</summary>

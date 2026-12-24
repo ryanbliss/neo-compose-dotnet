@@ -2003,13 +2003,21 @@ namespace NeoCompose.Runtime.Json
             hasInstanceAppliedVariant;
 
         /// <summary>
+        /// The <see cref="containerId"/> of an authored entry that a script
+        /// removed while a constructor argument still holds it.
+        /// </summary>
+        internal const string NoContainer = "";
+
+        /// <summary>
         /// Set iff this row is an entry of an <b>unordered</b> List value
         /// (<see cref="ListMember.ListKind"/> ==
         /// <see cref="NeoListKind.Unordered"/>): the list
         /// VALUE id the row belongs to. Stamped at creation and immutable
         /// thereafter — membership of an unordered list is the set of live
         /// rows carrying its id here; the list value itself stores only the
-        /// null-vs-present discriminator (<c>null</c> or <c>[]</c>).
+        /// null-vs-present discriminator (<c>null</c> or <c>[]</c>). A saved
+        /// row without it keeps its authored membership;
+        /// <see cref="NoContainer"/> ends that.
         /// </summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string? containerId

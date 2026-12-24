@@ -1645,30 +1645,31 @@ namespace NeoCompose.Tests
             // shortcut: Cog(Seed) -> Gear(Bar: Seed), where Bar settles Parts.
             classes["gear-class"].requiredConstructorId = null;
             classes["gear-class"].constructorIds = new[] { "ctor-gear" };
-            var parts = (ListMember)members["gear-parts"];
-            parts.defaultValue = new ArrayMemberValueBase
+            var parts = new ClassMember
             {
-                init = new InitializerBody { code = "Bar" },
+                id = "gear-parts",
+                projectId = ProjectId,
+                name = "Parts",
+                kind = MemberKind.Class,
+                Requirement = NeoMemberRequirementKind.Optional,
+                DeclaredClassId = "gear-class",
+                defaultValue = new ObjectMemberValueBase
+                {
+                    init = new InitializerBody { code = "Bar" },
+                },
             };
-            constructors["ctor-gear"].argumentTypes[0].type = MemberKind.List;
-            constructors["ctor-gear"].argumentTypes[0].entryTypeInfo =
-                new PrimitiveTypeInfo
-                {
-                    type = MemberKind.String,
-                    required = true,
-                };
-            constructors["ctor-cog"].argumentTypes[0].type = MemberKind.List;
-            constructors["ctor-cog"].argumentTypes[0].entryTypeInfo =
-                new PrimitiveTypeInfo
-                {
-                    type = MemberKind.String,
-                    required = true,
-                };
-
-            var frames = new ArrayMemberValue
+            members[parts.id] = parts;
+            foreach (string constructorId in new[] { "ctor-gear", "ctor-cog" })
             {
-                id = "forwarded-parts",
-                value = Array.Empty<string>(),
+                constructors[constructorId].argumentTypes[0].type = MemberKind.Class;
+                constructors[constructorId].argumentTypes[0].classId = "gear-class";
+            }
+
+            var part = new ObjectMemberValue
+            {
+                id = "forwarded-part",
+                classId = "gear-class",
+                value = new Dictionary<string, string>(),
             };
             var root = new ObjectMemberValue
             {
@@ -1680,20 +1681,20 @@ namespace NeoCompose.Tests
                 {
                     [NeoClient.ConstructorParameterId(
                         constructors["ctor-cog"],
-                        0)] = frames.id,
+                        0)] = part.id,
                 },
             };
-            values[frames.id] = frames;
+            values[part.id] = part;
             values[root.id] = root;
             client.InvalidateSchemaResolutionCaches();
 
-            Assert.AreSame(frames, client.ResolveClassChildRow(root, "Parts"));
+            Assert.AreSame(part, client.ResolveClassChildRow(root, "Parts"));
             Assert.IsTrue(client.TryInferMemberForValueId(
-                frames.id,
+                part.id,
                 out JsonMember? inferred));
             Assert.AreEqual(parts.id, inferred!.id);
             root.value = null;
-            Assert.IsTrue(client.StillHasOwnedChildReference(NeoValueOwnership.Asset, root.id, frames.id, new()),
+            Assert.IsTrue(client.StillHasOwnedChildReference(NeoValueOwnership.Asset, root.id, part.id, new()),
                 "Settled constructor arguments remain inspectable when the parent body is null.");
             Assert.IsFalse(client.StillHasOwnedChildReference(NeoValueOwnership.Asset, root.id, "unrelated", new()));
         }

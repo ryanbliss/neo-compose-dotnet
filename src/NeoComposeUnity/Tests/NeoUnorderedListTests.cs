@@ -1230,7 +1230,6 @@ namespace NeoCompose.Tests
             string nestedParameterId = NeoClient.ConstructorParameterId(
                 nestedConstructor,
                 0);
-            using var client = NeoTestSaveStack.ClientFromSchema(data);
             var parameters = new[]
             {
                 new Variable { id = "__this__", typeInfo = new ClassTypeInfo { type = MemberKind.Class, classId = ItemClassId } },
@@ -1241,7 +1240,7 @@ namespace NeoCompose.Tests
             {
                 compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
                 parameters = parameters,
-                typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null },
+                typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null, required = true },
                 instructions = System.Array.Empty<Instruction>(),
             };
             ((ListMember)members["nested-items-member"]).defaultValue = new ArrayMemberValueBase
@@ -1264,24 +1263,37 @@ namespace NeoCompose.Tests
                     }
                 },
             };
-            NeoGeneratedTypesSupport.InvalidateConstructorSchemaCaches(client);
             data.constructors[nestedConstructorId] = nestedConstructor;
+            classes[ItemClassId].constructorIds = new[] { nestedConstructorId };
             var authored = data.values;
             ((ObjectMemberValue)authored["item-a"]).value!["Nested"] = "nested-a";
+            ((ObjectMemberValue)authored["stray-item"]).value!["Nested"] = "nested-stray";
+            authored["nested-stray"] = new ArrayMemberValue
+            {
+                id = "nested-stray",
+                value = System.Array.Empty<string>(),
+            };
             var itemB = (ObjectMemberValue)authored["item-b"];
             itemB.instanceConstructorId = nestedConstructorId;
             itemB.constructorArgs = new Dictionary<string, Newtonsoft.Json.Linq.JToken?>
             {
                 [nestedParameterId] = "nested-b",
             };
+            authored["nested-b"] = new ArrayMemberValue
+            {
+                id = "nested-b",
+                value = System.Array.Empty<string>(),
+            };
+            authored["nested-b-member"] = new StringMemberValue
+            {
+                id = "nested-b-member",
+                containerId = "nested-b",
+                value = "b",
+            };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
             client.AddSaveValue("nested-a", new ArrayMemberValue
             {
                 id = "nested-a",
-                value = System.Array.Empty<string>(),
-            });
-            client.AddSaveValue("nested-b", new ArrayMemberValue
-            {
-                id = "nested-b",
                 value = System.Array.Empty<string>(),
             });
             client.AddSaveValue("nested-a-member", new StringMemberValue
@@ -1289,12 +1301,6 @@ namespace NeoCompose.Tests
                 id = "nested-a-member",
                 containerId = "nested-a",
                 value = "a",
-            });
-            client.AddSaveValue("nested-b-member", new StringMemberValue
-            {
-                id = "nested-b-member",
-                containerId = "nested-b",
-                value = "b",
             });
 
             // Overlay subtraction and addition must both be respected by the
@@ -1328,19 +1334,13 @@ namespace NeoCompose.Tests
             },
             });
 
-            Assert.IsTrue(client.TryFindOwnedParent(
+            Assert.IsFalse(client.TryFindOwnedParent(
                 NeoValueOwnership.Save,
                 "nested-c",
-                out string? constructorOwnedParent));
-            Assert.AreEqual("item-c", constructorOwnedParent);
-            Assert.IsTrue(client.StillHasOwnedChildReference(
-                NeoValueOwnership.Save,
-                "item-c",
-                "nested-c",
-                new()));
+                out string? _),
+                "item-c's Nested field holds a copy of its argument");
 
-            // Cloning copies settled values, including stray-item's absent
-            // Nested field; it must not rerun its constructor-only initializer.
+            // item-b stores no Nested list, so its clone copies the default entries.
             string clonedBagId = client.CloneValueReference("bag-value", NeoValueOwnership.Save);
             Assert.IsTrue(client.TryGetValue(
                 NeoValueOwnership.Session,
@@ -1366,9 +1366,6 @@ namespace NeoCompose.Tests
                 string clonedNestedId = clonedNested.id;
                 Assert.AreNotEqual("nested-b", clonedNestedId);
                 Assert.AreNotEqual("nested-c", clonedNestedId);
-                Assert.AreEqual(
-                    clonedNestedId,
-                    clonedItem.constructorArgs![nestedParameterId]!.ToObject<string>());
                 string[] nestedIds = client.GetUnorderedListEntryIds(clonedNestedId).ToArray();
                 Assert.AreEqual(1, nestedIds.Length, Newtonsoft.Json.JsonConvert.SerializeObject(
                     nestedIds.Select(id => client.TryGetValue(id, out MemberValue? row) ? row : null)));

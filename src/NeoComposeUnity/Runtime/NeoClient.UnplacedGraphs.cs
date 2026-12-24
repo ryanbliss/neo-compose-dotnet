@@ -112,8 +112,11 @@ namespace NeoCompose.Runtime
 
         /// <summary>Whether a stored root holds <paramref name="valueId"/>, through any owner.</summary>
         internal bool IsPlacedValue(NeoValueOwnership ownership, string valueId) =>
-            // With no invocation running, every Session root is the host's.
-            executionRootIds.Count == 0 || IsPlacedValue(ownership, valueId, null);
+            // With no invocation or replay running, every Session root is the host's.
+            executionRootIds.Count == 0 && replayAllocationScope is null || IsPlacedValue(ownership, valueId, null);
+
+        private bool IsUnplacedRoot(string id) =>
+            executionRootIds.Contains(id) || replayAllocationScope?.Ids.Contains(id) == true;
 
         private bool IsPlacedValue(NeoValueOwnership ownership, string id, HashSet<string>? seen)
         {
@@ -130,13 +133,13 @@ namespace NeoCompose.Runtime
                 if (!sharedValueIds.TryGetValue(id, out SharedOwners? shared))
                 {
                     if (!TryFindSingleOwnedParent(ownership, id, out string? parentId, out NeoValueOwnership parentOwnership))
-                        return !executionRootIds.Contains(id);
+                        return !IsUnplacedRoot(id);
                     return IsPlacedValue(parentOwnership, parentId, seen);
                 }
                 if (PlacedOwner(ownership, id, shared, null, seen) is not null)
                     return true;
                 // A parentless row is placed when the host holds it.
-                return FindSharedHolder(ownership, id, shared, null) is null && !executionRootIds.Contains(id);
+                return FindSharedHolder(ownership, id, shared, null) is null && !IsUnplacedRoot(id);
             }
             finally
             {
