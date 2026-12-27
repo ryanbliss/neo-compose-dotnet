@@ -36,6 +36,16 @@ abstract class NeoObject : NeoObjectBase, IEnumerable<NeoObjectBase> {
   @system(kind: .WorldAuthoring)
   native private Vector2Int? GetGridCell();
 
+  /// The grid layer containing this object placement, or null if detached or the result is not a T.
+  @id("system_0f2e17b1-1265-4926-8169-55ff639bd5c8")
+  @system(kind: .WorldAuthoring)
+  native public T? GetLayer<T extends NeoObjectLayer = NeoObjectLayer>();
+
+  /// The link that owns this object placement, or null if detached or the result is not a T.
+  @id("system_1a70392c-3654-498c-8ae4-f1dea25d4705")
+  @system(kind: .WorldAuthoring)
+  native public T? GetLayerLink<T extends NeoObjectLayerLink = NeoObjectLayerLink>();
+
   /// Objects of type T at the cells around this placement, shifted by offset, in pattern order. A repeated footprint can appear more than once.
   @id("system_f5ca386c-990c-54a1-8473-2d49d2cd887d")
   @system(kind: .WorldAuthoring)

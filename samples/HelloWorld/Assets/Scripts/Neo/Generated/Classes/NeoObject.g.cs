@@ -45,6 +45,32 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         /// <summary>
+        /// The grid layer containing this object placement, or null if detached or the result is not a T.
+        /// </summary>
+        T? GetLayer<T>() where T : class, IReadOnlyNeoObjectLayer;
+
+
+
+        /// <summary>
+        /// The grid layer containing this object placement, or null if detached or the result is not a T.
+        /// </summary>
+        IReadOnlyNeoObjectLayer? GetLayer();
+
+
+        /// <summary>
+        /// The link that owns this object placement, or null if detached or the result is not a T.
+        /// </summary>
+        T? GetLayerLink<T>() where T : class, IReadOnlyNeoObjectLayerLink;
+
+
+
+        /// <summary>
+        /// The link that owns this object placement, or null if detached or the result is not a T.
+        /// </summary>
+        IReadOnlyNeoObjectLayerLink? GetLayerLink();
+
+
+        /// <summary>
         /// Objects of type T at the cells around this placement, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
         global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null) where T : class, IReadOnlyNeoObject;
@@ -310,6 +336,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
 
+
+
         /// <summary>
         /// The origin cell in the owning grid, or null when this object is not in a grid.
         /// </summary>
@@ -389,6 +417,36 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return client.ScriptGridQueries.GetGridCell(this, tile: false);
         }
+
+        /// <summary>
+        /// The grid layer containing this object placement, or null if detached or the result is not a T.
+        /// </summary>
+        public T? GetLayer<T>() where T : class, IReadOnlyNeoObjectLayer
+        {
+            var result = client.ScriptGridQueries.GetLayer(this, tile: false, client.TypeArguments.Table<System.ValueTuple<T>>());
+            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoObjectLayer.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectLayer.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories);
+        }
+
+        /// <summary>
+        /// The grid layer containing this object placement, or null if detached or the result is not a T.
+        /// </summary>
+        public IReadOnlyNeoObjectLayer? GetLayer()
+            => GetLayer<IReadOnlyNeoObjectLayer>();
+
+        /// <summary>
+        /// The link that owns this object placement, or null if detached or the result is not a T.
+        /// </summary>
+        public T? GetLayerLink<T>() where T : class, IReadOnlyNeoObjectLayerLink
+        {
+            var result = client.ScriptGridQueries.GetLayerLink(this, tile: false, client.TypeArguments.Table<System.ValueTuple<T>>());
+            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoObjectLayerLink.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectLayerLink.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoObjectLayerLink.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories);
+        }
+
+        /// <summary>
+        /// The link that owns this object placement, or null if detached or the result is not a T.
+        /// </summary>
+        public IReadOnlyNeoObjectLayerLink? GetLayerLink()
+            => GetLayerLink<IReadOnlyNeoObjectLayerLink>();
 
         /// <summary>
         /// Objects of type T at the cells around this placement, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.

@@ -14,6 +14,16 @@ abstract class NeoTile {
   @system(kind: .WorldAuthoring)
   native private Vector2Int? GetGridCell();
 
+  /// The grid layer containing this tile placement, or null if detached or the result is not a T.
+  @id("system_1de3996b-bd59-46e4-8e99-17c2c12a2b9e")
+  @system(kind: .WorldAuthoring)
+  native public T? GetLayer<T extends NeoTileLayer = NeoTileLayer>();
+
+  /// The link that owns this tile placement, or null if detached or the result is not a T.
+  @id("system_75782bf1-fbb9-4b3b-af45-2617f7d5a593")
+  @system(kind: .WorldAuthoring)
+  native public T? GetLayerLink<T extends NeoTileLayerLink = NeoTileLayerLink>();
+
   /// Objects of type T at the cells around this tile, shifted by offset, in pattern order. A repeated footprint can appear more than once.
   @id("system_bf87a1b7-b1ff-48dc-bbf0-286bd2739a9b")
   @system(kind: .WorldAuthoring)

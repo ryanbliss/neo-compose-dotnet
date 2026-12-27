@@ -616,6 +616,24 @@ namespace HelloWorld.Assets.Tests
         }
 
         [Test]
+        public async System.Threading.Tasks.Task GetLayer_UsesThePlacementReturnedByContent()
+        {
+            var client = await LoadSampleClient(EnglishLocalizationOptions());
+            var grid = client.Assets.Worlds.OldConsoleLanding;
+            var content = grid.Content;
+            var glyph = content.Background.GetTile<BootGlyphTile>(new Vector2Int(-7, -6))!;
+            Assert.AreSame(content.Background, glyph.GetLayer<IReadOnlyBackgroundTileLayer>());
+            Assert.IsNull(glyph.GetLayer<IReadOnlyCollisionTileLayer>());
+            Assert.IsNull(glyph.GetLayerLink<IReadOnlyBlockedPath>());
+            Assert.IsTrue(glyph.GetLayerLink()!.Contains(glyph));
+
+            var spawn = content.GetObject<PlayerSpawnObject>(new Vector2Int(-7, 2))!;
+            Assert.AreSame(content.Objects, spawn.GetLayer());
+            Assert.IsTrue(spawn.GetLayerLink<IReadOnlyObjectLayerLink>()!.Contains(spawn));
+            Assert.IsNull(new VaultPlaqueObject().GetLayerLink());
+        }
+
+        [Test]
         public async System.Threading.Tasks.Task GetArea_AnswersTheGridThatOwnsEachPlacedValue()
         {
             var client = await LoadSampleClient(EnglishLocalizationOptions());

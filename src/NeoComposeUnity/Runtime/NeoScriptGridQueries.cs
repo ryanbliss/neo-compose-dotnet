@@ -14,7 +14,7 @@ namespace NeoCompose.Runtime
         internal void Advance() => changeEpoch++;
         private readonly NeoClient client;
         private readonly Dictionary<string, INeoTileGridContent> contentByGrid = new();
-        private readonly Dictionary<(string grid, string layer, NeoValueOwnership ownership), object> layerViews = new();
+        private readonly Dictionary<string, Dictionary<(string layer, NeoValueOwnership ownership), object>> layerViews = new();
         // A class, so a lookup hands back one reference: copying a tuple of
         // references out of the table costs a GC write barrier per field.
         private sealed class PlacementBinding
@@ -105,8 +105,20 @@ namespace NeoCompose.Runtime
         public void RegisterContent(INeoTileGridContent content) => RegisterContent(content, content.Primitive.GridValueId);
         internal void RegisterContent(INeoTileGridContent content, string gridId)
         {
+            // Generated content registers itself in its constructor. A factory
+            // may then hand the same content back to ResolveContent.
+            if (contentByGrid.TryGetValue(gridId, out var current) && ReferenceEquals(current, content))
+                return;
             contentByGrid[gridId] = content;
-            layerViews.Clear();
+            // Index the views once so looking up a placement never walks layers.
+            var views = new Dictionary<(string, NeoValueOwnership), object>();
+            foreach (var tile in content.TileLayersInOrder)
+                if (tile is NeoGeneratedClassValue)
+                    views[(tile.LayerId, NeoValueOwnership.Asset)] = tile;
+            foreach (var objects in content.ObjectLayersInOrder)
+                if (objects is NeoGeneratedClassValue)
+                    views[(objects.LayerId, NeoValueOwnership.Asset)] = objects;
+            layerViews[gridId] = views;
             boundLayer = previousLayer = default;
             changeEpoch++;
         }
@@ -226,10 +238,11 @@ namespace NeoCompose.Runtime
                 ?? throw new NSGetterRuntimeError("A detached layer link has no owning grid Layer.");
             var content = ResolveContent(gridId);
             var ownership = (link as NeoGeneratedClassValue)?.StorageOwnership ?? NeoValueOwnership.Asset;
-            var key = (gridId, layerId, ownership);
-            if (ownership != NeoValueOwnership.Asset && layerViews.TryGetValue(key, out var cached))
+            var key = (layerId, ownership);
+            var views = layerViews[gridId];
+            if (ownership != NeoValueOwnership.Asset && views.TryGetValue(key, out var cached))
                 return (TLayer)cached;
-            var layer = GeneratedLayer(content, gridId, layerId);
+            var layer = GeneratedLayer(gridId, layerId);
             if (layer is TLayer typed)
             {
                 if (ownership == NeoValueOwnership.Asset)
@@ -242,7 +255,7 @@ namespace NeoCompose.Runtime
                         layerId, objects.ImportedClassIds, ownership),
                     _ => throw new NSGetterRuntimeError($"Grid has no generated layer '{layerId}'.")
                 };
-                layerViews[key] = result;
+                views[key] = result;
                 return result;
             }
             throw new NSGetterRuntimeError($"Grid has no generated layer '{layerId}'.");
@@ -250,27 +263,9 @@ namespace NeoCompose.Runtime
 
         // The content owns the original generated views. Script and C# reads
         // share them until RegisterContent replaces the grid.
-        internal NeoGeneratedClassValue? GeneratedLayer(INeoTileGridContent content, string gridId, string layerId)
-        {
-            var key = (gridId, layerId, NeoValueOwnership.Asset);
-            if (layerViews.TryGetValue(key, out var cached))
-                return (NeoGeneratedClassValue)cached;
-            var tiles = content.TileLayersInOrder;
-            for (int i = 0; i < tiles.Count; i++)
-                if (tiles[i].LayerId == layerId && tiles[i] is NeoGeneratedClassValue tile)
-                {
-                    layerViews[key] = tile;
-                    return tile;
-                }
-            var objects = content.ObjectLayersInOrder;
-            for (int i = 0; i < objects.Count; i++)
-                if (objects[i].LayerId == layerId && objects[i] is NeoGeneratedClassValue layer)
-                {
-                    layerViews[key] = layer;
-                    return layer;
-                }
-            return null;
-        }
+        internal NeoGeneratedClassValue? GeneratedLayer(string gridId, string layerId) =>
+            layerViews[gridId].TryGetValue((layerId, NeoValueOwnership.Asset), out var view)
+                ? (NeoGeneratedClassValue)view : null;
 
         private const string ObjectGridCellId = "system_a7c3197e-e672-5f58-a82e-39db2d864a78";
         private const string TileGridCellId = "system_223292cc-c600-57b6-a927-69bee647d82a";
@@ -285,12 +280,17 @@ namespace NeoCompose.Runtime
         private const string TileGetTilesId = "system_7aac6739-41ad-4d7f-88d0-15b5f0416e67";
         private const string NeoObjectClassId = "system_f671535d-0eb6-4139-9caf-5c5276febd31";
         private const string NeoTileClassId = "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0";
+        private const string GetObjectLayerId = "system_0f2e17b1-1265-4926-8169-55ff639bd5c8";
+        private const string GetObjectLayerLinkId = "system_1a70392c-3654-498c-8ae4-f1dea25d4705";
         private const string GetObjectAreaId = "system_7ad477e2-be5b-4892-b9ba-2a2f2476988d";
+        private const string GetTileLayerId = "system_1de3996b-bd59-46e4-8e99-17c2c12a2b9e";
+        private const string GetTileLayerLinkId = "system_75782bf1-fbb9-4b3b-af45-2617f7d5a593";
         private const string GetTileAreaId = "system_a92b0911-8e7e-48ef-a12e-f3c55c33f64b";
         private const string NeoTileGridClassId = "system_b78f7f1d-f63c-4abb-ae65-852e69246534";
         /// <summary>Whether <paramref name="memberId"/> is a grid query this class answers.</summary>
         internal static bool Handles(string memberId) => memberId is
             ObjectGridCellId or TileGridCellId or GetCellId or GetObjectsId or GetObjectsOffsetsId or GetTileId or GetTilesId or GetObjectAreaId or GetTileAreaId
+            or GetObjectLayerId or GetObjectLayerLinkId or GetTileLayerId or GetTileLayerLinkId
             or TileGetObjectsId or TileGetObjectsOffsetsId or TileGetTileId or TileGetTilesId;
 
         /// <summary>
@@ -326,6 +326,9 @@ namespace NeoCompose.Runtime
                 ?? (receiver as INeoValueReference)?.valueId;
             if (memberId is GetObjectAreaId or GetTileAreaId)
                 result = Area(receiverId, typeArguments, ctx);
+            else if (memberId is GetObjectLayerId or GetObjectLayerLinkId or GetTileLayerId or GetTileLayerLinkId)
+                result = PlacementOwner(receiverId, memberId is GetTileLayerId or GetTileLayerLinkId,
+                    memberId is GetTileLayerLinkId or GetObjectLayerLinkId, typeArguments, ctx);
             else if (receiverId is null)
                 throw new NSGetterRuntimeError("Grid query receiver has no placement identity.");
             else if (memberId == GetCellId)
@@ -420,6 +423,30 @@ namespace NeoCompose.Runtime
                 areaNode = null;
             var area = RuntimeValue(areaId, ref areaNode, ctx);
             return FilterClassId(types) is string filter && !NSGetterEvaluator.RuntimeClassExtends(area, filter, ctx) ? null : area;
+        }
+
+        public object? GetLayer(INeoValueReference receiver, bool tile, TypeInfo[] types) =>
+            receiver.valueId is string id ? PlacementOwner(id, tile, false, types, QueryContext(id)) : null;
+
+        public object? GetLayerLink(INeoValueReference receiver, bool tile, TypeInfo[] types) =>
+            receiver.valueId is string id ? PlacementOwner(id, tile, true, types, QueryContext(id)) : null;
+
+        private object? PlacementOwner(string? id, bool tile, bool link, TypeInfo[]? types, NSGetterEvaluator.Context ctx)
+        {
+            if (id is null)
+                return null;
+            client.CommitPlacementReads(id);
+            // The ownership read tracks moves, including a transfer between links on one layer.
+            // A field or composition child can have an area without being a layer entry.
+            if (client.OwningGrid(id) is not string gridId || !client.TryGetGridQueryParent(id, out var listId, out _))
+                return null;
+            var graph = client.GetGridLookupCache(gridId).Primitive.PlacementGraph;
+            if (!graph.LinksByList.TryGetValue(listId, out var node) || node.Link is not { } owner || owner.IsTileLink != tile)
+                return null;
+            string classId = link ? owner.LinkClassId : owner.LayerId;
+            if (FilterClassId(types) is string filter && !client.ClassChainContains(classId, filter))
+                return null;
+            return link ? RuntimeValue(owner.LinkValueId, ctx) : NeoWorldLayerRuntime.ResolveGridLayer(gridId, owner.LayerId, ctx);
         }
 
         private NSGetterEvaluator.Context QueryContext(string id) =>

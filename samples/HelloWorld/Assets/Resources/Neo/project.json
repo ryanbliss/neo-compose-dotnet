@@ -8256,6 +8256,43 @@
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1796331555588
         },
+        "system_0f2e17b1-1265-4926-8169-55ff639bd5c8": {
+            "name": "GetLayer",
+            "kind": 13,
+            "modifier": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "createdAt": 1798402824656,
+            "dispatch": 0,
+            "returnTypeInfo": {
+                "type": 21,
+                "required": false,
+                "ownerMemberId": "system_0f2e17b1-1265-4926-8169-55ff639bd5c8",
+                "index": 0
+            },
+            "argumentTypes": [],
+            "genericParams": [
+                {
+                    "name": "T",
+                    "constraints": [
+                        {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_5c912ecc-a323-41c1-a3ee-1a143b72b3d3"
+                        }
+                    ],
+                    "defaultType": {
+                        "type": 7,
+                        "required": true,
+                        "classId": "system_5c912ecc-a323-41c1-a3ee-1a143b72b3d3"
+                    }
+                }
+            ],
+            "id": "system_0f2e17b1-1265-4926-8169-55ff639bd5c8",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798402824656
+        },
         "system_0fee15ff-d775-5740-a1ea-feda8a4836db": {
             "action": {
                 "compilerRevision": 20,
@@ -9229,7 +9266,7 @@
             "system": {
                 "kind": "worldAuthoring"
             },
-            "createdAt": 1797681169483,
+            "createdAt": 1797681962050,
             "dispatch": 0,
             "returnTypeInfo": {
                 "type": 22,
@@ -9285,7 +9322,7 @@
             ],
             "id": "system_18b9916a-9f55-45b2-a7e1-10e0b702698e",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1797681169483
+            "updatedAt": 1797681962050
         },
         "system_192a6050-72e5-53ae-95a6-c03e29f9d5dd": {
             "action": {
@@ -9878,6 +9915,43 @@
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1796331560280
         },
+        "system_1a70392c-3654-498c-8ae4-f1dea25d4705": {
+            "name": "GetLayerLink",
+            "kind": 13,
+            "modifier": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "createdAt": 1798402824656,
+            "dispatch": 0,
+            "returnTypeInfo": {
+                "type": 21,
+                "required": false,
+                "ownerMemberId": "system_1a70392c-3654-498c-8ae4-f1dea25d4705",
+                "index": 0
+            },
+            "argumentTypes": [],
+            "genericParams": [
+                {
+                    "name": "T",
+                    "constraints": [
+                        {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_04ef83b0-3171-4299-9580-902708690750"
+                        }
+                    ],
+                    "defaultType": {
+                        "type": 7,
+                        "required": true,
+                        "classId": "system_04ef83b0-3171-4299-9580-902708690750"
+                    }
+                }
+            ],
+            "id": "system_1a70392c-3654-498c-8ae4-f1dea25d4705",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798402824656
+        },
         "system_1be7077b-1cb3-51c3-8a76-b77fd3c5cc7c": {
             "argumentTypes": [
                 {
@@ -9938,6 +10012,43 @@
             "id": "system_1da9303d-c362-541a-a77b-244fb0ffcbb6",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1796331554284
+        },
+        "system_1de3996b-bd59-46e4-8e99-17c2c12a2b9e": {
+            "name": "GetLayer",
+            "kind": 13,
+            "modifier": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "createdAt": 1798402824656,
+            "dispatch": 0,
+            "returnTypeInfo": {
+                "type": 21,
+                "required": false,
+                "ownerMemberId": "system_1de3996b-bd59-46e4-8e99-17c2c12a2b9e",
+                "index": 0
+            },
+            "argumentTypes": [],
+            "genericParams": [
+                {
+                    "name": "T",
+                    "constraints": [
+                        {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_dae826cf-1e37-44d1-a734-207f59421b5c"
+                        }
+                    ],
+                    "defaultType": {
+                        "type": 7,
+                        "required": true,
+                        "classId": "system_dae826cf-1e37-44d1-a734-207f59421b5c"
+                    }
+                }
+            ],
+            "id": "system_1de3996b-bd59-46e4-8e99-17c2c12a2b9e",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798402824656
         },
         "system_1e877396-1802-474a-9e4d-1df478d4c888": {
             "argumentTypes": [],
@@ -15463,6 +15574,43 @@
             "updatedAt": 1788081156259,
             "id": "system_73ca1552-6c09-44fd-96c7-9801345b21cc",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        },
+        "system_75782bf1-fbb9-4b3b-af45-2617f7d5a593": {
+            "name": "GetLayerLink",
+            "kind": 13,
+            "modifier": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "createdAt": 1798402824656,
+            "dispatch": 0,
+            "returnTypeInfo": {
+                "type": 21,
+                "required": false,
+                "ownerMemberId": "system_75782bf1-fbb9-4b3b-af45-2617f7d5a593",
+                "index": 0
+            },
+            "argumentTypes": [],
+            "genericParams": [
+                {
+                    "name": "T",
+                    "constraints": [
+                        {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
+                        }
+                    ],
+                    "defaultType": {
+                        "type": 7,
+                        "required": true,
+                        "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
+                    }
+                }
+            ],
+            "id": "system_75782bf1-fbb9-4b3b-af45-2617f7d5a593",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798402824656
         },
         "system_75a314b5-c799-4af6-9e64-4cde6eae1b30": {
             "createdAt": 1785417608809,
@@ -27460,7 +27608,7 @@
             "system": {
                 "kind": "worldAuthoring"
             },
-            "createdAt": 1797681169483,
+            "createdAt": 1797681962050,
             "dispatch": 0,
             "returnTypeInfo": {
                 "type": 22,
@@ -27516,7 +27664,7 @@
             ],
             "id": "system_ea5dab1e-aa7d-4ced-98b0-9345e96c393b",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1797681169483
+            "updatedAt": 1797681962050
         },
         "system_eb4cc383-f5b3-54da-ae08-4cbf2269161f": {
             "createdAt": 1793093309953,
@@ -39500,6 +39648,8 @@
                 "Cell": "system_f4be2707-74f5-4833-9784-e81bb2474330",
                 "GetArea": "system_a92b0911-8e7e-48ef-a12e-f3c55c33f64b",
                 "GetGridCell": "system_223292cc-c600-57b6-a927-69bee647d82a",
+                "GetLayer": "system_1de3996b-bd59-46e4-8e99-17c2c12a2b9e",
+                "GetLayerLink": "system_75782bf1-fbb9-4b3b-af45-2617f7d5a593",
                 "GetObjects#system_bf87a1b7-b1ff-48dc-bbf0-286bd2739a9b": "system_bf87a1b7-b1ff-48dc-bbf0-286bd2739a9b",
                 "GetObjects#system_ea5dab1e-aa7d-4ced-98b0-9345e96c393b": "system_ea5dab1e-aa7d-4ced-98b0-9345e96c393b",
                 "GetTile": "system_2c92a799-5733-418c-af70-31d7fe22956f",
@@ -39516,7 +39666,7 @@
             },
             "id": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1797681169483
+            "updatedAt": 1798402824656
         },
         "system_dae826cf-1e37-44d1-a734-207f59421b5c": {
             "createdAt": 1781759686435,
@@ -39616,32 +39766,6 @@
         "system_f671535d-0eb6-4139-9caf-5c5276febd31": {
             "createdAt": 1781759686435,
             "extendsClassId": "system_61b30a92-90dc-4bf8-8503-ee4f6414effc",
-            "modifier": 1,
-            "name": "NeoObject",
-            "schema": {
-                "Cell": "system_c609fed3-53e4-5147-b493-e4aa23031d79",
-                "Children": "system_bb5d2cf1-a0dd-4eba-a62e-0e1bf0177071",
-                "Clear": "system_1a3fe1f5-4ee8-5934-9fc6-0a40a8aa106e",
-                "Contains": "system_105830f4-9df1-598e-a69e-4698f48c618e",
-                "Count": "system_f103b734-cfd7-5a9d-98fa-16399d1a2cfb",
-                "GetCell": "system_df1c2d06-eeec-5340-addc-740f3668c9e4",
-                "GetEnumerator": "system_9fabbe50-6721-5531-a839-c44b2b0c4535",
-                "GetGridCell": "system_a7c3197e-e672-5f58-a82e-39db2d864a78",
-                "GetObjects#system_18b9916a-9f55-45b2-a7e1-10e0b702698e": "system_18b9916a-9f55-45b2-a7e1-10e0b702698e",
-                "GetObjects#system_f5ca386c-990c-54a1-8473-2d49d2cd887d": "system_f5ca386c-990c-54a1-8473-2d49d2cd887d",
-                "GetTile": "system_593e6208-e2ca-505e-9933-04b17102b6d2",
-                "GetTiles": "system_5a41d36a-bcd9-4867-9e46-d743f6e09582",
-                "GridCell": "system_412025cf-8d80-5ccc-b4d6-14474f8fbce4",
-                "IndexOf": "system_3710ec0e-2227-53a0-8546-01bf605dc3a4",
-                "PlacementTiles": "system_5a9ca1f5-a21b-4d4e-8c55-00341af594b4",
-                "Remove": "system_8e6d1a00-e515-550e-b9b6-161e0972ed6e",
-                "RemoveAt": "system_544d7482-d735-5752-ae2c-b6ce9ee4348c",
-                "TrySpawn": "system_767acaf4-4f8c-5fdf-b562-a2e910ad489e"
-            },
-            "system": {
-                "kind": "worldAuthoring",
-                "worldKind": "object"
-            },
             "implementsInterfaces": [
                 {
                     "interfaceId": "system_d1413390-a2a6-4137-a8f8-e931da847345",
@@ -39657,9 +39781,37 @@
                     }
                 }
             ],
+            "modifier": 1,
+            "name": "NeoObject",
+            "schema": {
+                "Cell": "system_c609fed3-53e4-5147-b493-e4aa23031d79",
+                "Children": "system_bb5d2cf1-a0dd-4eba-a62e-0e1bf0177071",
+                "Clear": "system_1a3fe1f5-4ee8-5934-9fc6-0a40a8aa106e",
+                "Contains": "system_105830f4-9df1-598e-a69e-4698f48c618e",
+                "Count": "system_f103b734-cfd7-5a9d-98fa-16399d1a2cfb",
+                "GetCell": "system_df1c2d06-eeec-5340-addc-740f3668c9e4",
+                "GetEnumerator": "system_9fabbe50-6721-5531-a839-c44b2b0c4535",
+                "GetGridCell": "system_a7c3197e-e672-5f58-a82e-39db2d864a78",
+                "GetLayer": "system_0f2e17b1-1265-4926-8169-55ff639bd5c8",
+                "GetLayerLink": "system_1a70392c-3654-498c-8ae4-f1dea25d4705",
+                "GetObjects#system_18b9916a-9f55-45b2-a7e1-10e0b702698e": "system_18b9916a-9f55-45b2-a7e1-10e0b702698e",
+                "GetObjects#system_f5ca386c-990c-54a1-8473-2d49d2cd887d": "system_f5ca386c-990c-54a1-8473-2d49d2cd887d",
+                "GetTile": "system_593e6208-e2ca-505e-9933-04b17102b6d2",
+                "GetTiles": "system_5a41d36a-bcd9-4867-9e46-d743f6e09582",
+                "GridCell": "system_412025cf-8d80-5ccc-b4d6-14474f8fbce4",
+                "IndexOf": "system_3710ec0e-2227-53a0-8546-01bf605dc3a4",
+                "PlacementTiles": "system_5a9ca1f5-a21b-4d4e-8c55-00341af594b4",
+                "Remove": "system_8e6d1a00-e515-550e-b9b6-161e0972ed6e",
+                "RemoveAt": "system_544d7482-d735-5752-ae2c-b6ce9ee4348c",
+                "TrySpawn": "system_767acaf4-4f8c-5fdf-b562-a2e910ad489e"
+            },
+            "system": {
+                "kind": "worldAuthoring",
+                "worldKind": "object"
+            },
             "id": "system_f671535d-0eb6-4139-9caf-5c5276febd31",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1797681169483
+            "updatedAt": 1798402824656
         },
         "system_fb9c4080-0148-530e-b9c0-8cd1c17ff8e7": {
             "constructorIds": [
@@ -48012,7 +48164,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "MercurialTheCountdownVerses",
-            "updatedAt": 1797638322324,
+            "updatedAt": 1797772624855,
             "id": "0a535f0b-c85b-4a2c-a97f-724dda757726",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -50235,7 +50387,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OldConsoleLandingBootGlyphAttuned",
-            "updatedAt": 1797638315213,
+            "updatedAt": 1797772620835,
             "id": "12729fbc-56a7-4d8f-b04a-ac039604dfe9",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -50327,7 +50479,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CaelusTheRelayKey",
-            "updatedAt": 1797638318298,
+            "updatedAt": 1797772622845,
             "id": "1e787e7d-a6cc-454c-bfa4-49b493f2d683",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -51386,7 +51538,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OlympicMonsIntro",
-            "updatedAt": 1797638320312,
+            "updatedAt": 1797772623850,
             "id": "24b1d5ba-a08b-4935-b535-b053ac79ca40",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -51917,7 +52069,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OldConsoleLandingBarrierLocked",
-            "updatedAt": 1797638320312,
+            "updatedAt": 1797772623850,
             "id": "2a49e84a-ab1f-4468-a9a3-f29796cbf086",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -52116,7 +52268,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "MercurialIntro",
-            "updatedAt": 1797638318298,
+            "updatedAt": 1797772622845,
             "id": "3e45ea6f-e8ad-4fcf-938d-808b36cf92ae",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -53536,7 +53688,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolOGIntro",
-            "updatedAt": 1797638318298,
+            "updatedAt": 1797772622845,
             "id": "3e842799-4859-4fbc-a317-8640bc6875e5",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -55185,7 +55337,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "UrsaMajorTheStarsDontMove",
-            "updatedAt": 1797638320312,
+            "updatedAt": 1797772623850,
             "id": "40383b6c-50e8-44ca-aa91-d633efe861ce",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -57193,7 +57345,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "VenusianTheOldestPattern",
-            "updatedAt": 1797638322324,
+            "updatedAt": 1797772624855,
             "id": "46c8d12a-f1d9-45a7-90cd-357f0d9cf863",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -58123,7 +58275,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "GyreCollectiveIntro",
-            "updatedAt": 1797638315213,
+            "updatedAt": 1797772620835,
             "id": "48facca3-4126-4ec2-be86-02ce9b67293a",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -58967,7 +59119,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "PlutocracyIntro",
-            "updatedAt": 1797638322324,
+            "updatedAt": 1797772624855,
             "id": "4aba3b7a-d052-4499-8e2f-696183816cc4",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -59894,7 +60046,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "EuropapasIntro",
-            "updatedAt": 1797638320312,
+            "updatedAt": 1797772623850,
             "id": "4d20ac4c-4d3c-4458-ab82-9aefd0b6ffe5",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -60323,7 +60475,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolRerun",
-            "updatedAt": 1797638315213,
+            "updatedAt": 1797772620835,
             "id": "52f81a83-d091-4491-84c8-d61563202aff",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -60921,7 +61073,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "PourLordsMoneyOlderThanLight",
-            "updatedAt": 1797638322324,
+            "updatedAt": 1797772624855,
             "id": "76546514-8523-4127-91f1-24cfd5a141a6",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -62722,7 +62874,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OldConsoleLandingExitPromptQuiet",
-            "updatedAt": 1797638320312,
+            "updatedAt": 1797772623850,
             "id": "7a6bcb67-d42a-4eb8-9934-0263d506e85c",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -62791,7 +62943,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolTheDarkBelow",
-            "updatedAt": 1797638296887,
+            "updatedAt": 1797772610786,
             "id": "7c3a3b7b-e644-4468-b46b-4a8335de80ac",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -63276,7 +63428,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "IowanIntro",
-            "updatedAt": 1797638305956,
+            "updatedAt": 1797772615810,
             "id": "876ca4f1-9c37-4375-ae47-c80c8cc396e5",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -64521,7 +64673,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolTheLastOutput",
-            "updatedAt": 1797638307788,
+            "updatedAt": 1797772616814,
             "id": "8ab7c87f-b9e4-4e4e-b1cc-e755dd6e47c3",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -66085,7 +66237,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "VenusianIntro",
-            "updatedAt": 1797638316856,
+            "updatedAt": 1797772621840,
             "id": "94500574-8e5e-4433-ab9e-a95b4d8f8179",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -66616,7 +66768,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolOGEpilogue",
-            "updatedAt": 1797638315213,
+            "updatedAt": 1797772620835,
             "id": "955d7862-dbb4-42ab-9514-b8f281b8c81a",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -67180,7 +67332,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "TitanIntro",
-            "updatedAt": 1797638322324,
+            "updatedAt": 1797772624855,
             "id": "95921c6a-8f61-4c48-9e1b-50c05bdef8cf",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -67935,7 +68087,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolTheOldConsole",
-            "updatedAt": 1797638322324,
+            "updatedAt": 1797772624855,
             "id": "9a0fd022-08ea-4bc1-a13d-302308f76900",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -69050,7 +69202,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolTheGreeterBreaksScript",
-            "updatedAt": 1797638320312,
+            "updatedAt": 1797772623850,
             "id": "9aa5899e-e0ed-4b94-8994-8fcc92b421e0",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -70286,7 +70438,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CaelusAnchorpointIntro",
-            "updatedAt": 1797638309325,
+            "updatedAt": 1797772617818,
             "id": "ac09da54-857f-4981-8ccf-942e5cfa8d85",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -70817,7 +70969,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OldConsoleLandingVaultPlaqueReward",
-            "updatedAt": 1797638296887,
+            "updatedAt": 1797772610786,
             "id": "bbda459e-c77e-4084-9047-22b1dfbb0bff",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -70886,7 +71038,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "EtnaDiademIntro",
-            "updatedAt": 1797638313199,
+            "updatedAt": 1797772619831,
             "id": "c3786df3-6cf4-49de-aa1d-902d27a91b5e",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -71238,7 +71390,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "PourLordsIntro",
-            "updatedAt": 1797638309325,
+            "updatedAt": 1797772617818,
             "id": "c5efb7ea-bd7d-4640-876f-21df7047e01e",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -71769,7 +71921,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "EtnaTheHymnsWereLogs",
-            "updatedAt": 1797638318298,
+            "updatedAt": 1797772622845,
             "id": "ca84c4df-d86f-4c96-abf0-1ff0c83c702f",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -73306,7 +73458,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OldConsoleLandingRecoveryCache",
-            "updatedAt": 1797638296887,
+            "updatedAt": 1797772610786,
             "id": "cb0ac79c-f3b4-4c96-b968-8c4173c1f712",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -73398,7 +73550,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OldConsoleLandingExitPromptRelay",
-            "updatedAt": 1797638316856,
+            "updatedAt": 1797772621840,
             "id": "d5a8097d-f02b-41c7-8356-9442a4a29412",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -73629,7 +73781,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OldConsoleLandingBarrierReady",
-            "updatedAt": 1797638311340,
+            "updatedAt": 1797772618822,
             "id": "d755935f-4c3a-4d43-8c40-4ba3f7d28063",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -73860,7 +74012,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "OldConsoleLandingVaultPlaqueLocked",
-            "updatedAt": 1797638305956,
+            "updatedAt": 1797772615810,
             "id": "da73bce9-0d39-4c27-bb09-32b538f97f61",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -73929,7 +74081,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolTheRegentsWhisper",
-            "updatedAt": 1797638320312,
+            "updatedAt": 1797772623850,
             "id": "dac1cc85-412a-4ece-841e-17c9e6cde1ae",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -75322,7 +75474,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "UrsaMajorIntro",
-            "updatedAt": 1797638315213,
+            "updatedAt": 1797772620835,
             "id": "ec6050b7-a01a-42c0-855b-e60d8e55e1ac",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
@@ -75665,7 +75817,7 @@
                 "defaultSaveOptionChoices": true
             },
             "sourceName": "CapitolColdBoot",
-            "updatedAt": 1797638322324,
+            "updatedAt": 1797772624855,
             "id": "f4364f10-d5da-4647-90d3-6e2ed28e7702",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "nodes": {
