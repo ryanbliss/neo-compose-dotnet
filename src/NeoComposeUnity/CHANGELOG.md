@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.109.0] - 2026-12-27
+
+- Tiles and objects can call `GetLayer<T>()` and `GetLayerLink<T>()` to read their placement layer and owning link, including nested placements. Both return null when detached or when the type does not match. Pull and regenerate Unity bindings to use the new methods.
+
 ## [0.108.0] - 2026-12-23
 
 - **Breaking.** A list, dictionary or tuple field that starts as a constructor argument, as in `List<Rank> Men = men;`, is now a list of its own, as in the CLI. Before, the field and the argument were one list, and changing one changed the other. Entries that the project stores keep their ids. The ids of others, such as those a class default builds, change once. A save from 0.107.0 or earlier that changed such a list stored it under the argument's id. That change can be lost, or the save can fail to load. Other saves load as before.

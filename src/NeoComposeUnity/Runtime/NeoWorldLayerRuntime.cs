@@ -86,6 +86,11 @@ namespace NeoCompose.Runtime
             }
             else
                 throw new NSGetterRuntimeError("Content requires a NeoTileGrid receiver.");
+            return ResolveGridLayer(gridId, layerId, ctx);
+        }
+
+        internal static object ResolveGridLayer(string gridId, string layerId, NSGetterEvaluator.Context ctx)
+        {
             if (ctx.client.ResolveValueRow(gridId) is not ObjectMemberValue gridRow)
                 throw new NSGetterRuntimeError($"Grid '{gridId}' has no stored object value.");
             string gridClass = NeoGeneratedTypesSupport.ResolveClassValueClassId(ctx.client, gridId, gridRow)
@@ -100,7 +105,7 @@ namespace NeoCompose.Runtime
             if (!ctx.client.InternalRecordRelations.HasTarget(relation, gridClass, layerId))
                 throw new NSGetterRuntimeError($"Grid '{gridClass}' has no declared layer '{layerId}'.");
             var content = ctx.client.ScriptGridQueries.ResolveContent(gridId);
-            var view = queries.GeneratedLayer(content, gridId, layerId);
+            var view = queries.GeneratedLayer(gridId, layerId);
             if (view is null)
                 return new LayerView(content.Primitive, layerId);
             queries.BindLayer(gridId, gridClass, layerId, view);

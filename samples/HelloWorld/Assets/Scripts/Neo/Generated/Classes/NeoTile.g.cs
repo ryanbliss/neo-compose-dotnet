@@ -38,6 +38,32 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         /// <summary>
+        /// The grid layer containing this tile placement, or null if detached or the result is not a T.
+        /// </summary>
+        T? GetLayer<T>() where T : class, IReadOnlyNeoTileLayer;
+
+
+
+        /// <summary>
+        /// The grid layer containing this tile placement, or null if detached or the result is not a T.
+        /// </summary>
+        IReadOnlyNeoTileLayer? GetLayer();
+
+
+        /// <summary>
+        /// The link that owns this tile placement, or null if detached or the result is not a T.
+        /// </summary>
+        T? GetLayerLink<T>() where T : class, IReadOnlyNeoTileLayerLink;
+
+
+
+        /// <summary>
+        /// The link that owns this tile placement, or null if detached or the result is not a T.
+        /// </summary>
+        IReadOnlyNeoTileLayerLink? GetLayerLink();
+
+
+        /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in pattern order. A repeated footprint can appear more than once.
         /// </summary>
         global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null) where T : class, IReadOnlyNeoObject;
@@ -203,6 +229,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
 
+
+
         /// <summary>
         /// The cell in the owning grid, or null when this tile is not in a grid.
         /// </summary>
@@ -265,6 +293,36 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return client.ScriptGridQueries.GetGridCell(this, tile: true);
         }
+
+        /// <summary>
+        /// The grid layer containing this tile placement, or null if detached or the result is not a T.
+        /// </summary>
+        public T? GetLayer<T>() where T : class, IReadOnlyNeoTileLayer
+        {
+            var result = client.ScriptGridQueries.GetLayer(this, tile: true, client.TypeArguments.Table<System.ValueTuple<T>>());
+            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoTileLayer.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTileLayer.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories);
+        }
+
+        /// <summary>
+        /// The grid layer containing this tile placement, or null if detached or the result is not a T.
+        /// </summary>
+        public IReadOnlyNeoTileLayer? GetLayer()
+            => GetLayer<IReadOnlyNeoTileLayer>();
+
+        /// <summary>
+        /// The link that owns this tile placement, or null if detached or the result is not a T.
+        /// </summary>
+        public T? GetLayerLink<T>() where T : class, IReadOnlyNeoTileLayerLink
+        {
+            var result = client.ScriptGridQueries.GetLayerLink(this, tile: true, client.TypeArguments.Table<System.ValueTuple<T>>());
+            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoTileLayerLink.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTileLayerLink.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoTileLayerLink.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories);
+        }
+
+        /// <summary>
+        /// The link that owns this tile placement, or null if detached or the result is not a T.
+        /// </summary>
+        public IReadOnlyNeoTileLayerLink? GetLayerLink()
+            => GetLayerLink<IReadOnlyNeoTileLayerLink>();
 
         /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in pattern order. A repeated footprint can appear more than once.

@@ -23,6 +23,73 @@ namespace NeoCompose.Tests
         private const string GetTileAreaId = "system_a92b0911-8e7e-48ef-a12e-f3c55c33f64b";
         private const string GardenGridClassId = "garden-grid-class";
 
+        private const string GetObjectLayerId = "system_0f2e17b1-1265-4926-8169-55ff639bd5c8";
+        private const string GetObjectLayerLinkId = "system_1a70392c-3654-498c-8ae4-f1dea25d4705";
+        private const string GetTileLayerId = "system_1de3996b-bd59-46e4-8e99-17c2c12a2b9e";
+        private const string GetTileLayerLinkId = "system_75782bf1-fbb9-4b3b-af45-2617f7d5a593";
+
+        [TestCase("bare", GetObjectLayerLinkId, "objects-link")]
+        [TestCase("inner-object", GetObjectLayerLinkId, "inner-link")]
+        [TestCase("child-2", GetObjectLayerLinkId, null)]
+        [TestCase("held-1", GetObjectLayerLinkId, null)]
+        [TestCase("floor-local", GetTileLayerLinkId, "shop-floor-link")]
+        [TestCase("deep-tile", GetTileLayerLinkId, "deep-tile-link")]
+        public void GetLayerLink_UsesPlacementIdentity(string rowId, string memberId, string? expected)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildGetAreaProjectData());
+            Assert.AreEqual(expected, AreaId(client, rowId, memberId));
+            var other = new[] { new ClassTypeInfo { type = MemberKind.Class, classId = GardenGridClassId, required = true } };
+            Assert.IsNull(AreaId(client, rowId, memberId, other));
+        }
+
+        [Test]
+        public void GetLayer_ReturnsTheBoundView()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildGetAreaProjectData());
+            var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", BuildClassBackedReadOnlyFactories(),
+                new Dictionary<string, NeoGeneratedTypesSupport.WritableClassFactory>());
+            var tiles = primitive.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId });
+            var objects = primitive.BindReadOnlyObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
+            client.ScriptGridQueries.RegisterContent(new TestTileGridContent(primitive, new[] { tiles }, new[] { objects }));
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
+            foreach (var (row, method, expected) in new[] { ("deep-tile", GetTileLayerId, (object)tiles), ("inner-object", GetObjectLayerId, (object)objects) })
+            {
+                var receiver = NSGetterEvaluator.UnwrapRow(client.ResolveValueRow(row)!, ctx, NeoValueOwnership.Asset);
+                Assert.IsTrue(client.ScriptGridQueries.TryInvoke(method, receiver, Array.Empty<object?>(), null, ctx, out var result));
+                Assert.AreSame(expected, result);
+            }
+        }
+
+        [Test]
+        public void GetLayer_RejectsAnUndeclaredNestedLayer()
+        {
+            var data = BuildGetAreaProjectData();
+            data.internalRecordRelations.Remove("relation-grid-layer");
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Assert.AreEqual("deep-tile-link", AreaId(client, "deep-tile", GetTileLayerLinkId));
+            StringAssert.Contains("no declared layer", Assert.Throws<NSGetterRuntimeError>(() =>
+                AreaId(client, "deep-tile", GetTileLayerId))!.Message);
+        }
+
+        [Test]
+        public void GetLayerLink_TracksTransfersAndRemoval()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildGetAreaProjectData());
+            client.SetWritableValues(NeoValueOwnership.Save, SpawnedObject("rock", "objects-link-objects"));
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "rock", "link", NeoValueOwnership.Save);
+            var prior = client.BeginGetterReadCapture();
+            Assert.AreEqual("objects-link", AreaId(client, "rock", GetObjectLayerLinkId));
+            client.MemoizeGetter(key, 0, null, client.EndGetterReadCapture(prior));
+            client.SetWritableValues(NeoValueOwnership.Save, SpawnedObject("rock", "inner-objects"));
+            Assert.IsNull(client.FindMemoizedGetter(key));
+            Assert.AreEqual("inner-link", AreaId(client, "rock", GetObjectLayerLinkId));
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            var rock = NSGetterEvaluator.UnwrapRow(client.ResolveValueRow("rock")!, ctx, NeoValueOwnership.Save);
+            Despawn(client, "rock");
+            Assert.IsTrue(client.ScriptGridQueries.TryInvoke(GetObjectLayerLinkId, rock, Array.Empty<object?>(), null, ctx, out var removed));
+            Assert.IsNull(removed);
+        }
+
         [TestCase("shop-1", GetObjectAreaId, TestName = "GetArea_PlacedObject")]
         [TestCase("bare", GetObjectAreaId, TestName = "GetArea_PlacedObjectWithNoPlacementTiles")]
         [TestCase("child-2", GetObjectAreaId, TestName = "GetArea_ChildTwoLevelsDeep")]
