@@ -2212,7 +2212,7 @@ namespace NeoCompose.Runtime
                     }
                 }
             }
-            catch (Exception error)
+            catch (Exception error) when (error is not NeoConstructionRestart)
             {
                 throw new InvalidOperationException(
                     $"P75 could not replay sparse instance '{instanceRoot.id}' of class '{instanceRoot.classId}'. {error.Message}",

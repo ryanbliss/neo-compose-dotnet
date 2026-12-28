@@ -504,7 +504,7 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, ref bool unloading, out bool isolatedPlacement, out bool retry,
+        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, ref bool holdingGetters, out bool isolatedPlacement, out bool retry,
             out Dictionary<(NeoValueOwnership ownership, NeoValueOwnership scope, string rootId), NeoChangeListenerMap>? preparedListeners)
         {
 #if NEO_COMPOSE_PROFILING
@@ -568,7 +568,7 @@ namespace NeoCompose.Runtime
                     // Listener moves and copy adoption rewrite the plan. Prepare
                     // them once, after the last hook that changed its inputs.
                     retry = !isolatedPlacement && candidate?.FreshVariant != true
-                        && UnloadBeforeWrite(plan, candidate, ref unloading);
+                        && UnloadBeforeWrite(plan, candidate, ref holdingGetters);
                     if (retry)
                     {
                         // The next pass validates the rows the hooks left and

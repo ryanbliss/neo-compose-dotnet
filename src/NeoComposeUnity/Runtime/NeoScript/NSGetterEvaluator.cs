@@ -3563,6 +3563,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (row != null)
                 return TrackAndUnwrap(row, ctx, ownership, node: node);
             row = ctx.client.ReadTrackedReference(valueId, ref node, ownership);
+            if (ctx.client.LoadReferencedPartition(valueId, row))
+                return ReadReference(valueId, withProvenance, ref held, ctx);
             if (row is null)
             {
                 throw new NSGetterRuntimeError(

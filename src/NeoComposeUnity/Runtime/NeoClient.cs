@@ -8656,13 +8656,19 @@ namespace NeoCompose.Runtime
         internal bool AwaitsPartition(MemberValue row) =>
             !AllPartitionsLoaded && row.mapKey is { } mapKey && !IsValuePartitionLoaded(mapKey) && HasValuePartition(mapKey);
 
-        /// <summary>The unloaded partition that holds <paramref name="id"/>, whose loaded row is <paramref name="row"/>.</summary>
+        /// <summary>
+        /// The unloaded partition that holds <paramref name="id"/>, whose
+        /// loaded row is <paramref name="row"/>. An unload hook's departed rows
+        /// have none, and neither do rows that another client of the same
+        /// project data already merged. The user client reads what the save
+        /// client loads.
+        /// </summary>
         private string? UnloadedPartitionOf(string id, MemberValue? row)
         {
+            if (AllPartitionsLoaded || IsUserClient || data.values.ContainsKey(id) || IsDeparted(id))
+                return null;
             if (row is not null)
                 return AwaitsPartition(row) ? row.mapKey : null;
-            if (AllPartitionsLoaded)
-                return null;
             return data.valuePartitions.FindPartitionOf(id) is { } mapKey && !IsValuePartitionLoaded(mapKey) ? mapKey : null;
         }
 

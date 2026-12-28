@@ -150,17 +150,17 @@ namespace NeoCompose.Runtime
         }
 
         // Return true when the hook changed an input and validation must restart.
-        private bool UnloadBeforeWrite(NeoWritePlan plan, CandidateReplay? replay, ref bool unloading)
+        private bool UnloadBeforeWrite(NeoWritePlan plan, CandidateReplay? replay, ref bool holdingGetters)
         {
             if (OutgoingInstances(plan, replay) is not { } outgoing)
                 return false;
             if (plan.BaseRevision < foreignWriteRevision)
                 throw new InvalidOperationException("The data graph changed during candidate validation.");
             using var live = ReadCommitted();
-            if (!unloading)
+            if (!holdingGetters)
             {
                 HoldGetterChanges();
-                unloading = true;
+                holdingGetters = true;
             }
             long revision = WriteRevision;
             int version = plan.Version;
