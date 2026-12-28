@@ -206,7 +206,8 @@ namespace NeoCompose.Runtime
             NeoValueNode? node = null;
             if (!client.TryGetValueOwnership(id, ref node, out ownership))
                 ownership = NeoValueOwnership.Asset;
-            return client.ReadValue(ownership, id, ref node);
+            MemberValue? row = client.ReadValue(ownership, id, ref node);
+            return client.LoadReferencedPartition(id, row) ? ReadRow(client, id, out ownership) : row;
         }
 
         internal bool IsSelectableId(string valueId)

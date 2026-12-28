@@ -14222,6 +14222,8 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 lookupNode.selectedNode = node;
             }
+            if (ctx.client.LoadReferencedPartition(singleId, next))
+                return ReadSingleSelection(singleId, lookup, ctx, lookupNode);
             if (next is null)
                 throw DanglingReferenceError(lookup.id, singleId, ctx);
             return UnwrapTrackedRow(next, ctx, singleOwnership, null, node);

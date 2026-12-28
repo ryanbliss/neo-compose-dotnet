@@ -93,8 +93,9 @@ namespace NeoCompose.Runtime
                         continue;
                     // A materialized root whose row is nulled or removed is a
                     // constructor input change too; its row no longer resolves as a class.
+                    // An object in an unloaded grid replays when the grid loads.
                     if ((virtualFootprintByRoot.ContainsKey(id)
-                            || ResolveValueRow(id) is ObjectMemberValue row && IsStoredClassDefaultRoot(row))
+                            || ResolveValueRow(id) is ObjectMemberValue row && IsStoredClassDefaultRoot(row) && !AwaitsPartition(row))
                         && RequiresExpansion(plan, id))
                         AddRoot(id);
                     if (TryCommittedPlacement(id, out var placement)
@@ -132,6 +133,17 @@ namespace NeoCompose.Runtime
                 if (virtualValueIdsByRoot.TryGetValue(id, out var values))
                     candidate.HiddenVirtualIds.UnionWith(values);
             }
+        }
+
+        private void LoadCandidateArguments(CandidateReplay candidate)
+        {
+            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count)
+                return;
+            var roots = new List<MemberValue>(candidate.AffectedRoots.Count);
+            foreach (string id in candidate.AffectedRoots)
+                if ((candidate.Plan.Resolve(id) ?? ResolveValueRow(id)) is { } root)
+                    roots.Add(root);
+            LoadArgumentPartitions(roots, candidate.Plan);
         }
 
         /// <summary>
@@ -509,6 +521,7 @@ namespace NeoCompose.Runtime
             }
             if (candidate != null)
             {
+                LoadCandidateArguments(candidate);
                 // Read parent links before hiding the previous virtual graph.
                 // Preparing ancestors first avoids false cycles from row order.
                 if (candidate.AffectedRoots.Count <= 1)

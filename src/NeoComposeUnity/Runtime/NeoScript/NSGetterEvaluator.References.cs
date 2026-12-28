@@ -269,6 +269,8 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueNode? node = null;
             NeoValueOwnership ownership = ResolveOwnershipForValueId(ctx, reference.TargetId, ref node);
             MemberValue? row = ctx.client.ReadReplayReference(reference.TargetId, ref node, ownership);
+            if (ctx.client.LoadReferencedPartition(reference.TargetId, row))
+                return TryReadReferenceRow(reference, ctx);
             return row is not null && !row.IsRemoved;
         }
 

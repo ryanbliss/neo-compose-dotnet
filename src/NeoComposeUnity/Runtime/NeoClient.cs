@@ -1037,6 +1037,8 @@ namespace NeoCompose.Runtime
                 session = new(this, data.project.rootSessionMemberId, null, NeoValueOwnership.Session);
             }
             user = new(this, data.project.rootUserMemberId, null, NeoValueOwnership.User);
+            if (!IsUserClient)
+                LoadArgumentPartitions(SnapshotStoredRows(userOnly: false));
             virtualInstanceReplayReady = true;
             if (!deferReplay)
             {
@@ -8646,17 +8648,28 @@ namespace NeoCompose.Runtime
                 LoadValuePartition(mapKey);
         }
 
-        /// <summary>
-        /// Loads the partition that holds a constructor argument's row. A
-        /// stored instance names its arguments by id alone, so one that sits
-        /// in a grid is missing until that grid's content loads.
-        /// </summary>
-        /// <returns>False when no unloaded partition holds the row.</returns>
-        private bool LoadArgumentPartition(string valueId)
+        /// <summary>True for a saved row whose partition ships but isn't loaded.</summary>
+        internal bool AwaitsPartition(MemberValue row) =>
+            row.mapKey is { } mapKey && !IsValuePartitionLoaded(mapKey) && HasValuePartition(mapKey);
+
+        /// <summary>The unloaded partition that holds <paramref name="id"/>, whose loaded row is <paramref name="row"/>.</summary>
+        private string? UnloadedPartitionOf(string id, MemberValue? row)
         {
-            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count
-                || data.valuePartitions.FindPartitionOf(valueId) is not { } mapKey
-                || IsValuePartitionLoaded(mapKey))
+            if (row is not null)
+                return AwaitsPartition(row) ? row.mapKey : null;
+            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count)
+                return null;
+            return data.valuePartitions.FindPartitionOf(id) is { } mapKey && !IsValuePartitionLoaded(mapKey) ? mapKey : null;
+        }
+
+        /// <summary>
+        /// Loads the grid that holds a referenced row, when it isn't loaded.
+        /// <paramref name="row"/> is what the caller read: null, or the save's
+        /// copy. When this returns true, read the row again.
+        /// </summary>
+        internal bool LoadReferencedPartition(string id, MemberValue? row)
+        {
+            if (UnloadedPartitionOf(id, row) is not { } mapKey)
                 return false;
             LoadValuePartition(mapKey);
             return true;
@@ -8787,9 +8800,11 @@ namespace NeoCompose.Runtime
             // exist yet — a world-grid member inside the root tree triggers
             // this load — so the merged rows wait for the constructor's own
             // full InitializeVirtualInstanceValues pass instead.
+            IReadOnlyCollection<MemberValue> replayRows = PartitionReplayRows(mapKey, rows);
+            LoadArgumentPartitions(replayRows);
             if (virtualInstanceReplayReady)
             {
-                InitializeVirtualInstanceValuesForLoadedRows(rows.Values);
+                InitializeVirtualInstanceValuesForLoadedRows(replayRows);
             }
             // Saved rows under the partition have slots now (P127 §15). A
             // refused one leaves the partition unloaded, as it was.

@@ -1073,6 +1073,9 @@ namespace NeoCompose.Runtime
             foreach (var item in roots)
             {
                 yield return 0;
+                // Saved content of an unloaded grid replays when the grid loads.
+                if (AwaitsPartition(item.root))
+                    continue;
                 if (CanReplayVirtualInstanceRoot(item.root))
                     readyRoots.Enqueue(item.root);
                 else
@@ -1686,6 +1689,21 @@ namespace NeoCompose.Runtime
             });
 
             return roots;
+        }
+
+        /// <summary>
+        /// The rows whose roots replay when a partition loads: its authored
+        /// rows, and the save's rows in it, which waited for it. A save's copy
+        /// of an authored row stands for that row.
+        /// </summary>
+        private IReadOnlyCollection<MemberValue> PartitionReplayRows(
+            string mapKey, IReadOnlyDictionary<string, MemberValue> authoredRows)
+        {
+            var rows = new Dictionary<string, MemberValue>(authoredRows, StringComparer.Ordinal);
+            foreach (var saved in PersistedData.values)
+                if (saved.Value.mapKey == mapKey || rows.ContainsKey(saved.Key))
+                    rows[saved.Key] = saved.Value;
+            return rows.Values;
         }
 
         private void InitializeVirtualInstanceValuesForLoadedRows(
@@ -2482,8 +2500,7 @@ namespace NeoCompose.Runtime
                 var reads = ConsumedValueReads;
                 using var metadataReads = SuppressValueReads();
                 EnsureVirtualReplayArgumentReady(valueId);
-                if (!TryGetValue(valueId, out MemberValue? row)
-                    && !(LoadArgumentPartition(valueId) && TryGetValue(valueId, out row)))
+                if (!TryGetValue(valueId, out MemberValue? row))
                 {
                     throw new InvalidOperationException(
                         $"Constructor argument references missing value '{valueId}'.");
@@ -2552,8 +2569,7 @@ namespace NeoCompose.Runtime
             var referenceReads = ConsumedValueReads;
             using var wrapperReads = SuppressValueReads();
             EnsureVirtualReplayArgumentReady(valueId);
-            if (!TryGetValue(valueId, out MemberValue? row)
-                && !(LoadArgumentPartition(valueId) && TryGetValue(valueId, out row)))
+            if (!TryGetValue(valueId, out MemberValue? row))
             {
                 throw new InvalidOperationException(
                     $"Constructor argument references missing value '{valueId}'.");
