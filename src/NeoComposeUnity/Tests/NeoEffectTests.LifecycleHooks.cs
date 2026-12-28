@@ -542,18 +542,7 @@ namespace NeoCompose.Tests
         {
             using Fixture fixture = BuildHooked(plants: 0, configure: data =>
             {
-                // An authored plant has no Save row for Check to count in.
-                data.members["member-check"] = ScriptFunction("member-check", "Check", NeoEffectKind.Auto, null);
-                data.valuePartitions = NeoTestExport.Partitions(new Dictionary<string, JToken>
-                {
-                    ["garden"] = JObject.FromObject(new Dictionary<string, MemberValue>
-                    {
-                        ["value-bed"] = new ArrayMemberValue { id = "value-bed", value = Array.Empty<string>() },
-                        ["bed-plant-count"] = Number("bed-plant-count", 7),
-                        ["bed-plant-runs"] = Number("bed-plant-runs", 0),
-                        ["bed-plant"] = Plant("bed-plant", "class-plant", containerId: "value-bed"),
-                    }),
-                });
+                AddGarden(data);
             });
             fixture.client.StartScriptRuntime();
             fixture.client.LoadValuePartition("garden");
@@ -562,6 +551,26 @@ namespace NeoCompose.Tests
             fixture.client.UnloadValuePartition("garden");
 
             Assert.AreEqual(("bed-plant", 2007), fixture.recorded[^1]);
+        }
+
+        /// <summary>Only the hook reads departed rows. An effect that reruns beside it reads the partition again.</summary>
+        [Test]
+        public void AnEffectThatReadsIntoAnUnloadedPartitionLoadsItAgain()
+        {
+            using Fixture fixture = BuildHooked(plants: 0, configure: data =>
+            {
+                AddGarden(data);
+                data.members["member-watch"] = ScriptFunction("member-watch", "Watch", NeoEffectKind.Auto, null,
+                    Assign(RootSave("Target"), KeyOf(new ReferencePointer { type = PointerKind.Reference, valueId = "bed-plant" }, "Count")));
+            });
+            fixture.client.StartScriptRuntime();
+            Assert.AreEqual(7, fixture.ReadNumber("value-target"));
+            fixture.recorded.Clear();
+
+            fixture.client.UnloadValuePartition("garden");
+
+            CollectionAssert.AreEqual(new[] { ("bed-plant", 2007), ("bed-plant", 1007) }, fixture.recorded);
+            Assert.IsTrue(fixture.client.IsValuePartitionLoaded("garden"));
         }
 
         [Test]
@@ -574,17 +583,7 @@ namespace NeoCompose.Tests
                 configure: data =>
                 {
                     AddSessionAction(data);
-                    data.members["member-check"] = ScriptFunction("member-check", "Check", NeoEffectKind.Auto, null);
-                    data.valuePartitions = NeoTestExport.Partitions(new Dictionary<string, JToken>
-                    {
-                        ["garden"] = JObject.FromObject(new Dictionary<string, MemberValue>
-                        {
-                            ["value-bed"] = new ArrayMemberValue { id = "value-bed", value = Array.Empty<string>() },
-                            ["bed-plant-count"] = Number("bed-plant-count", 7),
-                            ["bed-plant-runs"] = Number("bed-plant-runs", 0),
-                            ["bed-plant"] = Plant("bed-plant", "class-plant", containerId: "value-bed"),
-                        }),
-                    });
+                    AddGarden(data);
                 });
             fixture.client.StartScriptRuntime();
             fixture.client.LoadValuePartition("garden");
@@ -838,6 +837,23 @@ namespace NeoCompose.Tests
                 configure: AddSessionAction);
             fixture.client.StartScriptRuntime();
             return fixture;
+        }
+
+        /// <summary>Authors one plant, whose Count is 7, in the garden partition.</summary>
+        private static void AddGarden(ProjectData data)
+        {
+            // An authored plant has no Save row for Check to count in.
+            data.members["member-check"] = ScriptFunction("member-check", "Check", NeoEffectKind.Auto, null);
+            data.valuePartitions = NeoTestExport.Partitions(new Dictionary<string, JToken>
+            {
+                ["garden"] = JObject.FromObject(new Dictionary<string, MemberValue>
+                {
+                    ["value-bed"] = new ArrayMemberValue { id = "value-bed", value = Array.Empty<string>() },
+                    ["bed-plant-count"] = Number("bed-plant-count", 7),
+                    ["bed-plant-runs"] = Number("bed-plant-runs", 0),
+                    ["bed-plant"] = Plant("bed-plant", "class-plant", containerId: "value-bed"),
+                }),
+            });
         }
 
         private static void AddSessionAction(ProjectData data)
