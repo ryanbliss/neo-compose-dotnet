@@ -49,9 +49,6 @@ namespace NeoCompose.Tests
             ["CsQyMutSourceFirst"] = Issues + "693",
             ["CsLsForeachAddViaCall"] = Issues + "693",
 
-            // An index write to a local list filled from a stored enum set reverts when the list grows.
-            ["EsListSlotWriteAfterForeach"] = Issues + "695",
-
             // A method group taken in a base class method does not dispatch to the override.
             ["BkMgDetachedLoopVirtual"] = Issues + "696",
             ["BkMgStoredLoopVirtual"] = Issues + "696",

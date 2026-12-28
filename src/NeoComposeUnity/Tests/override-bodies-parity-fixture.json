@@ -1,0 +1,19 @@
+{
+  "source": [
+    "class A { public virtual int Run() { return 5; } public virtual int Value { get { return 1; } } public virtual int Pick(int a) { return 1; } }",
+    "class B : A { public override int Run() { return base.Run() + 1; } public override int Value { get { return base.Value + 1; } } }",
+    "class C : B { public override int Run() { return base.Run() + 1; } public override int Value { get { return base.Value + 1; } } }",
+    "class Over { public virtual string Name(object value) { return \"object\"; } public virtual string Call() { return Name(1); } }",
+    "class Under : Over { public string Name(int value) { return \"int\"; } public override string Call() { return Name(1); } }",
+    "class Noisy { public int Calls = 0; public virtual void F() { Calls += 1; } public virtual void G() { } }",
+    "class Quiet : Noisy { public override void F() { } public override void G() { } }",
+    "class Louder : Quiet { public override void F() { base.F(); Calls += 10; } public override void G() { Calls += 5; } }",
+    "class Probe {",
+    "  public static int Runs() { A a = new C(); return a.Run(); }",
+    "  public static int Values() { A a = new C(); return a.Value; }",
+    "  public static string Overload() { Over o = new Under(); return o.Call(); }",
+    "  public static int Empty() { Noisy n = new Louder(); n.F(); n.G(); Noisy q = new Quiet(); q.F(); q.G(); return n.Calls * 10 + q.Calls; }",
+    "}"
+  ],
+  "returns": { "Runs": 7, "Values": 3, "Overload": "int", "Empty": 150 }
+}

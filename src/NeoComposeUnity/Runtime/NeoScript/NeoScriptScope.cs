@@ -772,6 +772,15 @@ namespace NeoCompose.Runtime.NeoScript
             snapshot = null;
         }
 
+        /// <summary>Repeats an index write to <paramref name="list"/>, when it is this list's snapshot.</summary>
+        internal bool SetEntry(object?[] list, int index, object? entry)
+        {
+            if (!IsSnapshot(list))
+                return false;
+            entries[index] = entry;
+            return true;
+        }
+
         internal void MarkRetained(NSGetterEvaluator.Context ctx, HashSet<object>? visited, Dictionary<string, HashSet<string>?> children, NeoScriptExecutor.GeneratorRetention? retention,
             Dictionary<string, NeoScriptAllocationTracker>? retainedOwners = null)
         {

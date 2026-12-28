@@ -539,6 +539,9 @@ namespace NeoCompose.Runtime.NeoScript
             return true;
         }
 
+        internal static void SetRuntimeListEntry(object?[] list, int index, object? entry) =>
+            runtimeLists.Find(list)?.growing?.SetEntry(list, index, entry);
+
         internal static void CommitRuntimeListSnapshot(object?[] snapshot)
         {
             if (runtimeLists.Find(snapshot) is { } identity)

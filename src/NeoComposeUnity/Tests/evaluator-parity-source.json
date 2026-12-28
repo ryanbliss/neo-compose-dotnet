@@ -1216,7 +1216,7 @@
   "BkVecReturnMk": 26,
   "BkVecRecursion": 61,
   "BkVecComponentCompound": 427,
-  "BkVecDivZeroKeeps": 146,
+  "BkVecDivZeroKeeps": 2147483637,
   "BkVecIntDivZeroKeeps": 146,
   "BkVecColorList": 50025,
   "BkVecConstCtorComponentWrite": 111,

@@ -3091,7 +3091,13 @@ namespace NeoCompose.Runtime
                 if (origin is not null)
                     NeoGeneratedTypesSupport.ReplaceDetachedListEntry(origin, local, index, assigned);
                 else
+                {
                     local[index] = assigned;
+                    // A list that Add grows holds its entries apart from the snapshot just written.
+                    if (CollectionVariable(keyOfPointer.keyOf.pointer) is not { } variable
+                        || scope.ReadLocalList(variable)?.SetEntry(local, index, assigned) is not true)
+                        NSGetterEvaluator.SetRuntimeListEntry(local, index, assigned);
+                }
                 NSGetterEvaluator.InvalidateCollectionEnumeration(local, ctx);
                 // A getter that read the list hears the write, as it hears an Add.
                 origin?.owner.MarkWritten(origin.index);
@@ -4072,9 +4078,9 @@ namespace NeoCompose.Runtime
                 return CollectionMutation.UnboundStatic();
             if (instruction.target.pointer is CallGetterPointer)
             {
-                // A getter can return a slot before its owner has any rows.
+                // A getter can return a new collection, or a slot before its owner has any rows.
                 object? value = Eval(instruction.target.pointer, scope, ctx);
-                if (value is not null && NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(value, out _))
+                if (value is not null && FindValueId(value, ctx) is null)
                     return ResolveCollectionValueMutation(client, instruction, scope, ctx, value);
                 return CollectionMutation.Target(ResolveCollectionTarget(client, instruction.target, scope, ctx,
                     evaluatedTarget: value, targetEvaluated: true));
