@@ -10,6 +10,9 @@
   "class Tagged { public Set<Tag> Tags = [.T0, .T1, .T2, .T4, .T5, .T6, .T7, .T9, .T10, .T11, .T12, .T14, .T15, .T16, .T17, .T19, .T20, .T21, .T22, .T24, .T25, .T26, .T27, .T29, .T30, .T31]; public Set<Tag> Scratch = []; }",
   "class Hs { public static Vec Shared = new Vec(); public static Vec2 Shared2 = new Vec2(); public static int Counter = 0; public static Tagged Tagged = new Tagged(); public static List<int> Numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; public static List<Vec> Vecs = [new Vec(), new Vec(), new Vec2(), new Vec()]; public static Dictionary<string, int> Lookup = {\"a\": 1, \"b\": 2, \"c\": 3, \"d\": 4}; }",
   "class Probe {",
+  "static bool Heavy(Vec v) { return v is Vec2 t && t.Tag > 3; }",
+  "static int Kind(Vec v) => v switch { Vec2 t when t.Tag > 9 => 3, Vec2 t => t.Tag, _ => 1 };",
+  "static int StoredKind(Vec v) => v switch { Vec2 => 2, _ => 1 };",
   "static int Fib(int n) { if (n < 2) { return n; } return Probe.Fib(n - 1) + Probe.Fib(n - 2); }",
   "static int Clamp3(int a, int lo, int hi) { if (a < lo) { return lo; } if (a > hi) { return hi; } return a; }",
   "static int MakeOf<T extends IMake<T>>(int seed) => T.Make(seed);",
@@ -102,6 +105,12 @@
   "public static int QueryAnyMiss() { List<int> l = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; int s = 0; for (int i = 0; i < 100; i++) { if (l.Any(x => x == 20)) { s += 1; } } return s; }",
   "public static int LocalMethodCall() { Vec v = new(); int s = 0; for (int i = 0; i < 1000; i++) { s += v.Weight(); } return s; }",
   "public static int BoolBranch() { bool b = true; int s = 0; for (int i = 0; i < 1000; i++) { if (b) { s += 1; } } return s; }",
+  "public static int IsReturnBinding() { Vec a = new Vec2(); Vec b = new(); int s = 0; for (int i = 0; i < 1000; i++) { if (Probe.Heavy(a)) { s += 2; } if (Probe.Heavy(b)) { s += 1; } } return s; }",
+  "public static int IsNestedBinding() { Vec a = new Vec2(); int s = 0; for (int i = 0; i < 1000; i++) { if (i >= 0 && (i < 0 || (a is Vec2 t && t.Tag > 3))) { s += 1; } } return s; }",
+  "public static int SwitchTypeArms() { Vec a = new Vec2(); Vec b = new(); int s = 0; for (int i = 0; i < 1000; i++) { s += Probe.Kind(a) + Probe.Kind(b); } return s; }",
+  "public static int StoredSwitchTypeArms() { Vec a = Hs.Shared; Vec b = Hs.Shared2; int s = 0; for (int i = 0; i < 1000; i++) { s += Probe.StoredKind(a) + Probe.StoredKind(b); } return s; }",
+  "public static int StoredIsQuery() { int s = 0; for (int i = 0; i < 100; i++) { s += Hs.Vecs.Where(v => v is Vec2).Count(); } return s; }",
+  "public static int StoredIsBindingQuery() { int s = 0; for (int i = 0; i < 100; i++) { s += Hs.Vecs.Where(v => v is Vec2 t && t.Tag > 3).Count(); } return s; }",
   "}"
  ],
  "returns": {
@@ -193,6 +202,12 @@
   "QueryWhereCount": 100,
   "QueryAnyMiss": 0,
   "LocalMethodCall": 1000,
-  "BoolBranch": 1000
+  "BoolBranch": 1000,
+  "IsReturnBinding": 2000,
+  "IsNestedBinding": 1000,
+  "SwitchTypeArms": 5000,
+  "StoredSwitchTypeArms": 3000,
+  "StoredIsQuery": 100,
+  "StoredIsBindingQuery": 100
  }
 }
