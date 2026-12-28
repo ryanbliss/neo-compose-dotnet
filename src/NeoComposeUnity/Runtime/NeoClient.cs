@@ -2334,17 +2334,27 @@ namespace NeoCompose.Runtime
                 return NormalizeMapKey(parentMapKey);
             if (declaration == "main")
                 return null;
+            if (!declaration.Contains('$'))
+                return NormalizeMapKey(declaration);
             const string parentToken = "$parent";
-            if (declaration.Contains(parentToken))
+            string[] parts = declaration.Split(':');
+            for (int i = 0; i < parts.Length; i++)
             {
+                if (!parts[i].Contains('$'))
+                    continue;
+                if (parts[i] != parentToken)
+                {
+                    throw new System.InvalidOperationException(
+                        $"Storage key '{declaration}' on member '{member.name}' has an unknown token '{parts[i]}'.");
+                }
                 if (string.IsNullOrEmpty(parentId))
                 {
                     throw new System.InvalidOperationException(
                         $"Storage key '{declaration}' on member '{member.name}' references {parentToken}, but the member has no placement parent.");
                 }
-                declaration = declaration.Replace(parentToken, parentId);
+                parts[i] = parentId!;
             }
-            return NormalizeMapKey(declaration);
+            return NormalizeMapKey(string.Join(":", parts));
         }
 
         private bool ImplementsStaticInterfaceMember(string memberId)

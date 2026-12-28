@@ -231,8 +231,10 @@ namespace NeoCompose.Runtime
             /// </summary>
             internal string? CopiedMapKey(string? mapKey)
             {
-                if (mapKey is null || mapKey == sourceMapKey)
-                    return mapKey is null ? null : copiedMapKey;
+                if (mapKey is null)
+                    return null;
+                if (mapKey == sourceMapKey)
+                    return copiedMapKey;
                 string[] parts = mapKey.Split(':');
                 for (int i = 0; i < parts.Length; i++)
                     foreach (NeoValueOwnership scope in ValueScopes)
