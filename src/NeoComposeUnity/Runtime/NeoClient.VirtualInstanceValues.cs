@@ -2482,7 +2482,8 @@ namespace NeoCompose.Runtime
                 var reads = ConsumedValueReads;
                 using var metadataReads = SuppressValueReads();
                 EnsureVirtualReplayArgumentReady(valueId);
-                if (!TryGetValue(valueId, out MemberValue? row))
+                if (!TryGetValue(valueId, out MemberValue? row)
+                    && !(LoadArgumentPartition(valueId) && TryGetValue(valueId, out row)))
                 {
                     throw new InvalidOperationException(
                         $"Constructor argument references missing value '{valueId}'.");
@@ -2551,7 +2552,8 @@ namespace NeoCompose.Runtime
             var referenceReads = ConsumedValueReads;
             using var wrapperReads = SuppressValueReads();
             EnsureVirtualReplayArgumentReady(valueId);
-            if (!TryGetValue(valueId, out MemberValue? row))
+            if (!TryGetValue(valueId, out MemberValue? row)
+                && !(LoadArgumentPartition(valueId) && TryGetValue(valueId, out row)))
             {
                 throw new InvalidOperationException(
                     $"Constructor argument references missing value '{valueId}'.");

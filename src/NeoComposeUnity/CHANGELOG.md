@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.110.1] - 2026-12-28
+
+- A project loads when an object outside every tile grid takes an object inside one as a constructor argument, such as an NPC route that names a door. In 0.110.0, the load failed with "Constructor argument references missing value". The load now also loads the grid that holds the argument.
+
 ## [0.110.0] - 2026-12-28
 
 - **Breaking.** Each tile grid's content is now its own partition, `world:<grid value id>`, instead of one partition per grid class. Two grids of one class load, preload, observe and unload separately, so a grid no longer needs its own class to load on its own. A grid declared as a member default uses the id of the class that declares the default. Export again with a CLI and Neo Compose version that has this change, after your project is converted. A local save that holds grid content under the old names doesn't load.

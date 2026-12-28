@@ -177,6 +177,31 @@ namespace NeoCompose.Tests
             Assert.AreEqual(1, second.Count);
         }
 
+        /// <summary>
+        /// A stored instance outside every grid can name a placed object as
+        /// its constructor argument, as an NPC's route names a door.
+        /// </summary>
+        [Test]
+        public void ConstructorArgumentInsideGrid_LoadsOnlyThatGrid()
+        {
+            ProjectData data = BuildPartitionedProjectData(withCave: true);
+            PlaceMarker(data, "floor-1");
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+
+            CollectionAssert.AreEqual(new[] { WorldPartitionKey }, client.LoadedValuePartitions);
+            Assert.IsTrue(client.assets.Get<NeoMemberClass>("Marker").Get<NeoMemberBool>("Enabled").value!.value);
+        }
+
+        [Test]
+        public void ConstructorArgumentInNoPartition_FailsTheLoad()
+        {
+            ProjectData data = BuildPartitionedProjectData(withCave: true);
+            PlaceMarker(data, "deleted-tile");
+
+            var error = Assert.Throws<System.InvalidOperationException>(() => NeoTestSaveStack.ClientFromSchema(data));
+            StringAssert.Contains("Constructor argument references missing value 'deleted-tile'", error!.Message);
+        }
+
         [Test]
         public void GridListener_LoadsNothingUntilContentIsRead()
         {
@@ -775,6 +800,70 @@ namespace NeoCompose.Tests
             };
             ((ObjectMemberValue)data.values["root-assets-value"]).value["Grid"] = gridValueId;
         }
+
+        /// <summary>Stores <c>new Marker(target)</c> in Assets.</summary>
+        private static void PlaceMarker(ProjectData data, string targetId)
+        {
+            const string classId = "marker-class";
+            var target = new FunctionArgumentTypeInfo
+            {
+                name = "target",
+                type = MemberKind.Class,
+                required = true,
+                classId = TileClassId,
+            };
+            data.classes[classId] = new NeoSchemaClass
+            {
+                id = classId,
+                projectId = "project-a",
+                name = "Marker",
+                requiredConstructorId = "marker-constructor",
+                schema = new Dictionary<string, string> { ["Enabled"] = "tile-instance-enabled-member" },
+            };
+            data.constructors["marker-constructor"] = new ConstructorRecord
+            {
+                id = "marker-constructor",
+                projectId = "project-a",
+                classId = classId,
+                argumentTypes = new[] { target },
+                action = new FunctionWithReturnType
+                {
+                    compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
+                    parameters = new[]
+                    {
+                        Parameter("__this__", new ClassTypeInfo { type = MemberKind.Class, required = true, classId = classId }),
+                        Parameter("__root__", new ClassTypeInfo { type = MemberKind.Class, required = true, classId = "__root__" }),
+                        Parameter("__arg_0__", target),
+                    },
+                    typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null, required = true },
+                    instructions = System.Array.Empty<Instruction>(),
+                },
+            };
+            data.members["marker-member"] = new ClassMember
+            {
+                id = "marker-member",
+                projectId = "project-a",
+                name = "Marker",
+                kind = MemberKind.Class,
+                DeclaredClassId = classId,
+            };
+            data.classes["root-class"].schema["Marker"] = "marker-member";
+            data.values["marker"] = new ObjectMemberValue
+            {
+                id = "marker",
+                classId = classId,
+                value = new Dictionary<string, string>(),
+                instanceConstructorId = "marker-constructor",
+                constructorArgs = new Dictionary<string, JToken?> { ["__arg_0__"] = targetId },
+            };
+            ((ObjectMemberValue)data.values["root-assets-value"]).value!["Marker"] = "marker";
+        }
+
+        private static Variable Parameter(string id, TypeInfo type) => new()
+        {
+            id = id,
+            typeInfo = type,
+        };
 
         private static FunctionWithReturnType FieldGetter(string valueId, string key) => new()
         {

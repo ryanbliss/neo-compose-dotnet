@@ -8646,6 +8646,22 @@ namespace NeoCompose.Runtime
                 LoadValuePartition(mapKey);
         }
 
+        /// <summary>
+        /// Loads the partition that holds a constructor argument's row. A
+        /// stored instance names its arguments by id alone, so one that sits
+        /// in a grid is missing until that grid's content loads.
+        /// </summary>
+        /// <returns>False when no unloaded partition holds the row.</returns>
+        private bool LoadArgumentPartition(string valueId)
+        {
+            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count
+                || data.valuePartitions.FindPartitionOf(valueId) is not { } mapKey
+                || IsValuePartitionLoaded(mapKey))
+                return false;
+            LoadValuePartition(mapKey);
+            return true;
+        }
+
         /// <summary>The shipped partition <paramref name="member"/>'s value starts, while it isn't loaded.</summary>
         internal string? AwaitedPartition(Member member, string ownerId)
         {
