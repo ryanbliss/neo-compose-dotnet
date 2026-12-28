@@ -439,120 +439,45 @@ namespace NeoCompose.Runtime
                     if (!visited.Add(id))
                         continue;
                     yield return (id, type);
-                    foreach (var entry in EnumerateArgumentEntries(id, type, ownership))
-                        pending.Enqueue(entry);
-                }
-            }
-        }
-
-        /// <summary>The rows a collection or tuple argument holds.</summary>
-        private IEnumerable<(string id, TypeInfo type)> EnumerateArgumentEntries(
-            string id, TypeInfo type, NeoValueOwnership ownership)
-        {
-            TypeInfo? entryType = type switch
-            {
-                FunctionArgumentTypeInfo argument => argument.entryTypeInfo,
-                CollectionTypeInfo collection => collection.entryTypeInfo,
-                _ => null,
-            };
-            var tuple = TupleTypeInfo.From(type);
-            if (entryType is null && tuple is null)
-                yield break;
-            var argumentOwnership = saveData.values.ContainsKey(id) ? NeoValueOwnership.Save
-                : data.values.ContainsKey(id) ? NeoValueOwnership.Asset : ownership;
-            if (!TryGetValue(argumentOwnership, id, out MemberValue? argumentRow))
-                yield break;
-            if (tuple is not null && argumentRow is ArrayMemberValue tupleRow)
-            {
-                for (int element = 0; element < (tupleRow.value?.Length ?? 0) && element < tuple.elements.Length; element++)
-                    yield return (tupleRow.value![element], tuple.elements[element].typeInfo);
-            }
-            if (entryType is null)
-                yield break;
-            if (type.type is MemberKind.List or MemberKind.Set && argumentRow is ArrayMemberValue array)
-            {
-                foreach (var childId in array.value ?? System.Array.Empty<string>())
-                    yield return (childId, entryType);
-                foreach (var childId in EnumerateContainerMemberValueIds(argumentOwnership, id))
-                    yield return (childId, entryType);
-            }
-            else if (type.type == MemberKind.Dictionary && argumentRow is ObjectMemberValue dictionary
-                && dictionary.value is not null)
-            {
-                TypeInfo? keyType = type is FunctionArgumentTypeInfo argumentType
-                    ? argumentType.keyTypeInfo : (type as CollectionTypeInfo)?.keyTypeInfo;
-                foreach (var pair in dictionary.value)
-                {
-                    if (keyType is not null)
-                        yield return (pair.Key, keyType);
-                    yield return (pair.Value, entryType);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Loads the grids whose objects <paramref name="rows"/> were
-        /// constructed with, before those rows replay. A stored instance names
-        /// its arguments by id alone. Loading them first keeps the replay order
-        /// the project has with every grid loaded.
-        /// </summary>
-        private void LoadArgumentPartitions(IEnumerable<MemberValue> rows, NeoWritePlan? plan = null)
-        {
-            // An argument list inside a grid shows its entries once that grid loads.
-            while (loadedPartitionRowIds.Count < data.valuePartitions.Count)
-            {
-                HashSet<string>? mapKeys;
-                if (plan is null)
-                    mapKeys = UnloadedArgumentPartitions(rows);
-                else
-                    using (ReadCandidate(plan))
-                        mapKeys = UnloadedArgumentPartitions(rows);
-                if (mapKeys is null)
-                    return;
-                // Loading one can load another, which is then a no-op.
-                foreach (string mapKey in mapKeys)
-                    LoadValuePartition(mapKey);
-            }
-        }
-
-        private HashSet<string>? UnloadedArgumentPartitions(IEnumerable<MemberValue> rows)
-        {
-            HashSet<string>? mapKeys = null;
-            var pending = new Queue<(string id, TypeInfo type)>();
-            var visited = new HashSet<string>();
-            foreach (MemberValue row in rows)
-            {
-                if (row is not ObjectMemberValue { constructorArgs: { Count: > 0 } } root
-                    || root.instanceConstructorId is not string constructorId
-                    || !data.constructors.TryGetValue(constructorId, out var constructor)
-                    || AwaitsPartition(root))
-                    continue;
-                for (int index = 0; index < constructor.argumentTypes.Length; index++)
-                {
-                    if (root.constructorArgs.TryGetValue(ConstructorParameterId(constructor, index), out var token)
-                        && ConstructorArgumentRowId(token) is string id
-                        && MayNameRow(constructor.argumentTypes[index], id))
-                        pending.Enqueue((id, constructor.argumentTypes[index]));
-                }
-                while (pending.Count > 0)
-                {
-                    var (id, type) = pending.Dequeue();
-                    if (!visited.Add(id))
+                    TypeInfo? entryType = type switch
+                    {
+                        FunctionArgumentTypeInfo argument => argument.entryTypeInfo,
+                        CollectionTypeInfo collection => collection.entryTypeInfo,
+                        _ => null,
+                    };
+                    MemberValue? argumentRow;
+                    var argumentOwnership = saveData.values.ContainsKey(id) ? NeoValueOwnership.Save
+                        : data.values.ContainsKey(id) ? NeoValueOwnership.Asset : ownership;
+                    if (!TryGetValue(argumentOwnership, id, out argumentRow))
                         continue;
-                    TryGetValue(id, out MemberValue? argument);
-                    if (UnloadedPartitionOf(id, argument) is { } mapKey)
-                        (mapKeys ??= new HashSet<string>()).Add(mapKey);
-                    foreach (var entry in EnumerateArgumentEntries(id, type, PersistedOwnership))
-                        pending.Enqueue(entry);
+                    if (TupleTypeInfo.From(type) is TupleTypeInfo tuple && argumentRow is ArrayMemberValue tupleRow)
+                    {
+                        for (int element = 0; element < (tupleRow.value?.Length ?? 0) && element < tuple.elements.Length; element++)
+                            pending.Enqueue((tupleRow.value![element], tuple.elements[element].typeInfo));
+                    }
+                    if (entryType is null)
+                        continue;
+                    if (type.type is MemberKind.List or MemberKind.Set && argumentRow is ArrayMemberValue array)
+                    {
+                        foreach (var childId in array.value ?? System.Array.Empty<string>())
+                            pending.Enqueue((childId, entryType));
+                        foreach (var childId in EnumerateContainerMemberValueIds(argumentOwnership, id))
+                            pending.Enqueue((childId, entryType));
+                    }
+                    else if (type.type == MemberKind.Dictionary && argumentRow is ObjectMemberValue dictionary
+                        && dictionary.value is not null)
+                    {
+                        TypeInfo? keyType = type is FunctionArgumentTypeInfo argumentType
+                            ? argumentType.keyTypeInfo : (type as CollectionTypeInfo)?.keyTypeInfo;
+                        foreach (var pair in dictionary.value)
+                        {
+                            if (keyType is not null)
+                                pending.Enqueue((pair.Key, keyType));
+                            pending.Enqueue((pair.Value, entryType));
+                        }
+                    }
                 }
             }
-            return mapKeys;
-
-            // An open parameter can hold text, which no partition should be searched for.
-            static bool MayNameRow(TypeInfo type, string id) =>
-                type.type == MemberKind.Generic
-                    ? System.Guid.TryParse(id, out _)
-                    : NeoTypeSources.ConstructorArgumentStoresRow(type);
         }
 
         // An inference that reached this row passes its walk: an argument can hold

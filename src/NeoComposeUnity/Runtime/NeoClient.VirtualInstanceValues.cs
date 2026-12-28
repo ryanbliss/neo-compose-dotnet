@@ -980,6 +980,7 @@ namespace NeoCompose.Runtime
             finally
             {
                 isInitializingVirtualInstanceValues = false;
+                partitionRowsAwaitingReplay = null;
                 spareExpansion = null;
                 replayedEmptyRoots.Clear();
                 ReleaseReplayScratch();
@@ -1068,6 +1069,40 @@ namespace NeoCompose.Runtime
             // their defaults grows this same index, including during play.
             if (roots.Count != 0 && !IsUserClient)
                 rowIndex.EnsureCapacity(allRows.Length);
+            partitionRowsAwaitingReplay = new List<MemberValue>();
+            foreach (var step in ReplayRoots(roots, failClosed))
+                yield return step;
+            // Grids those constructions loaded follow the roots that contain them.
+            while (partitionRowsAwaitingReplay is { Count: > 0 } loadedRows)
+            {
+                partitionRowsAwaitingReplay = new List<MemberValue>();
+                foreach (var step in ReplayRoots(OrderedPartitionRoots(loadedRows), failClosed))
+                    yield return step;
+            }
+            partitionRowsAwaitingReplay = null;
+
+            DisposeWrappersTouchingRows(outgoingVirtualIds);
+
+            // The roots were created before replay so constructor and
+            // variant code could resolve Assets/Save/Session/User. Rebind their
+            // wrapper trees once the virtual child index is complete.
+            foreach (var root in new[] { assets, save, session, user })
+            {
+                if (root == null)
+                    continue;
+                yield return 0;
+                foreach (var child in RefreshClassChildren(root))
+                {
+                    yield return 0;
+                    if (!child.isDisposed)
+                        RefreshVirtualWrapperTree(child);
+                }
+            }
+        }
+
+        private IEnumerable<byte> ReplayRoots(
+            List<(ObjectMemberValue root, bool variant, int depth)> roots, bool failClosed)
+        {
             var pendingRoots = new Dictionary<string, ObjectMemberValue>(StringComparer.Ordinal);
             var readyRoots = new Queue<ObjectMemberValue>(roots.Count);
             foreach (var item in roots)
@@ -1125,24 +1160,6 @@ namespace NeoCompose.Runtime
                     && IsVirtualInstanceRoot(currentRoot))
                 {
                     ExpandVirtualInstanceRootOrReport(currentRoot, failClosed);
-                }
-            }
-
-            DisposeWrappersTouchingRows(outgoingVirtualIds);
-
-            // The roots were created before replay so constructor and
-            // variant code could resolve Assets/Save/Session/User. Rebind their
-            // wrapper trees once the virtual child index is complete.
-            foreach (var root in new[] { assets, save, session, user })
-            {
-                if (root == null)
-                    continue;
-                yield return 0;
-                foreach (var child in RefreshClassChildren(root))
-                {
-                    yield return 0;
-                    if (!child.isDisposed)
-                        RefreshVirtualWrapperTree(child);
                 }
             }
         }
@@ -1303,14 +1320,14 @@ namespace NeoCompose.Runtime
                 }
                 ExpandVirtualInstanceRoot(root, placement);
             }
-            catch (Exception error)
+            catch (Exception error) when (neededPartition is null)
             {
                 ClearVirtualInstanceRoot(root.id);
                 // A stamped root's recipe is durable creation data, so a load
                 // fails closed on it. An unstamped row only projects
                 // declaration defaults onto the fields it omits: when they
                 // cannot be evaluated, report the row and keep loading.
-                if (failClosed && !IsVirtualInstanceRoot(root))
+                if (failClosed && !IsVirtualInstanceRoot(root) && error is not NeoSaveValueRefusedException)
                 {
                     ReportUnavailableOmittedDefaults(root, error);
                     return;
@@ -1706,42 +1723,40 @@ namespace NeoCompose.Runtime
             return rows.Values;
         }
 
-        private void InitializeVirtualInstanceValuesForLoadedRows(
-            IEnumerable<MemberValue> loadedRows)
+        private void InitializeVirtualInstanceValuesForLoadedRows(IEnumerable<MemberValue> loadedRows)
         {
-            // Only this partition's roots are replayed, but their DEPTH has to
-            // be measured against the whole corpus: a partition root nested
-            // under a main-map parent has no parent inside the partition and
-            // would sort to depth 0, replaying before the outer root whose
-            // scope must lose to it.
-            var parentByValueId = BuildParentByValueId(SnapshotStoredRows(userOnly: false));
-            foreach (var item in OrderedReplayRoots(loadedRows, parentByValueId, filterByOwner: false))
+            foreach (var step in ReplayRoots(OrderedPartitionRoots(loadedRows), failClosed: true))
             {
-                var root = item.root;
-                if (CanReplayVirtualInstanceRoot(root))
-                    ExpandVirtualInstanceRootOrReport(root, failClosed: true);
             }
         }
 
-        private IReadOnlyCollection<string> ClearVirtualInstanceValuesForAuthoredRows(
-            IEnumerable<string> authoredRowIds)
+        // Only this partition's roots are replayed, but their DEPTH has to
+        // be measured against the whole corpus: a partition root nested
+        // under a main-map parent has no parent inside the partition and
+        // would sort to depth 0, replaying before the outer root whose
+        // scope must lose to it.
+        private List<(ObjectMemberValue root, bool variant, int depth)> OrderedPartitionRoots(
+            IEnumerable<MemberValue> loadedRows) =>
+            OrderedReplayRoots(loadedRows, BuildParentByValueId(SnapshotStoredRows(userOnly: false)), filterByOwner: false);
+
+        private IReadOnlyCollection<string> ClearVirtualInstanceValuesForRows(
+            IEnumerable<MemberValue> rows)
         {
             var removedVirtualIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string rootId in authoredRowIds)
+            foreach (MemberValue row in rows)
             {
-                if (!data.values.TryGetValue(rootId, out MemberValue? row)
-                    || row is not ObjectMemberValue root
+                if (row is not ObjectMemberValue root
                     || !IsStoredClassDefaultRoot(root))
                 {
                     continue;
                 }
                 if (virtualValueIdsByRoot.TryGetValue(
-                        rootId,
+                        root.id,
                         out HashSet<string>? valueIds))
                 {
                     removedVirtualIds.UnionWith(valueIds);
                 }
-                ClearVirtualInstanceRoot(rootId);
+                ClearVirtualInstanceRoot(root.id);
             }
             return removedVirtualIds;
         }
@@ -1782,13 +1797,7 @@ namespace NeoCompose.Runtime
         {
             bool repeats = VerifiesReplayShortcuts && StillHoldsReplay(instanceRoot);
             PreparedVirtualExpansion? held = repeats ? replayedEmptyRoots[instanceRoot.id] : null;
-            PreparedVirtualExpansion expansion;
-            replayingVirtualRootIds.Enter(this, instanceRoot);
-            try
-            {
-                expansion = ExpandVirtualInstanceRootCore(instanceRoot, placement: placement);
-            }
-            finally { replayingVirtualRootIds.Remove(instanceRoot.id); }
+            PreparedVirtualExpansion expansion = ConstructRestarting(instanceRoot, prepareOnly: false, placement);
             if (isInitializingVirtualInstanceValues)
             {
                 bool placesOnly = InstallsOnlyPlacements(expansion);
@@ -1804,6 +1813,77 @@ namespace NeoCompose.Runtime
             }
             // Effects its constructors' writes queued run once no replay encloses them.
             DrainDeferredEffects();
+        }
+
+        // While set, a construction that needs an unloaded partition stops
+        // and names it here, for its outermost caller to load and start over.
+        private bool constructionRestarts;
+        private string? neededPartition;
+
+        /// <summary>
+        /// Constructs one root. Loading a grid replays its objects, which can
+        /// be what this construction is reading, or can read this root. So a
+        /// grid never loads midway: the construction stops, the grid loads
+        /// against the settled graph, and the construction starts over. Each
+        /// restart loads one more grid.
+        /// </summary>
+        private PreparedVirtualExpansion ConstructRestarting(ObjectMemberValue root, bool prepareOnly, ClassMember? placement = null)
+        {
+            // An enclosing construction starts over as a whole.
+            if (constructionRestarts || AllPartitionsLoaded)
+                return Construct();
+            while (true)
+            {
+                constructionRestarts = true;
+                try
+                {
+                    var expansion = Construct();
+                    if (neededPartition is null)
+                        return expansion;
+                }
+                catch (Exception) when (neededPartition is not null)
+                {
+                }
+                finally { constructionRestarts = false; }
+                LoadNeededPartition();
+            }
+
+            PreparedVirtualExpansion Construct()
+            {
+                replayingVirtualRootIds.Enter(this, root);
+                try
+                {
+                    return ExpandVirtualInstanceRootCore(root, prepareOnly, placement: placement);
+                }
+                finally { replayingVirtualRootIds.Remove(root.id); }
+            }
+        }
+
+        /// <summary>Stops a construction. NeoScript can't catch it, and doesn't report it.</summary>
+        internal sealed class NeoConstructionRestart : Exception
+        {
+            internal NeoConstructionRestart(string mapKey)
+                : base($"This construction starts over once value partition '{mapKey}' loads.")
+            {
+            }
+        }
+
+        private void LoadNeededPartition()
+        {
+            string mapKey = neededPartition!;
+            neededPartition = null;
+            LoadValuePartition(mapKey);
+        }
+
+        /// <summary>Reads a row a construction was given, from the grid that holds it.</summary>
+        private bool TryReadReplayArgument(string valueId, [NotNullWhen(true)] out MemberValue? row)
+        {
+            if (!AllPartitionsLoaded && TryGetValue(valueId, out row))
+                LoadReferencedPartition(valueId, row);
+            EnsureVirtualReplayArgumentReady(valueId);
+            if (TryGetValue(valueId, out row))
+                return true;
+            return LoadReferencedPartition(valueId, null) && TryReadReplayArgument(valueId, out row);
         }
 
         private void EnsureVirtualReplayArgumentReady(string valueId)
@@ -2499,8 +2579,7 @@ namespace NeoCompose.Runtime
                 string valueId = token.Value<string>()!;
                 var reads = ConsumedValueReads;
                 using var metadataReads = SuppressValueReads();
-                EnsureVirtualReplayArgumentReady(valueId);
-                if (!TryGetValue(valueId, out MemberValue? row))
+                if (!TryReadReplayArgument(valueId, out MemberValue? row))
                 {
                     throw new InvalidOperationException(
                         $"Constructor argument references missing value '{valueId}'.");
@@ -2568,8 +2647,7 @@ namespace NeoCompose.Runtime
         {
             var referenceReads = ConsumedValueReads;
             using var wrapperReads = SuppressValueReads();
-            EnsureVirtualReplayArgumentReady(valueId);
-            if (!TryGetValue(valueId, out MemberValue? row))
+            if (!TryReadReplayArgument(valueId, out MemberValue? row))
             {
                 throw new InvalidOperationException(
                     $"Constructor argument references missing value '{valueId}'.");

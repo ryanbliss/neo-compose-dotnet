@@ -321,6 +321,47 @@ namespace NeoCompose.Tests
             Assert.That(Revision(client), Is.EqualTo(NeoSaveFormat.P127Revision));
         }
 
+        /// <summary>
+        /// Loading "garden" constructs a plot there that names one in
+        /// "orchard", whose load the save's row refuses.
+        /// </summary>
+        [Test]
+        public void ARefusedPartitionLoadRefusesTheLoadThatNeededIt()
+        {
+            JObject save = SaveWith(NeoSaveFormat.P127Revision, new NumberMemberValue { id = "late-2", value = 3_000_000_000d });
+            using NeoClient client = BuildClient(save, data =>
+            {
+                AddLinkedPlot(data);
+                JObject garden = Plot("plot", "late");
+                garden["linked"] = JObject.Parse(JsonConvert.SerializeObject(LinkedPlot("plot-2")));
+                data.valuePartitions = NeoTestExport.Partitions(new Dictionary<string, JToken> { ["garden"] = garden, ["orchard"] = Plot("plot-2", "late-2") });
+            });
+
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                Assert.Throws<NeoSaveValueRefusedException>(() => client.LoadValuePartition("garden"));
+                Assert.That(client.LoadedValuePartitions, Is.Empty);
+                Assert.That(client.TryGetVirtualClassChildValueId("linked", "Extra", out _), Is.False);
+            }
+        }
+
+        [Test]
+        public void ARefusedPartitionLoadLeavesItsSavedObjectsWaiting()
+        {
+            ObjectMemberValue linked = LinkedPlot("plot");
+            linked.mapKey = "garden";
+            JObject save = SaveWith(NeoSaveFormat.P127Revision, AddLinkedPlot, new NumberMemberValue { id = "late", value = 3_000_000_000d }, linked);
+            using NeoClient client = BuildClient(save, AddLinkedPlot);
+
+            Assert.Throws<NeoSaveValueRefusedException>(() => client.LoadValuePartition("garden"));
+            Assert.That(client.TryGetVirtualClassChildValueId("linked", "Extra", out _), Is.False);
+
+            save["values"]!["late"]!["value"] = 7;
+            client.ApplyExternalSaveContent(save.ToString(Formatting.None));
+            client.LoadValuePartition("garden");
+            Assert.That(client.TryGetVirtualClassChildValueId("linked", "Extra", out _), Is.True);
+        }
+
         [TestCase(NeoSaveFormat.ListenerRevision)]
         [TestCase(null)]
         public void ExternalContentBelowRevisionThreeIsRefused(int? revision)
@@ -852,6 +893,55 @@ namespace NeoCompose.Tests
         private static void AddLatePartition(ProjectData data) => AddPartitions(data, orchard: false);
 
         private static void AddGardenAndOrchard(ProjectData data) => AddPartitions(data, orchard: true);
+
+        /// <summary>Adds a plot class whose constructor takes another plot, and whose Extra defaults to 4.</summary>
+        private static void AddLinkedPlot(ProjectData data)
+        {
+            AddGardenAndOrchard(data);
+            data.members["extra-field"] = new IntMember
+            {
+                id = "extra-field",
+                projectId = ProjectId,
+                name = "Extra",
+                kind = MemberKind.Int,
+                Requirement = NeoMemberRequirementKind.Required,
+                defaultValue = new NumberMemberValueBase { value = 4 },
+            };
+            NeoSchemaClass linked = Class("linked-class", "Linked", new Dictionary<string, string> { ["Extra"] = "extra-field" });
+            linked.extendsClassId = "plot-class";
+            linked.constructorIds = new[] { "linked-constructor" };
+            data.classes["linked-class"] = linked;
+            var target = new FunctionArgumentTypeInfo { name = "target", type = MemberKind.Class, required = true, classId = "plot-class" };
+            data.constructors["linked-constructor"] = new ConstructorRecord
+            {
+                id = "linked-constructor",
+                projectId = ProjectId,
+                classId = "linked-class",
+                argumentTypes = new[] { target },
+                action = new FunctionWithReturnType
+                {
+                    compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
+                    parameters = new[]
+                    {
+                        new Variable { id = "__this__", typeInfo = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = "linked-class" } },
+                        new Variable { id = "__root__", typeInfo = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = "__root__" } },
+                        new Variable { id = "__arg_0__", typeInfo = target },
+                    },
+                    typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null, required = true },
+                    instructions = System.Array.Empty<Instruction>(),
+                },
+            };
+        }
+
+        private static ObjectMemberValue LinkedPlot(string targetId) => new()
+        {
+            id = "linked",
+            classId = "linked-class",
+            containerId = "plots",
+            value = new Dictionary<string, string>(),
+            instanceConstructorId = "linked-constructor",
+            constructorArgs = new Dictionary<string, JToken?> { ["__arg_0__"] = targetId },
+        };
 
         /// <summary>
         /// The "garden" partition holds a plot in the save root's unordered

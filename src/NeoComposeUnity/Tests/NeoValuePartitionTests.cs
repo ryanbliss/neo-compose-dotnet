@@ -206,9 +206,14 @@ namespace NeoCompose.Tests
             Assert.IsFalse(MarkerEnabled(client));
         }
 
-        /// <summary>The placed object that a stored instance names can stand beside one that names that instance.</summary>
-        [Test]
-        public void ConstructorArgumentInsideGrid_GridNamesTheInstanceBack()
+        /// <summary>
+        /// The placed object that a stored instance names can stand beside one
+        /// that names that instance. The instance names it as its argument, or
+        /// its constructor follows a reference its argument holds.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ConstructorReachingIntoGrid_GridNamesTheInstanceBack(bool reference)
         {
             var rows = DisabledFloor();
             rows.Add(SignRow("marker"));
@@ -216,6 +221,26 @@ namespace NeoCompose.Tests
             BindGridToRoot(data);
             PlaceMarker(data, "floor-1");
             AddSignClass(data, "marker-class");
+            if (reference)
+            {
+                data.classes["stop-class"] = new NeoSchemaClass
+                {
+                    id = "stop-class",
+                    projectId = "project-a",
+                    name = "Stop",
+                    schema = new Dictionary<string, string> { ["Door"] = "door-member" },
+                };
+                data.members["door-member"] = TileReference("door-member", "Door");
+                data.values["stop"] = new ObjectMemberValue
+                {
+                    id = "stop",
+                    classId = "stop-class",
+                    value = new Dictionary<string, string> { ["Door"] = "door" },
+                };
+                data.values["door"] = new ArrayMemberValue { id = "door", value = new[] { "floor-1" } };
+                AddConstructor(data, "marker-class", TargetArgument("stop-class"), EnabledOf(KeyOf(Argument, MemberKind.String, "Door")));
+                ((ObjectMemberValue)data.values["marker"]).constructorArgs!["__arg_0__"] = "stop";
+            }
             using var client = NeoTestSaveStack.ClientFromSchema(data);
 
             Assert.IsFalse(MarkerEnabled(client));
@@ -256,15 +281,7 @@ namespace NeoCompose.Tests
             using (var client = NeoTestSaveStack.ClientFromSchema(Build()))
             {
                 client.LoadValuePartition(WorldPartitionKey);
-                client.SetSaveValue(new ObjectMemberValue
-                {
-                    id = "sign",
-                    classId = "sign-class",
-                    containerId = TilesListValueId,
-                    value = new Dictionary<string, string>(),
-                    instanceConstructorId = "sign-class-constructor",
-                    constructorArgs = new Dictionary<string, JToken?> { ["__arg_0__"] = "floor-1" },
-                });
+                client.SetSaveValue(Constructed("sign", "sign-class", "floor-1", TilesListValueId));
                 Assert.AreEqual(WorldPartitionKey, client.saveValues["sign"].mapKey);
                 save = client.SerializeSaveData();
             }
@@ -287,21 +304,118 @@ namespace NeoCompose.Tests
             }
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void ReferenceToObjectInsideGrid_LoadsOnlyThatGrid(bool script)
+        /// <summary>
+        /// Live content can bring an object placed in an unloaded grid and an
+        /// instance outside it that names that grid's content, even the new object.
+        /// </summary>
+        [TestCase("floor-1")]
+        [TestCase("sign")]
+        public void LiveContentReachingIntoGrid_ConstructsItsSavedObjectsToo(string targetId)
         {
-            ProjectData data = BuildPartitionedProjectData(withCave: true, townRows: DisabledFloor());
-            data.members["door-member"] = new LookupMember
+            string save;
+            using (var client = NeoTestSaveStack.ClientFromSchema(Build()))
             {
-                id = "door-member",
-                projectId = "project-a",
-                name = "Door",
-                kind = MemberKind.Lookup,
-                declaredTypeInfo = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = TileClassId },
-            };
+                client.LoadValuePartition(WorldPartitionKey);
+                client.SetSaveValue(Constructed("sign", "sign-class", "floor-1", TilesListValueId));
+                client.SetSaveValue(Constructed("saved-marker", "marker-class", targetId));
+                client.EnsureWritableShadow(NeoValueOwnership.Save, "root-save-value");
+                var root = (ObjectMemberValue)client.saveValues["root-save-value"];
+                client.SetSaveValue(new ObjectMemberValue
+                {
+                    id = root.id,
+                    classId = root.classId,
+                    value = new Dictionary<string, string>(root.value!) { ["Marker"] = "saved-marker" },
+                });
+                save = client.SerializeSaveData();
+            }
+
+            using var again = NeoTestSaveStack.ClientFromSchema(Build());
+            again.ApplyExternalSaveContent(save);
+
+            CollectionAssert.AreEqual(new[] { WorldPartitionKey }, again.LoadedValuePartitions);
+            Assert.IsFalse(again.save.Get<NeoMemberClass>("Marker").Get<NeoMemberBool>("Enabled").value!.value);
+            Assert.IsFalse(ReadEnabled(again, "sign"));
+
+            static ProjectData Build()
+            {
+                ProjectData data = BuildPartitionedProjectData(townRows: DisabledFloor());
+                BindGridToRoot(data);
+                SaveTiles(data);
+                PlaceMarker(data, "floor-1");
+                ((ObjectMemberValue)data.values["root-assets-value"]).value!.Remove("Marker");
+                data.values.Remove("marker");
+                AddSignClass(data, TileClassId);
+                return data;
+            }
+        }
+
+        /// <summary>An argument can name a child that another instance outside every grid constructs, which no row stores.</summary>
+        [Test]
+        public void ConstructorArgumentOutsideEveryGrid_ReadsNoPartitionFile()
+        {
+            string child;
+            using (var client = NeoTestSaveStack.ClientFromSchema(Build("floor-tile")))
+                child = client.assets.Get<NeoMemberClass>("Box").Get<NeoMemberClass>("Inner").value!.id;
+            var reads = new List<string>();
+
+            using var again = NeoTestSaveStack.ClientFromSchema(Build(child, reads));
+
+            Assert.IsTrue(MarkerEnabled(again));
+            CollectionAssert.IsEmpty(reads);
+
+            static ProjectData Build(string markerTarget, List<string>? reads = null)
+            {
+                ProjectData data = BuildPartitionedProjectData(reads: reads);
+                PlaceMarker(data, markerTarget);
+                data.classes["box-class"] = new NeoSchemaClass
+                {
+                    id = "box-class",
+                    projectId = "project-a",
+                    name = "Box",
+                    schema = new Dictionary<string, string> { ["Inner"] = "inner-member", ["Enabled"] = "tile-instance-enabled-member" },
+                };
+                AddConstructor(data, "box-class", TargetArgument(TileClassId), EnabledOf(Argument));
+                data.members["inner-member"] = new ClassMember
+                {
+                    id = "inner-member",
+                    projectId = "project-a",
+                    name = "Inner",
+                    kind = MemberKind.Class,
+                    DeclaredClassId = TileClassId,
+                    Requirement = NeoMemberRequirementKind.Required,
+                    defaultValue = new ObjectMemberValueBase { classId = TileClassId, value = new Dictionary<string, string>() },
+                };
+                data.members["box-member"] = new ClassMember
+                {
+                    id = "box-member",
+                    projectId = "project-a",
+                    name = "Box",
+                    kind = MemberKind.Class,
+                    DeclaredClassId = "box-class",
+                };
+                data.classes["root-class"].schema["Box"] = "box-member";
+                data.values["box"] = Constructed("box", "box-class", "floor-tile");
+                ((ObjectMemberValue)data.values["root-assets-value"]).value!["Box"] = "box";
+                return data;
+            }
+        }
+
+        [Test]
+        public void ReferenceToObjectInsideGrid_LoadsOnlyThatGrid([Values] bool script, [Values] bool multi)
+        {
+            // NeoScript looks for a partition only under an id a project can hold.
+            const string tileId = "0f7c1c5e-3f0b-4a55-9d0e-6f2f3c1f7a11";
+            ProjectData data = BuildPartitionedProjectData(withCave: true, townRows: new List<JObject>
+            {
+                PartitionRow(tileId, TileClassId, new JObject { ["Enabled"] = "tile-enabled" }, TilesListValueId),
+                PartitionRow("tile-enabled", null, false),
+            });
+            LookupMember member = TileReference("door-member", "Door");
+            if (multi)
+                member.Selection = NeoMemberSelectionKind.Multi;
+            data.members["door-member"] = member;
             data.classes["root-class"].schema["Door"] = "door-member";
-            data.values["door"] = new ArrayMemberValue { id = "door", value = new[] { "floor-1" } };
+            data.values["door"] = new ArrayMemberValue { id = "door", value = new[] { tileId } };
             ((ObjectMemberValue)data.values["root-assets-value"]).value!["Door"] = "door";
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             CollectionAssert.IsEmpty(client.LoadedValuePartitions);
@@ -310,12 +424,13 @@ namespace NeoCompose.Tests
             {
                 FunctionWithReturnType getter = FieldGetter("root-assets-value", "Door");
                 var result = (ReturnInstruction)getter.instructions[0];
-                result.pointer = EnabledOf(result.pointer!);
+                result.pointer = EnabledOf(multi ? KeyOf(result.pointer!, MemberKind.Int, 0) : result.pointer!);
                 Assert.AreEqual(false, NSGetterEvaluator.Evaluate(getter, new NSGetterEvaluator.Context(client, null, null, NeoValueOwnership.Asset)));
             }
             else
             {
-                var door = (NeoMemberClass)client.assets.Get<NeoMemberLookup>("Door").GetFirstSelected()!;
+                NeoMemberLookup lookup = client.assets.Get<NeoMemberLookup>("Door");
+                var door = (NeoMemberClass)(multi ? lookup.GetSelected()[0] : lookup.GetFirstSelected()!);
                 Assert.IsFalse(door.Get<NeoMemberBool>("Enabled").value!.value);
             }
             CollectionAssert.AreEqual(new[] { WorldPartitionKey }, client.LoadedValuePartitions);
@@ -951,14 +1066,7 @@ namespace NeoCompose.Tests
                 DeclaredClassId = classId,
             };
             data.classes["root-class"].schema["Marker"] = "marker-member";
-            data.values["marker"] = new ObjectMemberValue
-            {
-                id = "marker",
-                classId = classId,
-                value = new Dictionary<string, string>(),
-                instanceConstructorId = classId + "-constructor",
-                constructorArgs = new Dictionary<string, JToken?> { ["__arg_0__"] = targetId },
-            };
+            data.values["marker"] = Constructed("marker", classId, targetId);
             ((ObjectMemberValue)data.values["root-assets-value"]).value!["Marker"] = "marker";
         }
 
@@ -989,6 +1097,25 @@ namespace NeoCompose.Tests
         {
             PartitionRow("floor-1", TileClassId, new JObject { ["Cell"] = "floor-1-cell", ["Enabled"] = "floor-1-enabled" }, TilesListValueId),
             PartitionRow("floor-1-enabled", null, false),
+        };
+
+        private static ObjectMemberValue Constructed(string id, string classId, string targetId, string? containerId = null) => new()
+        {
+            id = id,
+            classId = classId,
+            containerId = containerId,
+            value = new Dictionary<string, string>(),
+            instanceConstructorId = classId + "-constructor",
+            constructorArgs = new Dictionary<string, JToken?> { ["__arg_0__"] = targetId },
+        };
+
+        private static LookupMember TileReference(string id, string name) => new()
+        {
+            id = id,
+            projectId = "project-a",
+            name = name,
+            kind = MemberKind.Lookup,
+            declaredTypeInfo = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = TileClassId },
         };
 
         private static void SaveTiles(ProjectData data)

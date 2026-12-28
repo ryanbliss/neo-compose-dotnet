@@ -139,7 +139,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static Exception NormalizeError(Exception error, Context ctx)
         {
-            if (error is NeoFunctionCallSuspended || error is OperationCanceledException)
+            if (error is NeoFunctionCallSuspended or OperationCanceledException or NeoClient.NeoConstructionRestart)
                 return error;
             if (error is NSGetterRuntimeError runtime)
             {

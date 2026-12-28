@@ -14158,7 +14158,14 @@ namespace NeoCompose.Runtime.NeoScript
             if (ctx.client.ReadTrackedReference(id, ref node, ownership) is not { } row
                 && (!ctx.client.FollowSharedRow(id, ref ownership)
                     || (row = ctx.client.ReadTrackedReference(id, ref node, ownership)) is null))
+            {
+                // Plain text reaches here too. No grid holds text that isn't an id.
+                if (System.Guid.TryParseExact(id, "D", out _) && ctx.client.LoadReferencedPartition(id, null))
+                    return ResolveValueId(id, ctx, preferredOwnership, declaredOwnership, member, ref node);
                 return id;
+            }
+            if (row.mapKey is not null && ctx.client.LoadReferencedPartition(id, row))
+                return ResolveValueId(id, ctx, preferredOwnership, declaredOwnership, member, ref node);
             return EntryValue(row, ctx, ownership, member, node);
         }
 

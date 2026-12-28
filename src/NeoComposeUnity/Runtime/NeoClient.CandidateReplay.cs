@@ -135,15 +135,24 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void LoadCandidateArguments(CandidateReplay candidate)
+        /// <summary>
+        /// Constructs every affected root, or stops at the first that needs
+        /// an unloaded grid and returns false. That grid's objects can be
+        /// affected roots too, so the caller loads it and finds them again.
+        /// </summary>
+        private bool PrepareCandidateRoots(CandidateReplay candidate)
         {
-            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count)
-                return;
-            var roots = new List<MemberValue>(candidate.AffectedRoots.Count);
-            foreach (string id in candidate.AffectedRoots)
-                if ((candidate.Plan.Resolve(id) ?? ResolveValueRow(id)) is { } root)
-                    roots.Add(root);
-            LoadArgumentPartitions(roots, candidate.Plan);
+            constructionRestarts = true;
+            try
+            {
+                foreach (string id in candidate.ReplayOrder)
+                    PrepareCandidateRoot(id);
+            }
+            catch (Exception) when (neededPartition is not null)
+            {
+            }
+            finally { constructionRestarts = false; }
+            return neededPartition is null;
         }
 
         /// <summary>
@@ -427,7 +436,7 @@ namespace NeoCompose.Runtime
             {
                 candidate.Add(ExpandVirtualInstanceRootCore(root, prepareOnly: true, replayOwnership: replayOwnership));
             }
-            catch (Exception error) when (!IsVirtualInstanceRoot(root))
+            catch (Exception error) when (!IsVirtualInstanceRoot(root) && neededPartition is null)
             {
                 // As on load: a row without a recipe reports the defaults it
                 // cannot evaluate, and commits with no virtual values.
@@ -521,7 +530,6 @@ namespace NeoCompose.Runtime
             }
             if (candidate != null)
             {
-                LoadCandidateArguments(candidate);
                 // Read parent links before hiding the previous virtual graph.
                 // Preparing ancestors first avoids false cycles from row order.
                 if (candidate.AffectedRoots.Count <= 1)
@@ -541,8 +549,13 @@ namespace NeoCompose.Runtime
                         using (ExpandReplayMarker.Auto())
 #endif
                         {
-                            foreach (string id in candidate.ReplayOrder)
-                                PrepareCandidateRoot(id);
+                            retry = !PrepareCandidateRoots(candidate);
+                        }
+                        if (retry)
+                        {
+                            plan.DiscardValidation(validationCallbacks, plan.AfterCommitCount);
+                            preparedListeners = null;
+                            return candidate;
                         }
                         // Private installation has no readers of the new defaults.
                         if (!candidate.FreshVariant)

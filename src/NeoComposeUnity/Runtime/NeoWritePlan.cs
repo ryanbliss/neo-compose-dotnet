@@ -1699,6 +1699,8 @@ namespace NeoCompose.Runtime
                     using var candidate = ValidatePreparedWrite(plan, ref unloading, out bool isolated, out bool retry, out var listeners);
                     if (retry)
                     {
+                        if (neededPartition is not null)
+                            LoadNeededPartition();
                         plan.Rebase();
                         continue;
                     }
