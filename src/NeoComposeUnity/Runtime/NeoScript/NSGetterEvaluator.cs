@@ -3563,6 +3563,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (row != null)
                 return TrackAndUnwrap(row, ctx, ownership, node: node);
             row = ctx.client.ReadTrackedReference(valueId, ref node, ownership);
+            if (ctx.client.LoadReferencedPartition(valueId, row))
+                return ReadReference(valueId, withProvenance, ref held, ctx);
             if (row is null)
             {
                 throw new NSGetterRuntimeError(
@@ -14158,7 +14160,14 @@ namespace NeoCompose.Runtime.NeoScript
             if (ctx.client.ReadTrackedReference(id, ref node, ownership) is not { } row
                 && (!ctx.client.FollowSharedRow(id, ref ownership)
                     || (row = ctx.client.ReadTrackedReference(id, ref node, ownership)) is null))
+            {
+                // Plain text reaches here too. No grid holds text that isn't an id.
+                if (System.Guid.TryParseExact(id, "D", out _) && ctx.client.LoadReferencedPartition(id, null))
+                    return ResolveValueId(id, ctx, preferredOwnership, declaredOwnership, member, ref node);
                 return id;
+            }
+            if (row.mapKey is not null && ctx.client.LoadReferencedPartition(id, row))
+                return ResolveValueId(id, ctx, preferredOwnership, declaredOwnership, member, ref node);
             return EntryValue(row, ctx, ownership, member, node);
         }
 
@@ -14222,6 +14231,8 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 lookupNode.selectedNode = node;
             }
+            if (ctx.client.LoadReferencedPartition(singleId, next))
+                return ReadSingleSelection(singleId, lookup, ctx, lookupNode);
             if (next is null)
                 throw DanglingReferenceError(lookup.id, singleId, ctx);
             return UnwrapTrackedRow(next, ctx, singleOwnership, null, node);

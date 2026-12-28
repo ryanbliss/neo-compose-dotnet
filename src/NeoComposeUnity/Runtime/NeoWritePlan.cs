@@ -1691,14 +1691,16 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("The data graph changed while this write was being prepared.");
             // An unsupported revision fails before anything commits.
             NeoSaveFormat.RequireSupported(plan.RequiredSaveFormatRevision);
-            bool unloading = false;
+            bool holdingGetters = false;
             try
             {
                 while (true)
                 {
-                    using var candidate = ValidatePreparedWrite(plan, ref unloading, out bool isolated, out bool retry, out var listeners);
+                    using var candidate = ValidatePreparedWrite(plan, ref holdingGetters, out bool isolated, out bool retry, out var listeners);
                     if (retry)
                     {
+                        if (neededPartition is not null)
+                            LoadPartitionBeforeWrite(plan, ref holdingGetters);
                         plan.Rebase();
                         continue;
                     }
@@ -1709,8 +1711,39 @@ namespace NeoCompose.Runtime
             }
             finally
             {
-                if (unloading)
+                if (holdingGetters)
                     ReleaseGetterChanges();
+            }
+        }
+
+        /// <summary>
+        /// Loads the grid a write needs. Effects of the grid's objects wait
+        /// until the write commits. A change handler or load hook runs now,
+        /// and the write can't replace a row that one of them changed.
+        /// </summary>
+        private void LoadPartitionBeforeWrite(NeoWritePlan plan, ref bool holdingGetters)
+        {
+            var stored = new List<(NeoValueOwnership store, string id, MemberValue? row, int fields)>(plan.Rows.Count);
+            foreach (var (store, id) in plan.Rows.Keys)
+            {
+                var (row, fields) = Stored(store, id);
+                stored.Add((store, id, row, fields));
+            }
+            if (!holdingGetters)
+            {
+                HoldGetterChanges();
+                holdingGetters = true;
+            }
+            LoadNeededPartition();
+            foreach (var (store, id, row, fields) in stored)
+                if (Stored(store, id) != (row, fields))
+                    throw new InvalidOperationException($"Value '{id}' changed while the grid this write needs was loading.");
+
+            // A private object can gain fields in place.
+            (MemberValue? row, int fields) Stored(NeoValueOwnership store, string id)
+            {
+                MemberValue? row = GetWritableStore(store).values.GetValueOrDefault(id);
+                return (row, (row as ObjectMemberValue)?.StoredCount ?? 0);
             }
         }
 

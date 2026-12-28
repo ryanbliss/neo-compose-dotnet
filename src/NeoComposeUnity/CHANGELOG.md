@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.110.1] - 2026-12-28
+
+- A save that holds an object placed in a tile grid loads again. In 0.110.0, if the object was created with a constructor, the load failed with "is not reachable through a Class member placement". Saved objects now wait for their grid's content to load.
+- A project loads when an object outside every tile grid takes an object inside one as a constructor argument, alone or in a list, such as an NPC route that names a door. In 0.110.0, the load failed with "Constructor argument references missing value". The load now also loads the grid that holds the argument. The same goes for an object whose constructor reads a reference into a grid.
+- Reading a reference to an object inside an unloaded grid loads that grid, from C# or NeoScript, for a single reference, a set of them or an object that a script names directly. In 0.110.0 the read failed.
+- When a save's value refuses a grid's load, every load that needed that grid is undone too, and can be tried again.
+
 ## [0.110.0] - 2026-12-28
 
 - **Breaking.** Each tile grid's content is now its own partition, `world:<grid value id>`, instead of one partition per grid class. Two grids of one class load, preload, observe and unload separately, so a grid no longer needs its own class to load on its own. A grid declared as a member default uses the id of the class that declares the default. Export again with a CLI and Neo Compose version that has this change, after your project is converted. A local save that holds grid content under the old names doesn't load.

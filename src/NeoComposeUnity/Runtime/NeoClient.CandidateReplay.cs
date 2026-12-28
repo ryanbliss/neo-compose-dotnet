@@ -93,8 +93,9 @@ namespace NeoCompose.Runtime
                         continue;
                     // A materialized root whose row is nulled or removed is a
                     // constructor input change too; its row no longer resolves as a class.
+                    // An object in an unloaded grid replays when the grid loads.
                     if ((virtualFootprintByRoot.ContainsKey(id)
-                            || ResolveValueRow(id) is ObjectMemberValue row && IsStoredClassDefaultRoot(row))
+                            || ResolveValueRow(id) is ObjectMemberValue row && IsStoredClassDefaultRoot(row) && !AwaitsPartition(row))
                         && RequiresExpansion(plan, id))
                         AddRoot(id);
                     if (TryCommittedPlacement(id, out var placement)
@@ -132,6 +133,26 @@ namespace NeoCompose.Runtime
                 if (virtualValueIdsByRoot.TryGetValue(id, out var values))
                     candidate.HiddenVirtualIds.UnionWith(values);
             }
+        }
+
+        /// <summary>
+        /// Constructs every affected root, or stops at the first that needs
+        /// an unloaded grid and returns false. That grid's objects can be
+        /// affected roots too, so the caller loads it and finds them again.
+        /// </summary>
+        private bool PrepareCandidateRoots(CandidateReplay candidate)
+        {
+            constructionRestarts = true;
+            try
+            {
+                foreach (string id in candidate.ReplayOrder)
+                    PrepareCandidateRoot(id);
+            }
+            catch (Exception) when (neededPartition is not null)
+            {
+            }
+            finally { constructionRestarts = false; }
+            return neededPartition is null;
         }
 
         /// <summary>
@@ -415,7 +436,7 @@ namespace NeoCompose.Runtime
             {
                 candidate.Add(ExpandVirtualInstanceRootCore(root, prepareOnly: true, replayOwnership: replayOwnership));
             }
-            catch (Exception error) when (!IsVirtualInstanceRoot(root))
+            catch (Exception error) when (!IsVirtualInstanceRoot(root) && neededPartition is null)
             {
                 // As on load: a row without a recipe reports the defaults it
                 // cannot evaluate, and commits with no virtual values.
@@ -483,7 +504,7 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, ref bool unloading, out bool isolatedPlacement, out bool retry,
+        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, ref bool holdingGetters, out bool isolatedPlacement, out bool retry,
             out Dictionary<(NeoValueOwnership ownership, NeoValueOwnership scope, string rootId), NeoChangeListenerMap>? preparedListeners)
         {
 #if NEO_COMPOSE_PROFILING
@@ -528,8 +549,13 @@ namespace NeoCompose.Runtime
                         using (ExpandReplayMarker.Auto())
 #endif
                         {
-                            foreach (string id in candidate.ReplayOrder)
-                                PrepareCandidateRoot(id);
+                            retry = !PrepareCandidateRoots(candidate);
+                        }
+                        if (retry)
+                        {
+                            plan.DiscardValidation(validationCallbacks, plan.AfterCommitCount);
+                            preparedListeners = null;
+                            return candidate;
                         }
                         // Private installation has no readers of the new defaults.
                         if (!candidate.FreshVariant)
@@ -542,7 +568,7 @@ namespace NeoCompose.Runtime
                     // Listener moves and copy adoption rewrite the plan. Prepare
                     // them once, after the last hook that changed its inputs.
                     retry = !isolatedPlacement && candidate?.FreshVariant != true
-                        && UnloadBeforeWrite(plan, candidate, ref unloading);
+                        && UnloadBeforeWrite(plan, candidate, ref holdingGetters);
                     if (retry)
                     {
                         // The next pass validates the rows the hooks left and

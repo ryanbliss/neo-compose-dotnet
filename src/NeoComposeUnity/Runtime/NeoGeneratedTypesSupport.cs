@@ -7894,7 +7894,10 @@ namespace NeoCompose.Runtime
             object? Read(
                 string valueId, Member? sourceMember, NeoValueOwnership storage, TypeInfo expectedType)
             {
-                if (!client.TryGetReplayReference(valueId, out MemberValue? row, storage) || row.IsRemoved)
+                client.TryGetReplayReference(valueId, out MemberValue? row, storage);
+                if (client.LoadReferencedPartition(valueId, row))
+                    client.TryGetReplayReference(valueId, out row, storage);
+                if (row is null or { IsRemoved: true })
                     throw new InvalidOperationException(
                         $"Stored {subject} references missing value '{valueId}' in {storage} storage.");
                 // Constructor-only rows have no field placement to supply a descriptor.

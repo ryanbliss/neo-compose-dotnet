@@ -8586,6 +8586,10 @@ namespace NeoCompose.Runtime
 
         private readonly Dictionary<string, HashSet<string>> loadedPartitionRowIds = new();
 
+        // Set while the whole project replays. Rows of a partition that loads
+        // then replay after the roots that contain them.
+        private List<MemberValue>? partitionRowsAwaitingReplay;
+
         /// <summary>Partition keys currently merged into the authored values map.</summary>
         public IReadOnlyCollection<string> LoadedValuePartitions => loadedPartitionRowIds.Keys;
 
@@ -8621,13 +8625,15 @@ namespace NeoCompose.Runtime
         public bool IsValuePartitionLoaded(string mapKey) =>
             loadedPartitionRowIds.ContainsKey(mapKey);
 
+        private bool AllPartitionsLoaded => loadedPartitionRowIds.Count >= data.valuePartitions.Count;
+
         /// <summary>True when the export ships a partition under <paramref name="mapKey"/>.</summary>
         internal bool HasValuePartition(string mapKey) => data.valuePartitions.Contains(mapKey);
 
         /// <summary>True when a grid's placement partition ships but isn't loaded.</summary>
         internal bool IsWorldPartitionUnloaded(string gridValueId)
         {
-            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count)
+            if (AllPartitionsLoaded)
                 return false;
             string key = MakeWorldPartitionKey(gridValueId);
             return HasValuePartition(key) && !IsValuePartitionLoaded(key);
@@ -8646,10 +8652,43 @@ namespace NeoCompose.Runtime
                 LoadValuePartition(mapKey);
         }
 
+        /// <summary>True for a saved row whose partition ships but isn't loaded.</summary>
+        internal bool AwaitsPartition(MemberValue row) =>
+            !AllPartitionsLoaded && row.mapKey is { } mapKey && !IsValuePartitionLoaded(mapKey) && HasValuePartition(mapKey);
+
+        /// <summary>
+        /// The unloaded partition that holds <paramref name="id"/>, whose
+        /// loaded row is <paramref name="row"/>. The departed rows an unload
+        /// hook reads have none, and neither do rows that another client of
+        /// the same project data already merged. The user client reads what
+        /// the save client loads.
+        /// </summary>
+        private string? UnloadedPartitionOf(string id, MemberValue? row)
+        {
+            if (AllPartitionsLoaded || IsUserClient || data.values.ContainsKey(id) || ReadsDepartedRows(id))
+                return null;
+            if (row is not null)
+                return AwaitsPartition(row) ? row.mapKey : null;
+            return data.valuePartitions.FindPartitionOf(id) is { } mapKey && !IsValuePartitionLoaded(mapKey) ? mapKey : null;
+        }
+
+        /// <summary>
+        /// Loads the grid that holds a referenced row, when it isn't loaded.
+        /// <paramref name="row"/> is what the caller read: null, or the save's
+        /// copy. When this returns true, read the row again.
+        /// </summary>
+        internal bool LoadReferencedPartition(string id, MemberValue? row)
+        {
+            if (UnloadedPartitionOf(id, row) is not { } mapKey)
+                return false;
+            LoadValuePartition(mapKey);
+            return true;
+        }
+
         /// <summary>The shipped partition <paramref name="member"/>'s value starts, while it isn't loaded.</summary>
         internal string? AwaitedPartition(Member member, string ownerId)
         {
-            if (member.storageKey is null || loadedPartitionRowIds.Count >= data.valuePartitions.Count)
+            if (member.storageKey is null || AllPartitionsLoaded)
                 return null;
             string? mapKey = ResolveCreatedValueMapKey(member, parentMapKey: null, ownerId);
             return mapKey is not null && HasValuePartition(mapKey) && !IsValuePartitionLoaded(mapKey) ? mapKey : null;
@@ -8658,7 +8697,7 @@ namespace NeoCompose.Runtime
         /// <summary>Whether any class member stored at <paramref name="schemaKey"/> starts its own partition.</summary>
         private bool OpensPartition(string schemaKey)
         {
-            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count)
+            if (AllPartitionsLoaded)
                 return false;
             if (partitionSchemaKeys is null)
             {
@@ -8704,6 +8743,8 @@ namespace NeoCompose.Runtime
         private void LoadValuePartitionRows(string mapKey)
         {
             EnsureNotDisposed();
+            // A write or variant being prepared answers reads from its own rows.
+            using var committed = ReadCommitted();
             if (string.IsNullOrEmpty(mapKey))
             {
                 throw new System.ArgumentException(
@@ -8716,6 +8757,11 @@ namespace NeoCompose.Runtime
                 throw new System.ArgumentOutOfRangeException(
                     nameof(mapKey),
                     $"Project export has no value partition '{mapKey}'. Available partitions: [{string.Join(", ", AvailableValuePartitionKeys())}].");
+            }
+            if (constructionRestarts)
+            {
+                neededPartition ??= mapKey;
+                throw new NeoConstructionRestart(mapKey);
             }
 
             NeoLoadedValuePartition partition = data.valuePartitions.Load(mapKey);
@@ -8771,20 +8817,23 @@ namespace NeoCompose.Runtime
             // exist yet — a world-grid member inside the root tree triggers
             // this load — so the merged rows wait for the constructor's own
             // full InitializeVirtualInstanceValues pass instead.
-            if (virtualInstanceReplayReady)
-            {
-                InitializeVirtualInstanceValuesForLoadedRows(rows.Values);
-            }
-            // Saved rows under the partition have slots now (P127 §15). A
-            // refused one leaves the partition unloaded, as it was.
+            IReadOnlyCollection<MemberValue> replayRows = PartitionReplayRows(mapKey, rows);
             try
             {
+                if (partitionRowsAwaitingReplay is { } awaiting)
+                    awaiting.AddRange(replayRows);
+                else if (virtualInstanceReplayReady)
+                    InitializeVirtualInstanceValuesForLoadedRows(replayRows);
+                // Saved rows under the partition have slots now (P127 §15).
                 PlaceUnplacedSaveRows();
             }
-            catch (SaveRowRefusal refusal)
+            catch (System.Exception error)
             {
+                // A failed load leaves the partition unloaded, as it was.
                 UnloadValuePartitionRows(mapKey, rollback: true);
-                throw new NeoSaveValueRefusedException(NeoSaveFormat.P127Revision, $"{refusal.Message} Value partition '{mapKey}' was not loaded.");
+                if (error is SaveRowRefusal)
+                    throw new NeoSaveValueRefusedException(NeoSaveFormat.P127Revision, $"{error.Message} Value partition '{mapKey}' was not loaded.");
+                throw;
             }
             InvalidateSharedEvaluationContext();
             RaiseValuePartitionChanged(mapKey, partition.RowIds, containerIds);
@@ -8833,7 +8882,7 @@ namespace NeoCompose.Runtime
             foreach (string rowId in rowIds)
                 NoteDeparture(rowId, RowLayer.Asset, null);
             IReadOnlyCollection<string> virtualRowIds =
-                ClearVirtualInstanceValuesForAuthoredRows(rowIds);
+                ClearVirtualInstanceValuesForRows(PartitionReplayRows(mapKey, data.valuePartitions.Load(mapKey).Rows));
             var departing = new HashSet<string>(rowIds);
             departing.UnionWith(virtualRowIds);
             DisposeWrappersTouchingRows(departing);

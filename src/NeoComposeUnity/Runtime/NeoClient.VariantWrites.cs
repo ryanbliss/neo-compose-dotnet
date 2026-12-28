@@ -104,16 +104,11 @@ namespace NeoCompose.Runtime
             // previous one's defaults as stored rows: it would omit them, and
             // Add discards the old ones.
             candidate.Replace(root.id);
-            replayingVirtualRootIds.Enter(this, root);
-            try
-            {
-                int version = candidate.Plan.Version;
-                long writeRevision = WriteRevision;
-                var expansion = ExpandVirtualInstanceRootCore(root, prepareOnly: true);
-                candidate.Add(expansion);
-                candidate.PreparedVariant = new PreparedVariant(candidate.Plan, version, writeRevision, expansion);
-            }
-            finally { replayingVirtualRootIds.Remove(root.id); }
+            int version = candidate.Plan.Version;
+            long writeRevision = WriteRevision;
+            var expansion = ConstructRestarting(root, prepareOnly: true);
+            candidate.Add(expansion);
+            candidate.PreparedVariant = new PreparedVariant(candidate.Plan, version, writeRevision, expansion);
             node.RefreshCommittedValue();
             RefreshVirtualWrapperTree(node);
         }

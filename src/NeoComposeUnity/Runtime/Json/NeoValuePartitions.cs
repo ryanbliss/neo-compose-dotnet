@@ -69,6 +69,22 @@ namespace NeoCompose.Runtime.Json
             return partition;
         }
 
+        /// <summary>
+        /// The partition whose file holds <paramref name="rowId"/>, or null.
+        /// Partitions already read are searched first; the others are read
+        /// one at a time until one has the row.
+        /// </summary>
+        internal string? FindPartitionOf(string rowId)
+        {
+            foreach (var pair in loaded)
+                if (pair.Value.RowIds.Contains(rowId))
+                    return pair.Key;
+            foreach (string mapKey in fileByKey.Keys)
+                if (!loaded.ContainsKey(mapKey) && Load(mapKey).RowIds.Contains(rowId))
+                    return mapKey;
+            return null;
+        }
+
         internal async UnityEngine.Awaitable PreloadWorldsAsync(System.Threading.CancellationToken token)
         {
             foreach (var pair in fileByKey)
