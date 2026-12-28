@@ -82,7 +82,7 @@ namespace NeoCompose.Tests
         {
             var schema = PartitionAdoptionSchema();
             schema.members["tags-member"].storageKey = "main";
-            schema.members["notes-member"].storageKey = "state:$parentClass";
+            schema.members["notes-member"].storageKey = "state:$parent";
             ((ListMember)schema.members["children-member"]).ListKind = NeoListKind.Unordered;
             schema.members["selection"] = new LookupMember { id = "selection", name = "Target", kind = MemberKind.Lookup, collectionMemberId = "items-member" };
             schema.classes["item"].schema["Target"] = "selection";
@@ -110,7 +110,7 @@ namespace NeoCompose.Tests
             Assert.AreEqual("world:new", client.ResolveValueRow("detached-name")!.mapKey);
             Assert.IsNull(client.ResolveValueRow("detached-tags")!.mapKey);
             Assert.IsNull(client.ResolveValueRow("detached-tag")!.mapKey);
-            Assert.AreEqual("state:item", client.ResolveValueRow("note")!.mapKey);
+            Assert.AreEqual($"state:{id}", client.ResolveValueRow("note")!.mapKey);
             Assert.AreEqual("world:new", client.ResolveValueRow("child")!.mapKey);
             Assert.AreEqual("children", client.ResolveValueRow("child")!.containerId);
             Assert.AreEqual("world:new", client.ResolveValueRow("selection")!.mapKey);
@@ -209,16 +209,19 @@ namespace NeoCompose.Tests
         public void ConstructorFailureAfterFirstAdoptionRestoresItsPartition()
         {
             var schema = PartitionAdoptionSchema();
-            schema.classes["holder"].schema["Other"] = "entry";
-            schema.members["names-entry"].storageKey = "invalid:$parentClass";
+            schema.classes["pair"] = new NeoSchemaClass { id = "pair", name = "Pair", schema = new() { ["Data"] = "entry", ["Other"] = "entry" } };
             using var client = NeoTestSaveStack.ClientFromSchema(schema);
             string second = SeedPartitionedItem(client);
+            NeoGeneratedTypesSupport.CreateWritableClassValue(client, "holder", new()
+            {
+                ["Data"] = second
+            }, Array.Empty<MemberValue>());
             client.SetWritableValues(NeoValueOwnership.Session, new MemberValue[]
             {
                 new ObjectMemberValue { id = "first", classId = "item", mapKey = "world:old", value = new() { ["Name"] = "first-name" } },
                 new StringMemberValue { id = "first-name", mapKey = "world:old", value = "first" },
             });
-            Assert.Throws<InvalidOperationException>(() => NeoGeneratedTypesSupport.CreateWritableClassValue(client, "holder",
+            Assert.Throws<InvalidOperationException>(() => NeoGeneratedTypesSupport.CreateWritableClassValue(client, "pair",
                 new()
                 {
                     ["Data"] = "first",
@@ -226,15 +229,15 @@ namespace NeoCompose.Tests
                 }, Array.Empty<MemberValue>()));
             Assert.AreEqual("world:old", client.ResolveValueRow("first")!.mapKey);
             Assert.AreEqual("world:old", client.ResolveValueRow("first-name")!.mapKey);
-            AssertItemPartition(client, second, "world:old");
+            AssertItemPartition(client, second, null);
         }
 
         [Test]
-        public void AdoptionResolvesParentClassFromItsSlotWhenRowOmitsClassId()
+        public void AdoptionResolvesParentPartitionWhenRowOmitsClassId()
         {
             var schema = PartitionAdoptionSchema();
             ((ObjectMemberValue)schema.values["save"]).classId = null;
-            schema.members["part-member"].storageKey = "state:$parentClass";
+            schema.members["part-member"].storageKey = "state:$parent";
             using var client = NeoTestSaveStack.ClientFromSchema(schema);
             string id = SeedPartitionedItem(client, NeoValueOwnership.Save);
             client.save.SetSerializedValue("Part", NeoValueWritePayload.FromValueReference(id));
@@ -242,19 +245,19 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void AdoptionIntoNewParentUsesItsKnownClassForPartition()
+        public void AdoptionIntoNewParentUsesItsNewIdForPartition()
         {
             var schema = PartitionAdoptionSchema();
             schema.members["host"] = new ClassMember { id = "host", name = "Host", kind = MemberKind.Class, DeclaredClassId = "holder", Requirement = NeoMemberRequirementKind.Optional };
             schema.classes["save"].schema["Host"] = "host";
             schema.members["entry"].Requirement = NeoMemberRequirementKind.Optional;
-            schema.members["entry"].storageKey = "state:$parentClass";
+            schema.members["entry"].storageKey = "state:$parent";
             using var client = NeoTestSaveStack.ClientFromSchema(schema);
             string id = SeedPartitionedItem(client, NeoValueOwnership.Save);
             var host = client.save.Get<NeoMemberClassWritable>("Host");
             Assert.IsNull(host.value);
             host.SetSerializedValue("Data", NeoValueWritePayload.FromValueReference(id));
-            AssertItemPartition(client, id, "state:holder");
+            AssertItemPartition(client, id, $"state:{host.value!.id}");
         }
 
         [Test]

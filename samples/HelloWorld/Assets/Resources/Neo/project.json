@@ -1,6 +1,6 @@
 {
     "metadata": {
-        "schemaVersion": 47,
+        "schemaVersion": 48,
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
         "versionId": "56fbaae9-6c07-4260-a250-65a1ab0689cf",
         "semver": {
@@ -16,8 +16,12 @@
             "file": "Partitions/main.json"
         },
         {
-            "key": "world:b44d80a9-7760-4919-8844-0cb71d08b788",
-            "file": "Partitions/world-b44d80a9-7760-4919-8844-0cb71d08b788-fac1c4eb.json"
+            "key": "world:8f96912d-5bbb-428c-84eb-8932ef588161",
+            "file": "Partitions/world-8f96912d-5bbb-428c-84eb-8932ef588161-f031b003.json"
+        },
+        {
+            "key": "world:dd0bbe5a-47ef-4164-9421-caea07f6f56f",
+            "file": "Partitions/world-dd0bbe5a-47ef-4164-9421-caea07f6f56f-11f9ddb7.json"
         }
     ],
     "localization": {
@@ -19618,7 +19622,7 @@
             "entryMemberId": "system_c86da069-7ef9-5693-a54b-5c331755fde9",
             "kind": 6,
             "name": "Children",
-            "storageKey": "world:$parentClass",
+            "storageKey": "world:$parent",
             "system": {
                 "kind": "worldAuthoring"
             },

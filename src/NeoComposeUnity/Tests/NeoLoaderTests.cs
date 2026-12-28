@@ -304,7 +304,7 @@ namespace NeoCompose.Tests
             var data = NeoTestExport.Read(
                 @"{
   ""metadata"": {
-    ""schemaVersion"": 47,
+    ""schemaVersion"": 48,
     ""projectId"": ""project-1"",
     ""versionId"": ""version-1""
   },
@@ -766,7 +766,7 @@ namespace NeoCompose.Tests
         {
             var projectJson = $@"{{
   ""metadata"": {{
-    ""schemaVersion"": 47,
+    ""schemaVersion"": 48,
     ""projectId"": ""project-1"",
     ""versionId"": ""version-1""
   }},

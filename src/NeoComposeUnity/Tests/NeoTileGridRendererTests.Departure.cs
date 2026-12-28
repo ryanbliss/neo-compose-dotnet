@@ -234,7 +234,7 @@ namespace NeoCompose.Tests
         public void GridDeparture_PartitionUnloadDoesNotReloadTheGrid(bool includeGrid)
         {
             ProjectData data = DepartureGridData();
-            string partition = NeoClient.MakeWorldPartitionKey(GridClassId);
+            string partition = NeoClient.MakeWorldPartitionKey("town-grid");
             var rows = new Dictionary<string, MemberValue>();
             // A real world partition can leave the grid root loaded.
             foreach (string id in data.values.Keys.Where(id => id != "root-save-value" && (includeGrid || id != "town-grid")).ToArray())

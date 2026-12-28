@@ -7409,6 +7409,8 @@ namespace NeoCompose.Runtime.NeoScript
             string? receiverRowId = receiverRef?.valueId;
             var client = ctx.client;
             client.ReadReplayField(receiverRowId, schemaKey);
+            if (member.storageKey is not null && receiverRowId is not null)
+                client.EnsureMemberPartitionLoaded(member, receiverRowId);
             var storedRecord = record as NeoObjectRecord;
             if (storedRecord != null && receiverRef != null &&
                 storedRecord.TryCachedSlot(entry, client, receiverRef.node, out int index, out bool isDefault)

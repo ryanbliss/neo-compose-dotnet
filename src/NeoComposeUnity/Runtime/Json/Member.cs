@@ -109,7 +109,7 @@ namespace NeoCompose.Runtime.Json
         /// (specs/list-member-and-tilegrid-scaling.md §6): values created
         /// under this member are stamped with the resolved partition key
         /// (<see cref="MemberValue.mapKey"/>). The declaration may inherit,
-        /// name a fixed partition, or use <c>$parentClass</c>; runtime-created
+        /// name a fixed partition, or use <c>$parent</c>; runtime-created
         /// constructor/static rows resolve it at their placement boundary.
         /// </summary>
         public string? storageKey;

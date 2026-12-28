@@ -383,7 +383,7 @@ namespace NeoCompose.Runtime
                 nextId = previous?.id ?? System.Guid.NewGuid().ToString();
                 MemberValue next = MemberValueFactory.Create(entryMember, setValue?.value, nextId, previous?.createdAt ?? nowIso, nowIso);
                 next.genericBindings = previous?.genericBindings;
-                next.mapKey = previous?.mapKey ?? client.ResolveCreatedValueMapKey(entryMember, parentRow.mapKey, parentRow.classId);
+                next.mapKey = previous?.mapKey ?? client.ResolveCreatedValueMapKey(entryMember, parentRow.mapKey, parentRow.id);
                 client.StageWritablePayloadRows(plan, entryOwnership, setValue?.value);
                 client.StageInPlaceReplacement(plan, entryOwnership, next, entryMember);
             }

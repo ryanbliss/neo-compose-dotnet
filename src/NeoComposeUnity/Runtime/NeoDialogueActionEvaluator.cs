@@ -5277,6 +5277,7 @@ namespace NeoCompose.Runtime
                     {
                         memberMember = NeoGenericResolution.SubstituteMember(client, memberMember, targetEnv!);
                     }
+                    client.EnsureMemberPartitionLoaded(memberMember!, receiverRowId);
                     string? childValueId = objectRow.StoredFieldId(keyString);
                     NeoValueOwnership fieldOwnership = client.ChildValueOwnership(memberMember, receiverOwnership, childValueId);
                     // Compiled casts from object carry Save even when the held
@@ -5470,6 +5471,7 @@ namespace NeoCompose.Runtime
                 || Eval(keyOf.key, scope, ctx) is not string key
                 || !NSGetterEvaluator.TryResolveSurfaceMember(keyOf, null, classId, key, ctx, out member, out _))
                 return false;
+            client.EnsureMemberPartitionLoaded(member!, receiverRowId);
             childValueId = record.StoredFieldId(key);
             return true;
         }

@@ -3731,7 +3731,7 @@ namespace NeoCompose.Runtime
             List<PendingConstructorReference> pending = scratch.pending;
             if (argumentMember is not null)
             {
-                ValidateConstructedValueLink(client, argumentMember, root.id, null, null, null,
+                ValidateConstructedValueLink(client, argumentMember, root.id, null, null,
                     stagedById, reachableStagedIds, ownedByPath, parentByChildId, pending,
                     null, argumentPath!, scratch.traversal, NeoGenericResolution.EmptyEnv,
                     referenceOwnershipByPath);
@@ -4311,7 +4311,6 @@ namespace NeoCompose.Runtime
                             ? null
                             : ReplaceFieldValueId(row, key),
                         row.mapKey,
-                        classId,
                         stagedById,
                         reachableStagedIds,
                         ownedByPath,
@@ -4342,7 +4341,6 @@ namespace NeoCompose.Runtime
             string valueId,
             Action<string>? replaceValueId,
             string? parentMapKey,
-            string? parentClassId,
             IReadOnlyDictionary<string, MemberValue> stagedById,
             HashSet<string> reachableStagedIds,
             Dictionary<string, string> ownedByPath,
@@ -4371,7 +4369,7 @@ namespace NeoCompose.Runtime
                 if (sharedBox)
                 {
                     ValidateConstructedRowShape(client, member, row!, path, requireNonNull, env);
-                    if (!MapKeyCanMoveTo(row!.mapKey, client.ResolveCreatedValueMapKey(member, parentMapKey, parentClassId)))
+                    if (!MapKeyCanMoveTo(row!.mapKey, client.ResolveCreatedValueMapKey(member, parentMapKey, parentValueId)))
                         throw new InvalidOperationException($"Constructed box '{valueId}' cannot be shared across partitions.");
                     return;
                 }
@@ -4387,7 +4385,7 @@ namespace NeoCompose.Runtime
             string? expectedMapKey = client.ResolveCreatedValueMapKey(
                 member,
                 parentMapKey,
-                parentClassId);
+                parentValueId);
 
             if (row is null)
             {
@@ -4476,7 +4474,7 @@ namespace NeoCompose.Runtime
                 var comparerMember = UnplacedClassMember(client, comparerClass, null, comparerRow);
                 var owner = row;
                 ValidateConstructedValueLink(client, comparerMember, comparerId,
-                    replacement => owner.comparer!.valueId = replacement, row.mapKey, row.classId,
+                    replacement => owner.comparer!.valueId = replacement, row.mapKey,
                     stagedById, reachableStagedIds, ownedByPath, parentByChildId, pending,
                     row.id, $"{path}.Comparer", traversal, env, referenceOwnershipByPath, trustedMaterialization);
             }
@@ -4542,7 +4540,6 @@ namespace NeoCompose.Runtime
                                     childId,
                                     childIsTrustedStaged ? null : ReplaceEntryValueId(tupleRow, index),
                                     tupleRow.mapKey,
-                                    tupleRow.classId,
                                     stagedById,
                                     reachableStagedIds,
                                     ownedByPath,
@@ -4616,7 +4613,6 @@ namespace NeoCompose.Runtime
                                     ? _ => { }
                             : ReplaceEntryValueId(listRow, index),
                                 listRow.mapKey,
-                                listRow.classId,
                                 stagedById,
                                 reachableStagedIds,
                                 ownedByPath,
@@ -4674,7 +4670,6 @@ namespace NeoCompose.Runtime
                                     ? null
                                     : ReplaceFieldValueId(dictionaryRow, key),
                                 dictionaryRow.mapKey,
-                                dictionaryRow.classId,
                                 stagedById,
                                 reachableStagedIds,
                                 ownedByPath,
@@ -4692,7 +4687,7 @@ namespace NeoCompose.Runtime
                             if (keyMember is not null)
                             {
                                 ValidateConstructedValueLink(client, keyMember, key, null,
-                                    dictionaryRow.mapKey, dictionaryRow.classId, stagedById, reachableStagedIds, ownedByPath,
+                                    dictionaryRow.mapKey, stagedById, reachableStagedIds, ownedByPath,
                                     parentByChildId, pending, dictionaryRow.id, $"{path}.Keys[{index}]", traversal, env,
                                     referenceOwnershipByPath, trustedMaterialization, keyParent: dictionaryRow);
                             }
@@ -6863,6 +6858,7 @@ namespace NeoCompose.Runtime
             var clonedIds = new Dictionary<string, string>(StringComparer.Ordinal);
             Dictionary<string, string> provided = CloneDefaultClassChildren(
                 client,
+                placementMember,
                 placementMember.defaultValue.value,
                 classPlan,
                 rows,
@@ -10441,7 +10437,8 @@ namespace NeoCompose.Runtime
             var clonedIds = new Dictionary<string, string>(StringComparer.Ordinal);
             var provided = CloneDefaultClassChildren(
                 client,
-                member.defaultValue?.value,
+                member,
+                member.defaultValue.value,
                 classPlan,
                 rows,
                 nowIso,
@@ -10470,6 +10467,7 @@ namespace NeoCompose.Runtime
         /// <param name="plan">The class plan the caller resolved for the row these fields fill.</param>
         private static Dictionary<string, string> CloneDefaultClassChildren(
             NeoClient client,
+            Member placement,
             Dictionary<string, string>? source,
             RuntimeClassPlan plan,
             List<MemberValue> rows,
@@ -10488,10 +10486,12 @@ namespace NeoCompose.Runtime
             {
                 if (!plan.schemaByKey.ContainsKey(pair.Key))
                     throw new InvalidOperationException($"Class default '{path}' supplies unknown schema key '{pair.Key}'.");
+                Member effectiveMember = plan.membersBySchemaKey[pair.Key];
+                if (effectiveMember.storageKey is not null)
+                    EnsureDefaultPartitionLoaded(client, effectiveMember, placement);
                 if (!client.TryGetValue(pair.Value, out MemberValue? sourceRow))
                     throw new InvalidOperationException($"Class default '{path}.{pair.Key}' references missing value '{pair.Value}'.");
 
-                Member effectiveMember = plan.membersBySchemaKey[pair.Key];
                 // P43 §1.1a — an init-backed ROW is evaluated, not copied. Its
                 // id still names a stored, addressable row in the authored
                 // graph; only its interior is computed.
@@ -10531,6 +10531,21 @@ namespace NeoCompose.Runtime
                 clonedIdsBySourceId[sourceRow.id] = cloned.id;
             }
             return result;
+        }
+
+        /// <summary>
+        /// A default has no row of its own, so the class that declares
+        /// <paramref name="placement"/> names the partition its fields start.
+        /// </summary>
+        private static void EnsureDefaultPartitionLoaded(NeoClient client, Member field, Member placement)
+        {
+            Member declaration = placement;
+            while (!declaration.DeclaresWireField("defaultValue")
+                && declaration.extendsMemberId is string baseId
+                && client.TryGetMember(baseId, out Member? inherited))
+                declaration = inherited;
+            foreach (string classId in DeclaringClassIds(client, declaration.id))
+                client.EnsureMemberPartitionLoaded(field, classId);
         }
 
         /// <summary>

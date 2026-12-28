@@ -379,10 +379,14 @@ namespace NeoCompose.Runtime
             base.Dispose();
         }
 
-        internal void HandleValuePartitionChanged()
+        internal override void HandleValuePartitionChanged(HashSet<string> rowIds, HashSet<string> containerIds)
         {
-            if (isDisposed)
+            if (!HoldsPartitionRow(rowIds, containerIds))
+            {
+                // An entry may still name a row that came or went.
+                InvalidateAllIndexes();
                 return;
+            }
             // A partition may add/remove unordered members or rows below an
             // ordered member while keeping the same stable ids. Force fresh
             // child nodes so indexed fields cannot retain unloaded values.
@@ -398,6 +402,18 @@ namespace NeoCompose.Runtime
             ReinitializeChildren();
             InvalidateAllIndexes();
             NotifyListChanged(NeoListChangedArgs.Unknown, applyToIndexes: false);
+        }
+
+        // Another grid's partition must not retire this list's wrappers: a
+        // caller may be reading one area after another through them.
+        private bool HoldsPartitionRow(HashSet<string> rowIds, HashSet<string> containerIds)
+        {
+            if (valueId is { } id && (rowIds.Contains(id) || containerIds.Contains(id)))
+                return true;
+            foreach (string entryId in ResolveEntryValueIds())
+                if (rowIds.Contains(entryId))
+                    return true;
+            return false;
         }
 
         /// <summary>
@@ -1065,7 +1081,7 @@ namespace NeoCompose.Runtime
                 newValueRow.mapKey = client.ResolveCreatedValueMapKey(
                     entryMember,
                     parentRow.mapKey,
-                    parentRow.classId);
+                    parentRow.id);
                 client.StageWritablePayloadRows(plan, entryOwnership, entryValue?.value);
                 plan.Set(entryOwnership, newValueRow);
             }

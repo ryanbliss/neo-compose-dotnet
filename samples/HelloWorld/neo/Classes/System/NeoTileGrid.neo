@@ -6,7 +6,7 @@ abstract class NeoTileGrid {
   public virtual Vector3 CellSize = new(1, 1, 0);
 
   @id("system_98578ba3-a70e-4397-9283-996a898d44c8")
-  @storage(key: "world:$parentClass")
+  @storage(key: "world:$parent")
   @system(kind: .WorldAuthoring)
   public virtual List<NeoLayerGroupBase> Children = [];
 

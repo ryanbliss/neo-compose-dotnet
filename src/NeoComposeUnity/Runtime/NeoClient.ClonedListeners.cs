@@ -220,6 +220,33 @@ namespace NeoCompose.Runtime
                 scopes[scope] = copy;
                 return copy;
             }
+            private static readonly NeoValueOwnership[] ValueScopes =
+                { NeoValueOwnership.Asset, NeoValueOwnership.Save, NeoValueOwnership.User, NeoValueOwnership.Session };
+            private string? sourceMapKey;
+            private string? copiedMapKey;
+            /// <summary>
+            /// A partition key names the value that opens it, so the rows
+            /// under a copied one belong to the copy's partition. A row's
+            /// owner is copied first, and most rows share their owner's key.
+            /// </summary>
+            internal string? CopiedMapKey(string? mapKey)
+            {
+                if (mapKey is null)
+                    return null;
+                if (mapKey == sourceMapKey)
+                    return copiedMapKey;
+                string[] parts = mapKey.Split(':');
+                for (int i = 0; i < parts.Length; i++)
+                    foreach (NeoValueOwnership scope in ValueScopes)
+                        if (TryResolve((scope, parts[i]), out string? copy))
+                        {
+                            parts[i] = copy!;
+                            break;
+                        }
+                sourceMapKey = mapKey;
+                return copiedMapKey = string.Join(":", parts);
+            }
+
             private Dictionary<string, string>? identities;
             internal string? ResolveIdentity(NeoClient client, string id)
             {

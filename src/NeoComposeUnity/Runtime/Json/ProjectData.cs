@@ -13,6 +13,9 @@ namespace NeoCompose.Runtime.Json
     public static class NeoProjectExportContract
     {
         /// <summary>
+        /// 48 names a tile grid's partition by the grid's value id (P134). An
+        /// older SDK would ask for the grid class's partition and load no
+        /// content.
         /// 45 adds tuple descriptors, tuple type information, and typed tuple IR.
         /// Older SDKs reject the export before reading tuples.
         /// 43 admits the P115 textOp and P116 vectorOp intrinsics and adds P117
@@ -130,7 +133,7 @@ namespace NeoCompose.Runtime.Json
         /// the wrong configuration rather than an error. It must reject the
         /// export.
         /// </summary>
-        public const int CurrentSchemaVersion = 47;
+        public const int CurrentSchemaVersion = 48;
 
         /// <summary>
         /// The main partition's file, relative to <c>project.json</c>'s

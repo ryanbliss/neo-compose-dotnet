@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.110.0] - 2026-12-28
+
+- **Breaking.** Each tile grid's content is now its own partition, `world:<grid value id>`, instead of one partition per grid class. Two grids of one class load, preload, observe and unload separately, so a grid no longer needs its own class to load on its own. A grid declared as a member default uses the id of the class that declares the default. Export again with a CLI and Neo Compose version that has this change, after your project is converted. A local save that holds grid content under the old names doesn't load.
+- Reading a grid's fields, listing grids or watching one no longer loads its content. The content loads when `Children` is first read, from C# or NeoScript. Until then, a lookup to an object inside an unloaded grid finds nothing.
+- `NeoClient.MakeWorldPartitionKey` takes the grid's value id. It took the class id.
+
 ## [0.109.0] - 2026-12-27
 
 - Tiles and objects can call `GetLayer<T>()` and `GetLayerLink<T>()` to read their placement layer and owning link, including nested placements. Both return null when detached or when the type does not match. Pull and regenerate Unity bindings to use the new methods.
