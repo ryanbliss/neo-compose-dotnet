@@ -349,6 +349,21 @@ namespace NeoCompose.Tests
             StringAssert.Contains(WorldPartitionKey, exception.Message);
         }
 
+        [TestCase("world:$parentClass", "$parentClass")]
+        [TestCase("world:$parent-x", "$parent-x")]
+        [TestCase("$self", "$self")]
+        public void StorageKey_WithUnknownTokenIsRejected(string storageKey, string token)
+        {
+            var data = BuildPartitionedProjectData();
+            var client = NeoTestSaveStack.ClientFromSchema(data);
+            var member = data.members["grid-children-member"];
+            member.storageKey = storageKey;
+
+            var exception = Assert.Throws<System.InvalidOperationException>(
+                () => client.ResolveCreatedValueMapKey(member, null, "town-grid"));
+            StringAssert.Contains($"unknown token '{token}'", exception!.Message);
+        }
+
         // ------------------------------------------------------------------
         // Auto-load on grid content access.
         // ------------------------------------------------------------------

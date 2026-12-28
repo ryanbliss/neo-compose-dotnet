@@ -150,7 +150,7 @@ namespace NeoCompose.Tests
         // -------------------------------------------------------------------
 
         [Test]
-        public void ExportSchemaVersion_CurrentContractIsFortySeven()
+        public void ExportSchemaVersion_CurrentContractIsFortyEight()
         {
             Assert.AreEqual(48, NeoProjectExportContract.CurrentSchemaVersion);
         }
