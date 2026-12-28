@@ -60,12 +60,19 @@ namespace NeoCompose.Runtime
         }
 
         internal NeoPlacementGraphRetention PlacementGraphRetention;
-        internal GridPlacementGraph PlacementGraph => PlacementGraphRetention switch
+        internal GridPlacementGraph PlacementGraph
         {
-            NeoPlacementGraphRetention.Scoped => placementGraph ??= BuildPlacementGraph(),
-            NeoPlacementGraphRetention.Committed => placementGraph ??= BuildCommittedPlacementGraph(),
-            _ => BuildPlacementGraph(),
-        };
+            get
+            {
+                EnsureContentLoaded();
+                return PlacementGraphRetention switch
+                {
+                    NeoPlacementGraphRetention.Scoped => placementGraph ??= BuildPlacementGraph(),
+                    NeoPlacementGraphRetention.Committed => placementGraph ??= BuildCommittedPlacementGraph(),
+                    _ => BuildPlacementGraph(),
+                };
+            }
+        }
 
         internal NeoTileGridLookupCache? GridCache;
 

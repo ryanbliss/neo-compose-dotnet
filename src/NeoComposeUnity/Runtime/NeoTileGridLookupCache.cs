@@ -426,8 +426,7 @@ namespace NeoCompose.Runtime
         /// emits a diff even when no caller has queried the reloaded grid.</summary>
         private void HandleValuePartitionChanged(string mapKey)
         {
-            string? gridClassId = primitive.Client.ResolveValueRow(primitive.GridValueId)?.classId;
-            if (gridClassId is null || mapKey != NeoClient.MakeWorldPartitionKey(gridClassId))
+            if (mapKey != NeoClient.MakeWorldPartitionKey(primitive.GridValueId))
                 return;
             // The getters were all forgotten with the partition; an effect
             // that queried the grid reads its placements again.

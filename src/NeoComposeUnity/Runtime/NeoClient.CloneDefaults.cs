@@ -231,7 +231,7 @@ namespace NeoCompose.Runtime
                         throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
                     var child = client.FreshCopy(field.value, id);
                     var member = NeoGeneratedTypesSupport.ResolveRuntimeClassPlan(client, parent.classId!).membersBySchemaKey[field.key];
-                    child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.classId);
+                    child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.id);
                     client.InstallPrivate(client.ChildOwnership(member, store), child, departed);
                     parent.Materialized!.Add(field.key, id);
                     if (requested != null)

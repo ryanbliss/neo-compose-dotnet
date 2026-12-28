@@ -311,15 +311,15 @@ namespace NeoCompose.Tests
                 kind = MemberKind.List,
                 Access = NeoMemberAccessKind.Public,
                 entryMemberId = "name-entry",
-                storageKey = "values:$parentClass",
+                storageKey = "values:$parent",
             };
 
             string json = JsonConvert.SerializeObject(source);
-            StringAssert.Contains("\"storageKey\":\"values:$parentClass\"", json);
+            StringAssert.Contains("\"storageKey\":\"values:$parent\"", json);
             StringAssert.DoesNotContain("storageMap", json);
             JsonMember roundTrip = JsonConvert.DeserializeObject<JsonMember>(json)!;
 
-            Assert.AreEqual("values:$parentClass", roundTrip.storageKey);
+            Assert.AreEqual("values:$parent", roundTrip.storageKey);
         }
 
         [Test]
@@ -937,14 +937,14 @@ namespace NeoCompose.Tests
                 NeoValueOwnership.Session,
                 tagsValueId,
                 out ArrayMemberValue? tags));
-            Assert.AreEqual("profile:profile-class", tags!.mapKey);
+            Assert.AreEqual($"profile:{valueId}", tags!.mapKey);
             Assert.That(tags.value, Has.Length.EqualTo(1));
             Assert.IsTrue(client.TryGetValue(
                 NeoValueOwnership.Session,
                 tags.value![0],
                 out StringMemberValue? tag));
             Assert.AreEqual("starter", tag!.value);
-            Assert.AreEqual("profile:profile-class", tag.mapKey);
+            Assert.AreEqual($"profile:{valueId}", tag.mapKey);
             Assert.IsTrue(client.TryGetValue(
                 NeoValueOwnership.Session,
                 statsValueId,
@@ -3128,7 +3128,7 @@ namespace NeoCompose.Tests
                 kind = MemberKind.Int,
                 Requirement = NeoMemberRequirementKind.Optional,
                 Storage = NeoMemberStorage.Save,
-                storageKey = "scores:$parentClass",
+                storageKey = "scores:$parent",
                 Modifier = NeoMemberModifierKind.Static,
             };
             var entry = new StringMember
@@ -3200,7 +3200,7 @@ namespace NeoCompose.Tests
                 kind = MemberKind.List,
                 Requirement = NeoMemberRequirementKind.Required,
                 entryMemberId = profileTagEntry.id,
-                storageKey = "profile:$parentClass",
+                storageKey = "profile:$parent",
                 defaultValue = new ArrayMemberValueBase
                 {
                     value = new[] { "profile-tag-default" },

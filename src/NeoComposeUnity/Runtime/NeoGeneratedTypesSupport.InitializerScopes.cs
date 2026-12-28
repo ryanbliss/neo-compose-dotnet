@@ -162,6 +162,15 @@ namespace NeoCompose.Runtime
             return null;
         }
 
+        private static IReadOnlyList<string> DeclaringClassIds(NeoClient client, string memberId)
+        {
+            ConstructorSchemaCache cache = ConstructorSchemaCaches.GetOrCreateValue(client);
+            ConstructorInitializerIndex index;
+            lock (cache.gate)
+                index = cache.initializerIndex ??= BuildConstructorInitializerIndex(client);
+            return index.declaringClasses.TryGetValue(memberId, out List<string>? owners) ? owners : Array.Empty<string>();
+        }
+
         /// <summary>
         /// The declaring constructor's arguments for an initializer no instance
         /// is constructing, mirroring the TS <c>declarationInitializerArgumentValues</c>:

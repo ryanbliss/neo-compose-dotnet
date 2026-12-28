@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -18,11 +19,10 @@ namespace NeoCompose.Tests
     /// Storage partitions (specs/list-member-and-tilegrid-scaling.md §6):
     /// project.json ships non-main value rows under
     /// <c>valuePartitions[mapKey]</c>, lazily parsed; a world grid's
-    /// <c>world:&lt;gridClassId&gt;</c> placement partition auto-loads on grid
-    /// content access (the grid root + light metadata stay in main, so the
-    /// type id the key derives from is resolvable before the placement subtree
-    /// loads); overlay writes inherit the partition stamp; commits split the
-    /// overlay by partition.
+    /// <c>world:&lt;gridValueId&gt;</c> placement partition loads when its
+    /// content is read (the grid root + light metadata stay in main, so every
+    /// grid can be listed and named without one); overlay writes inherit the
+    /// partition stamp; commits split the overlay by partition.
     /// </summary>
     public class NeoValuePartitionTests
     {
@@ -32,7 +32,8 @@ namespace NeoCompose.Tests
         private const string TileLayerClassId = "background-layer";
         private const string TileLayerLinkBaseClassId = "tile-layer-link-base-class";
         private const string TileLayerLinkClassId = "tile-layer-link-class";
-        private const string WorldPartitionKey = "world:" + GridClassId;
+        private const string WorldPartitionKey = "world:town-grid";
+        private const string CavePartitionKey = "world:cave-grid";
         private const string TilesListValueId = "background-link-tiles";
 
         // ------------------------------------------------------------------
@@ -57,41 +58,198 @@ namespace NeoCompose.Tests
         }
 
         /// <summary>
-        /// Binding the grid into the root assets tree makes wrapper
-        /// construction auto-load the placement partition DURING the client
-        /// constructor — before Assets/Save/Session are assigned. The
-        /// partition carries a collapse-stamped root, and its eager replay
-        /// resolved <c>root</c> through members that did not exist yet
-        /// (HelloWorld's ObjectLayerLink post-sync failure). Partition replay
-        /// now defers to the constructor's own full pass, which covers the
-        /// merged rows.
+        /// Creating a grid's wrapper reads only its main-partition fields.
+        /// Its placements load when <c>Children</c> is read.
         /// </summary>
         [Test]
-        public void ClientConstruction_GridInRootTree_DefersPartitionReplay()
+        public void GridInRootTree_LoadsItsPartitionOnlyWhenChildrenAreRead()
         {
             ProjectData data = BuildPartitionedProjectData();
-            data.classes["root-class"].schema["Grid"] = "root-grid-member";
-            data.members["root-grid-member"] = new ClassMember
+            BindGridToRoot(data);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+
+            var grid = client.assets.Get<NeoMemberClass>("Grid");
+            Assert.AreEqual("Town", grid.Get<NeoMemberString>("Title").value!.value);
+            CollectionAssert.IsEmpty(client.LoadedValuePartitions);
+
+            Assert.AreEqual(1, grid.Get<NeoMemberList>("Children").Count);
+            CollectionAssert.AreEqual(new[] { WorldPartitionKey }, client.LoadedValuePartitions);
+            CollectionAssert.Contains(client.GetUnorderedListEntryIds(TilesListValueId).ToArray(), "floor-1");
+        }
+
+        [Test]
+        public void GridsOfOneClass_LoadIndependently()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildPartitionedProjectData(withCave: true));
+            using var town = GridNode(client, "town-grid");
+            using var cave = GridNode(client, "cave-grid");
+
+            Assert.AreEqual(1, town.Get<NeoMemberList>("Children").Count);
+            CollectionAssert.AreEqual(new[] { WorldPartitionKey }, client.LoadedValuePartitions);
+            Assert.AreEqual(1, cave.Get<NeoMemberList>("Children").Count);
+            CollectionAssert.AreEquivalent(new[] { WorldPartitionKey, CavePartitionKey }, client.LoadedValuePartitions);
+
+            client.UnloadValuePartition(WorldPartitionKey);
+            Assert.IsTrue(client.values.ContainsKey("cave-children"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NeoScriptChildrenRead_LoadsOnlyThatGrid(bool overridden)
+        {
+            ProjectData data = BuildPartitionedProjectData(withCave: true);
+            if (overridden)
             {
-                id = "root-grid-member",
+                // A sparse override takes its storage key from the member it extends.
+                data.members["grid-children-override"] = new ListMember
+                {
+                    id = "grid-children-override",
+                    projectId = "project-a",
+                    name = "Children",
+                    kind = MemberKind.List,
+                    extendsMemberId = "grid-children-member",
+                };
+                data.classes[GridClassId].schema["Children"] = "grid-children-override";
+            }
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var context = new NSGetterEvaluator.Context(client, null, null, NeoValueOwnership.Asset);
+
+            Assert.AreEqual("Town", NSGetterEvaluator.Evaluate(FieldGetter("town-grid", "Title"), context));
+            CollectionAssert.IsEmpty(client.LoadedValuePartitions);
+
+            Assert.That(NSGetterEvaluator.Evaluate(FieldGetter("town-grid", "Children"), context), Has.Length.EqualTo(1));
+            CollectionAssert.AreEqual(new[] { WorldPartitionKey }, client.LoadedValuePartitions);
+        }
+
+        [Test]
+        public void VirtualContentOfSparseGrid_BelongsToThatGrid()
+        {
+            ProjectData data = BuildPartitionedProjectData();
+            ((ListMember)data.members["grid-children-member"]).defaultValue = new ArrayMemberValueBase { value = new[] { "default-link" } };
+            data.values["default-link"] = ObjectValue("default-link", TileLayerLinkClassId);
+            data.values["sparse-grid"] = new ObjectMemberValue
+            {
+                id = "sparse-grid",
+                classId = GridClassId,
+                value = new Dictionary<string, string>(),
+                constructorArgs = new Dictionary<string, JToken?>(),
+                instanceConstructorId = null,
+            };
+            BindGridToRoot(data, "sparse-grid");
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+
+            var children = client.assets.Get<NeoMemberClass>("Grid").Get<NeoMemberList>("Children");
+            Assert.IsFalse(client.values.ContainsKey(children.value!.id), "Exercise a virtual list, not an authored row.");
+            Assert.AreEqual("world:sparse-grid", children.value.mapKey);
+            Assert.AreEqual("world:sparse-grid", ((NeoMemberClass)children.Single()).value!.mapKey);
+            CollectionAssert.IsEmpty(client.LoadedValuePartitions);
+        }
+
+        [Test]
+        public void GridList_KeepsItsWrappersWhileEachGridLoads()
+        {
+            ProjectData data = BuildPartitionedProjectData(withCave: true);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            using var areas = new NeoMemberList(client, "areas-member", "areas");
+            NeoMember[] before = areas.ToArray();
+
+            foreach (NeoMember area in areas)
+                Assert.AreEqual(1, ((NeoMemberClass)area).Get<NeoMemberList>("Children").Count);
+
+            Assert.AreEqual(2, before.Length);
+            CollectionAssert.AreEqual(before, areas.ToArray());
+            Assert.IsFalse(before.Any(area => area.isDisposed));
+            Assert.AreEqual(2, client.LoadedValuePartitions.Count);
+        }
+
+        [Test]
+        public void GridWrapper_ReadsChildrenAgainAfterUnload()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildPartitionedProjectData());
+            using var grid = GridNode(client, "town-grid");
+            var first = grid.Get<NeoMemberList>("Children");
+
+            client.UnloadValuePartition(WorldPartitionKey);
+            Assert.IsTrue(first.isDisposed);
+
+            var second = grid.Get<NeoMemberList>("Children");
+            Assert.IsFalse(second.isDisposed);
+            Assert.AreEqual(1, second.Count);
+        }
+
+        [Test]
+        public void GridListener_LoadsNothingUntilContentIsRead()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildPartitionedProjectData());
+            using var grid = GridNode(client, "town-grid");
+
+            grid.OnChanged += _ => { };
+            CollectionAssert.IsEmpty(client.LoadedValuePartitions);
+
+            Assert.AreEqual(1, grid.Get<NeoMemberList>("Children").Count);
+            CollectionAssert.AreEqual(new[] { WorldPartitionKey }, client.LoadedValuePartitions);
+        }
+
+        [Test]
+        public void CloneOfUnloadedGrid_CopiesItsContentIntoItsOwnPartition()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildPartitionedProjectData());
+
+            string clone = client.CloneValueReference("town-grid");
+
+            Assert.AreNotEqual("town-grid", clone);
+            var root = (ObjectMemberValue)client.ResolveValueRow(clone)!;
+            Assert.IsNull(root.mapKey);
+            MemberValue children = client.ResolveValueRow(root.value!["Children"])!;
+            string key = NeoClient.MakeWorldPartitionKey(clone);
+            Assert.AreEqual(key, children.mapKey);
+            string link = ((ArrayMemberValue)children).value!.Single();
+            Assert.AreEqual(key, client.ResolveValueRow(link)!.mapKey);
+            Assert.AreEqual(WorldPartitionKey, client.ResolveValueRow("town-grid-children")!.mapKey);
+        }
+
+        [Test]
+        public void ClassDefaultGrid_LoadsThePartitionOfItsDeclaringClass()
+        {
+            ProjectData data = BuildPartitionedProjectData();
+            const string defaultKey = "world:areas-class";
+            data.members["default-grid-member"] = new ClassMember
+            {
+                id = "default-grid-member",
                 projectId = "project-a",
-                name = "Grid",
+                name = "Area",
                 kind = MemberKind.Class,
                 DeclaredClassId = GridClassId,
+                defaultValue = new ObjectMemberValueBase
+                {
+                    classId = GridClassId,
+                    value = new Dictionary<string, string> { ["Children"] = "default-children" },
+                },
             };
-            ((ObjectMemberValue)data.values["root-assets-value"])
-                .value["Grid"] = "town-grid";
+            data.classes["areas-class"] = new NeoSchemaClass
+            {
+                id = "areas-class",
+                projectId = "project-a",
+                name = "Areas",
+                schema = new Dictionary<string, string> { ["Area"] = "default-grid-member" },
+            };
+            JObject children = PartitionRow("default-children", null, new JArray());
+            children["mapKey"] = defaultKey;
+            data.valuePartitions = NeoTestExport.Partitions(new Dictionary<string, JToken>
+            {
+                [defaultKey] = new JObject { ["default-children"] = children },
+                ["world:unrelated"] = new JObject(),
+            });
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
 
-            NeoClient client = null!;
-            Assert.DoesNotThrow(
-                () => client = NeoTestSaveStack.ClientFromSchema(data));
+            using var areas = NeoGeneratedTypesSupport.CreateWritableClassValue(client, "areas-class");
+            var grid = areas.Get<NeoMemberClass>("Area");
 
-            CollectionAssert.Contains(
-                client.LoadedValuePartitions.ToArray(), WorldPartitionKey);
-            Assert.IsTrue(client.values.ContainsKey("floor-1"));
-            CollectionAssert.Contains(
-                client.GetUnorderedListEntryIds(TilesListValueId).ToArray(),
-                "floor-1");
+            CollectionAssert.AreEqual(new[] { defaultKey }, client.LoadedValuePartitions);
+            var copy = (ObjectMemberValue)client.ResolveValueRow(grid.value!.id)!;
+            Assert.AreEqual(
+                NeoClient.MakeWorldPartitionKey(copy.id),
+                client.ResolveValueRow(copy.value!["Children"])!.mapKey);
         }
 
         [Test]
@@ -152,19 +310,20 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void EnsureWorldPartitionLoaded_StopsOnceEveryPartitionIsLoaded()
+        public void GridRead_AdoptsPartitionASiblingClientLoaded()
         {
             ProjectData data = BuildPartitionedProjectData();
             using var first = NeoTestSaveStack.ClientFromSchema(data);
-            first.EnsureWorldPartitionLoaded("town-grid");
-            Assert.IsTrue(first.IsValuePartitionLoaded(WorldPartitionKey));
+            using var firstGrid = GridNode(first, "town-grid");
+            Assert.AreEqual(1, firstGrid.Get<NeoMemberList>("Children").Count);
 
             // A client over the same schema adopts the rows its sibling
             // merged, so it has nothing left to load; loading again would
             // collide with those rows.
             using var second = NeoTestSaveStack.ClientFromSchema(data);
             Assert.IsTrue(second.IsValuePartitionLoaded(WorldPartitionKey));
-            Assert.DoesNotThrow(() => second.EnsureWorldPartitionLoaded("town-grid"));
+            using var secondGrid = GridNode(second, "town-grid");
+            Assert.AreEqual(1, secondGrid.Get<NeoMemberList>("Children").Count);
         }
 
         [Test]
@@ -560,21 +719,11 @@ namespace NeoCompose.Tests
         {
             ProjectData data = BuildPartitionedProjectData();
             data.members["tile-layer-link-tiles-member"].Storage = NeoMemberStorage.Save;
-            data.classes["root-class"].schema["Grid"] = "root-grid-member";
-            data.members["root-grid-member"] = new ClassMember
-            {
-                id = "root-grid-member",
-                projectId = "project-a",
-                name = "Grid",
-                kind = MemberKind.Class,
-                DeclaredClassId = GridClassId,
-            };
-            ((ObjectMemberValue)data.values["root-assets-value"]).value["Grid"] = "town-grid";
+            BindGridToRoot(data);
             var client = NeoTestSaveStack.ClientFromSchema(data);
 
-            // Construction auto-loaded the partition from wrapper binding,
-            // after the constructor's own ownership pass had already run.
-            CollectionAssert.Contains(client.LoadedValuePartitions.ToArray(), WorldPartitionKey);
+            // The load follows the constructor's own ownership pass.
+            client.LoadValuePartition(WorldPartitionKey);
             AssertOwnership(client, "floor-1", NeoValueOwnership.Save);
             AssertOwnership(client, "floor-1-cell", NeoValueOwnership.Save);
             AssertOwnership(client, "background-link", NeoValueOwnership.Asset);
@@ -597,6 +746,54 @@ namespace NeoCompose.Tests
             Assert.IsTrue(client.TryGetValueOwnership(valueId, out var ownership), valueId);
             Assert.AreEqual(expected, ownership, valueId);
         }
+
+        private static void BindGridToRoot(ProjectData data, string gridValueId = "town-grid")
+        {
+            data.classes["root-class"].schema["Grid"] = "root-grid-member";
+            data.members["root-grid-member"] = new ClassMember
+            {
+                id = "root-grid-member",
+                projectId = "project-a",
+                name = "Grid",
+                kind = MemberKind.Class,
+                DeclaredClassId = GridClassId,
+            };
+            ((ObjectMemberValue)data.values["root-assets-value"]).value["Grid"] = gridValueId;
+        }
+
+        private static FunctionWithReturnType FieldGetter(string valueId, string key) => new()
+        {
+            compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
+            parameters = new Variable[0],
+            typeInfo = new UnknownTypeInfo { type = MemberKind.Unknown },
+            instructions = new Instruction[]
+            {
+                new ReturnInstruction
+                {
+                    type = InstructionKind.Return,
+                    pointer = new KeyOfPointer
+                    {
+                        type = PointerKind.KeyOf,
+                        keyOf = new KeyOf
+                        {
+                            pointer = new ReferencePointer { type = PointerKind.Reference, valueId = valueId },
+                            key = new ValuePointer
+                            {
+                                type = PointerKind.Value,
+                                value = new Value
+                                {
+                                    typeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true },
+                                    value = new JValue(key),
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        };
+
+        private static NeoMemberClass GridNode(NeoClient client, string gridValueId) =>
+            new(client, (ClassMember)client.members["area-member"], gridValueId);
 
         private static NeoReadOnlyTileGridPrimitive ResolvePrimitive(NeoClient client)
         {
@@ -621,15 +818,15 @@ namespace NeoCompose.Tests
 
         /// <summary>
         /// A grid whose <c>Children</c> placement subtree ships in
-        /// <c>valuePartitions["world:grid-class"]</c> (keyed on the grid's
-        /// concrete class id): Children list → tile layer link → unordered
+        /// <c>valuePartitions["world:town-grid"]</c> (keyed on the grid's
+        /// value id): Children list → tile layer link → unordered
         /// Tiles list ← one raw tile row carrying Cell. The grid root row
-        /// itself lives in the MAIN partition (unstamped), so its type id — the
-        /// partition key — is resolvable before the placement subtree loads.
+        /// itself lives in the MAIN partition (unstamped).
         /// A class-default tile sample also stays in the main partition.
         /// </summary>
         private static ProjectData BuildPartitionedProjectData(
             bool withUnrelatedPartition = false,
+            bool withCave = false,
             List<string>? reads = null)
         {
             var rootClass = new NeoSchemaClass
@@ -647,6 +844,7 @@ namespace NeoCompose.Tests
                 schema = new Dictionary<string, string>
                 {
                     ["Children"] = "grid-children-member",
+                    ["Title"] = "grid-title-member",
                 },
             };
             var tileClass = new NeoSchemaClass
@@ -727,8 +925,20 @@ namespace NeoCompose.Tests
             var partitions = new Dictionary<string, JToken> { [WorldPartitionKey] = partition };
             if (withUnrelatedPartition)
                 partitions["world:unrelated"] = new JObject();
+            if (withCave)
+            {
+                var cave = new JObject
+                {
+                    ["cave-children"] = PartitionRow("cave-children", null, new JArray("cave-link")),
+                    ["cave-link"] = PartitionRow("cave-link", TileLayerLinkClassId, new JObject { ["Tiles"] = "cave-tiles" }),
+                    ["cave-tiles"] = PartitionRow("cave-tiles", null, new JArray()),
+                };
+                foreach (JProperty row in cave.Properties())
+                    row.Value["mapKey"] = CavePartitionKey;
+                partitions[CavePartitionKey] = cave;
+            }
 
-            return new ProjectData
+            var data = new ProjectData
             {
                 project = new Project
                 {
@@ -751,6 +961,31 @@ namespace NeoCompose.Tests
                         name = "Children",
                         kind = MemberKind.List,
                         entryMemberId = "grid-child-entry-member",
+                        storageKey = "world:$parent",
+                    },
+                    ["grid-title-member"] = new StringMember
+                    {
+                        id = "grid-title-member",
+                        projectId = "project-a",
+                        name = "Title",
+                        kind = MemberKind.String,
+                        Format = NeoStringFormatKind.Plain,
+                    },
+                    ["areas-member"] = new ListMember
+                    {
+                        id = "areas-member",
+                        projectId = "project-a",
+                        name = "Areas",
+                        kind = MemberKind.List,
+                        entryMemberId = "area-member",
+                    },
+                    ["area-member"] = new ClassMember
+                    {
+                        id = "area-member",
+                        projectId = "project-a",
+                        name = "Area",
+                        kind = MemberKind.Class,
+                        DeclaredClassId = GridClassId,
                     },
                     ["grid-child-entry-member"] = new ClassMember
                     {
@@ -789,7 +1024,6 @@ namespace NeoCompose.Tests
                         kind = MemberKind.List,
                         entryMemberId = "tile-layer-link-tile-entry-member",
                         ListKind = NeoListKind.Unordered,
-                        storageKey = WorldPartitionKey,
                     },
                     ["tile-layer-link-tile-entry-member"] = new ClassMember
                     {
@@ -807,8 +1041,7 @@ namespace NeoCompose.Tests
                     ["root-session-value"] = ObjectValue("root-session-value", rootClass.id),
                     // The grid ROOT + its light metadata live in the main
                     // partition (unstamped): only the Children placement subtree
-                    // is partitioned, and the partition key derives from this
-                    // row's classId.
+                    // is partitioned.
                     ["town-grid"] = new ObjectMemberValue
                     {
                         id = "town-grid",
@@ -816,8 +1049,10 @@ namespace NeoCompose.Tests
                         value = new Dictionary<string, string>
                         {
                             ["Children"] = "town-grid-children",
+                            ["Title"] = "town-title",
                         },
                     },
+                    ["town-title"] = new StringMemberValue { id = "town-title", value = "Town" },
                     ["floor-tile"] = ObjectValue("floor-tile", TileClassId),
                 },
                 valuePartitions = NeoTestExport.Partitions(partitions, reads),
@@ -846,7 +1081,22 @@ namespace NeoCompose.Tests
                         TileLayerClassId),
                 },
                 enums = new Dictionary<string, NeoCompose.Runtime.Json.Enum>(),
-            }.WithUserRoot();
+            };
+            if (withCave)
+            {
+                data.values["cave-grid"] = new ObjectMemberValue
+                {
+                    id = "cave-grid",
+                    classId = GridClassId,
+                    value = new Dictionary<string, string> { ["Children"] = "cave-children" },
+                };
+                data.values["areas"] = new ArrayMemberValue
+                {
+                    id = "areas",
+                    value = new[] { "town-grid", "cave-grid" },
+                };
+            }
+            return data.WithUserRoot();
         }
 
         private static InternalRecordRelation ClassRelation(

@@ -473,6 +473,8 @@ namespace NeoCompose.Runtime
             internal string? effectiveId;
             internal NeoValueOwnership effectiveOwnership;
             internal VirtualExpansionNode? parent;
+            /// <summary>This node, or the nearest one above it, whose member starts its own partition. Null in the root's.</summary>
+            internal VirtualExpansionNode? partition;
             internal VirtualExpansionNode? comparerChild;
             internal ObjectMemberValue? independentRoot;
             // Leaves and the two unused child shapes share empty collections.
@@ -505,6 +507,7 @@ namespace NeoCompose.Runtime
                 effectiveId = null;
                 effectiveOwnership = default;
                 parent = null;
+                partition = null;
                 comparerChild = null;
                 independentRoot = null;
                 if (classChildren.Count != 0)
@@ -2638,6 +2641,7 @@ namespace NeoCompose.Runtime
             node.identity = sourceIdentity;
             node.identityScope = scope;
             node.parent = parent;
+            node.partition = PartitionOf(node);
             node.childScope = startsScope
                 ? scope
                 : scope.Child(edge != ReplayEdge.Field, source is null ? null : sourceIdentity, virtualId, path, copiesArgument);
@@ -2950,6 +2954,17 @@ namespace NeoCompose.Runtime
             }
         }
 
+        private static VirtualExpansionNode? PartitionOf(VirtualExpansionNode node) =>
+            node.parent is not null && node.member.storageKey is not null ? node : node.parent?.partition;
+
+        private string? VirtualMapKey(VirtualExpansionNode? partition, ObjectMemberValue instanceRoot) =>
+            partition is null
+                ? instanceRoot.mapKey
+                : ResolveCreatedValueMapKey(
+                    partition.member,
+                    VirtualMapKey(partition.parent!.partition, instanceRoot),
+                    partition.parent.effectiveId ?? partition.parent.virtualId);
+
         private MemberValue RewriteVirtualRow(
             VirtualExpansionNode node,
             ObjectMemberValue instanceRoot)
@@ -2974,7 +2989,7 @@ namespace NeoCompose.Runtime
             clone.id = node.virtualId;
             clone.createdAt = instanceRoot.createdAt;
             clone.updatedAt = instanceRoot.updatedAt;
-            clone.mapKey = instanceRoot.mapKey;
+            clone.mapKey = VirtualMapKey(node.partition, instanceRoot);
             if (node.comparerChild is { } comparer)
                 clone.comparer!.valueId = comparer.virtualId;
             if (node.parent?.payloadMember is ListMember parentList

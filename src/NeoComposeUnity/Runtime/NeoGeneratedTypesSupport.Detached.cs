@@ -388,7 +388,7 @@ namespace NeoCompose.Runtime
                         value = new NeoVector3Value { x = point.x, y = point.y, z = point.z },
                         createdAt = now,
                         updatedAt = positionUpdated,
-                        mapKey = client.ResolveCreatedValueMapKey(schema.membersBySchemaKey["Position"], placed.mapKey, placed.classId),
+                        mapKey = client.ResolveCreatedValueMapKey(schema.membersBySchemaKey["Position"], placed.mapKey, placed.id),
                     };
                     client.InstallPrivate(NeoValueOwnership.Save, position, departed);
                     Record(placed, "Position", position.id);
@@ -438,7 +438,7 @@ namespace NeoCompose.Runtime
                         if (local == null)
                             scalar = null;
                     }
-                    child.mapKey = client.ResolveCreatedValueMapKey(field.member, placed.mapKey, placed.classId);
+                    child.mapKey = client.ResolveCreatedValueMapKey(field.member, placed.mapKey, placed.id);
                     var store = client.ChildOwnership(field.member, NeoValueOwnership.Save);
                     if (child is ObjectMemberValue nestedRoot)
                     {
@@ -510,7 +510,7 @@ namespace NeoCompose.Runtime
                 // resolved fields of an independent clone. Stamp them in place.
                 ArrayMemberValue container = list.value!;
                 root.containerId = container.id;
-                root.mapKey = client.AdoptedMapKey(plan, list.EntryMember, container);
+                root.mapKey = client.AdoptedMapKey(list.EntryMember, container);
                 foreach (MemberValue row in staging.rows)
                     staging.byId.Add(row.id, row);
                 bool hasPosition = root.value!.TryGetValue("Position", out var positionId);
@@ -546,7 +546,7 @@ namespace NeoCompose.Runtime
                             position.value = new NeoVector3Value { x = cell.x, y = cell.y, z = position.value?.z ?? 0 };
                             position.updatedAt = staging.now;
                         }
-                        child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.classId);
+                        child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.id);
                         if (child is ObjectMemberValue { value: not null, classId: string id } nested)
                             StageFields(nested, ResolveRuntimeClassPlan(client, id), store);
                         plan.StagePlacementRow(store, child);

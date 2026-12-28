@@ -102,7 +102,8 @@ namespace NeoCompose.Runtime
         private List<string>? reboundKeys;
         // Whether a function or getter child is still unbound.
         private bool callablesDeferred;
-        // Whether a stored child is still unbound; only a node that binds on read defers one.
+        // Whether a stored child is still unbound: any child of a node that
+        // binds on read, or one whose partition isn't loaded.
         private bool storedDeferred;
         private bool bindsOnRead;
         // Whether this node belongs to the candidate replay it was built in.
@@ -468,6 +469,7 @@ namespace NeoCompose.Runtime
         {
             if (!BeginDisposeChildren())
                 return;
+            client.UnwatchValuePartitions(this);
             if (ReferenceEquals(children, NoChildren))
             {
                 for (int i = 0; i < childSlotCount; i++)
@@ -593,6 +595,8 @@ namespace NeoCompose.Runtime
                 || !(IsCallable(declared) ? callablesDeferred : storedDeferred)
                 || !HasChild(entry))
                 return null;
+            if (LoadPartition(entry) && childMembers.TryGetValue(key, out NeoMember? bound))
+                return bound;
             int before = childSlotCount;
             BindChild(entry, NoChildren, valueId, recordRebound: false, OutlivesCandidate, key);
             if (ReferenceEquals(children, NoChildren))
@@ -605,8 +609,39 @@ namespace NeoCompose.Runtime
         {
             if (callablesDeferred)
                 BindDeferred(callables: true);
-            if (storedDeferred)
-                BindDeferred(callables: false);
+            if (!storedDeferred)
+                return;
+            IList<MergedSchemaEntry> schema = mergedSchema;
+            for (int entryIndex = 0; entryIndex < schema.Count; entryIndex++)
+                if (HasChild(schema[entryIndex]))
+                    LoadPartition(schema[entryIndex]);
+            BindDeferred(callables: false);
+        }
+
+        // Reading a field that starts a partition loads it. A node that binds
+        // eagerly then binds the field while hearing of the load.
+        private bool LoadPartition(MergedSchemaEntry entry)
+        {
+            if (entry.member!.storageKey is null || valueId is not { } ownerId)
+                return false;
+            client.EnsureMemberPartitionLoaded(entry.member, ownerId);
+            return true;
+        }
+
+        internal override void HandleValuePartitionChanged(HashSet<string> rowIds, HashSet<string> containerIds)
+        {
+            IList<MergedSchemaEntry> schema = mergedSchema;
+            for (int entryIndex = 0; entryIndex < schema.Count; entryIndex++)
+            {
+                MergedSchemaEntry entry = schema[entryIndex];
+                if (entry.member?.storageKey is not null
+                    && value?.StoredFieldId(entry.schemaKey) is { } childValueId
+                    && rowIds.Contains(childValueId))
+                {
+                    ReinitializeChildren();
+                    return;
+                }
+            }
         }
 
         private void BindDeferred(bool callables)
@@ -667,10 +702,21 @@ namespace NeoCompose.Runtime
             bool recordRebound,
             bool committed, string? accessKey = null)
         {
+            if (entry.member!.storageKey is not null && resolvedValueId is not null)
+            {
+                // The field's own wrapper goes with its partition, so this
+                // node binds it again once the partition returns.
+                client.WatchValuePartitions(this);
+                if (client.AwaitedPartition(entry.member, resolvedValueId) is not null)
+                {
+                    storedDeferred = true;
+                    return;
+                }
+            }
             Member childMember;
             try
             {
-                childMember = SubstituteChildMember(entry.member!);
+                childMember = SubstituteChildMember(entry.member);
             }
             catch (NeoOpenTypeArgumentException)
             {
@@ -1328,7 +1374,7 @@ namespace NeoCompose.Runtime
                         return;
                     }
                     ObjectMemberValue record = EnsureWritableObject(plan, nowIso);
-                    client.RestampAdoptedValue(plan, childOwnership, importedValueId, childMember, record, schemaClass.id);
+                    client.RestampAdoptedValue(plan, childOwnership, importedValueId, childMember, record);
                     record.value![key] = importedValueId;
                     record.updatedAt = nowIso;
                     plan.Set(ownership, record);
@@ -1440,14 +1486,14 @@ namespace NeoCompose.Runtime
                 newValueRow.mapKey = client.ResolveCreatedValueMapKey(
                     childMember,
                     value?.mapKey,
-                    value?.classId);
+                    value?.id);
                 client.StageWritablePayloadRows(plan, childOwnership, setValue?.value);
                 plan.Set(childOwnership, newValueRow);
             }
 
             ObjectMemberValue keyedRecord = EnsureWritableObject(plan, nowIso);
             if (setValue?.isValueReference == true)
-                client.RestampAdoptedValue(plan, childOwnership, newValueId, childMember, keyedRecord, schemaClass.id);
+                client.RestampAdoptedValue(plan, childOwnership, newValueId, childMember, keyedRecord);
             keyedRecord.value![key] = newValueId;
             keyedRecord.updatedAt = nowIso;
             plan.Set(ownership, keyedRecord);

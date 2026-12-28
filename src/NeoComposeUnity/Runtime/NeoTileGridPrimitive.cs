@@ -1056,10 +1056,8 @@ namespace NeoCompose.Runtime
         private readonly IReadOnlyDictionary<Type, string> classIdsByType;
         protected readonly string bindingInstanceId = Guid.NewGuid().ToString("N");
         private NeoTileGridLookupCache? lookupCache;
-        // The grid row's node, and the class and partition epoch the last
-        // ensure saw; while neither moves the partition stays as ensured.
-        private NeoValueNode? gridNode;
-        private string? ensuredGridClassId;
+        // The partition epoch the last ensure saw. While it stands, the
+        // grid's partition stays as ensured.
         private int ensuredPartitionEpoch = -1;
 
         private static readonly string[] ChildrenKeyCandidates = { "Children" };
@@ -1087,11 +1085,6 @@ namespace NeoCompose.Runtime
             client.RegisterGeneratedClassFactories(
                 this.readOnlyFactories,
                 this.writableFactories);
-            // Storage partitions (spec §6): resolving a grid primitive IS the
-            // content-access path — lazily merge the grid's
-            // `world:<gridClassId>` placement partition (no-op for grids
-            // authored in the main partition).
-            client.EnsureWorldPartitionLoaded(gridValueId);
         }
 
         public void RegisterScriptContent(INeoTileGridContent content) => client.ScriptGridQueries.RegisterContent(content, GridValueId);
@@ -1110,21 +1103,23 @@ namespace NeoCompose.Runtime
         {
             get
             {
-                // Covers explicit UnloadValuePartition-then-reaccess: the
-                // primitive outlives the unload, so an indexed query
-                // re-ensures the world partition once the grid's class or
-                // the loaded partitions move.
-                string? gridClassId = client.ReadValue(GridValueId, ref gridNode)?.classId;
-                if (gridClassId is null
-                    || !ReferenceEquals(gridClassId, ensuredGridClassId)
-                    || client.ValuePartitionEpoch != ensuredPartitionEpoch)
-                {
-                    client.EnsureWorldPartitionLoaded(GridValueId);
-                    ensuredGridClassId = gridClassId;
-                    ensuredPartitionEpoch = client.ValuePartitionEpoch;
-                }
+                EnsureContentLoaded();
                 return lookupCache ??= client.GetGridLookupCache(GridValueId);
             }
+        }
+
+        /// <summary>
+        /// Loads this grid's partition before its placements are read. A
+        /// primitive reads none until queried, and outlives an explicit
+        /// unload, so each query asks again once the partitions change.
+        /// </summary>
+        private void EnsureContentLoaded()
+        {
+            if (client.ValuePartitionEpoch == ensuredPartitionEpoch)
+                return;
+            if (client.IsWorldPartitionUnloaded(GridValueId))
+                client.LoadValuePartition(NeoClient.MakeWorldPartitionKey(GridValueId));
+            ensuredPartitionEpoch = client.ValuePartitionEpoch;
         }
 
         public IDisposable OnChanged(Action<NeoTileGridChangedArgs> handler)
@@ -1509,7 +1504,7 @@ namespace NeoCompose.Runtime
                 if (cache.Lifecycle is null && target.CurrentObjects is { } list &&
                     list.IsUnordered && list.value is { value.Length: 0 } links &&
                     client.ChildOwnership(list.EntryMember, list.ownership) == list.ownership &&
-                    ensuredGridClassId is { } gridClass && target.Admits(client, gridClass, local.plan.classId) &&
+                    client.ResolveValueRow(GridValueId)?.classId is { } gridClass && target.Admits(client, gridClass, local.plan.classId) &&
                     client.PlaceInline(cache, layerId, list, links, local, cell, aliasContext))
                     return NeoPlacementOutcome.Success();
             }

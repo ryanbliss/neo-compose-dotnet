@@ -6478,7 +6478,7 @@
       "system": {
         "kind": "worldAuthoring"
       },
-      "storageKey": "world:$parentClass",
+      "storageKey": "world:$parent",
       "entryMemberId": "system_c86da069-7ef9-5693-a54b-5c331755fde9",
       "requirement": 1
     },
@@ -19828,21 +19828,23 @@
     }
   },
   "valuePartitions": {
-    "world:b44d80a9-7760-4919-8844-0cb71d08b788": {
+    "world:8f96912d-5bbb-428c-84eb-8932ef588161": {
       "d06f4c0f-aa3e-43bd-9b54-8e8bef3b69a5": {
         "id": "d06f4c0f-aa3e-43bd-9b54-8e8bef3b69a5",
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
         "memberId": "system_98578ba3-a70e-4397-9283-996a898d44c8",
-        "mapKey": "world:b44d80a9-7760-4919-8844-0cb71d08b788",
+        "mapKey": "world:8f96912d-5bbb-428c-84eb-8932ef588161",
         "value": [],
         "createdAt": 0,
         "updatedAt": 0
-      },
+      }
+    },
+    "world:1973438e-a5ee-4150-9598-9a7bde65b702": {
       "db8e1d56-984f-4472-983f-d0ef9c16529e": {
         "id": "db8e1d56-984f-4472-983f-d0ef9c16529e",
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
         "memberId": "system_98578ba3-a70e-4397-9283-996a898d44c8",
-        "mapKey": "world:b44d80a9-7760-4919-8844-0cb71d08b788",
+        "mapKey": "world:1973438e-a5ee-4150-9598-9a7bde65b702",
         "value": [],
         "createdAt": 0,
         "updatedAt": 0

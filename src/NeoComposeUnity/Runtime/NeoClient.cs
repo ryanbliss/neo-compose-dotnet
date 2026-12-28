@@ -2315,14 +2315,14 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Resolves the partition stamp for a newly created value at one
-        /// schema placement boundary. <c>$parentClass</c> uses the concrete
-        /// runtime class of the placement parent; static members pass their
-        /// declaring class as that parent.
+        /// schema placement boundary. <c>$parent</c> is the id of whatever
+        /// owns the member: the placement parent's value, or the declaring
+        /// class of a static member.
         /// </summary>
         internal string? ResolveCreatedValueMapKey(
             Member member,
             string? parentMapKey,
-            string? parentClassId)
+            string? parentId)
         {
             if (member.extendsMemberId is null
                 && member.storageKey is null)
@@ -2334,15 +2334,15 @@ namespace NeoCompose.Runtime
                 return NormalizeMapKey(parentMapKey);
             if (declaration == "main")
                 return null;
-            const string parentClassToken = "$parentClass";
-            if (declaration.Contains(parentClassToken))
+            const string parentToken = "$parent";
+            if (declaration.Contains(parentToken))
             {
-                if (string.IsNullOrEmpty(parentClassId))
+                if (string.IsNullOrEmpty(parentId))
                 {
                     throw new System.InvalidOperationException(
-                        $"Storage key '{declaration}' on member '{member.name}' references {parentClassToken}, but its placement parent has no runtime classId.");
+                        $"Storage key '{declaration}' on member '{member.name}' references {parentToken}, but the member has no placement parent.");
                 }
-                declaration = declaration.Replace(parentClassToken, parentClassId);
+                declaration = declaration.Replace(parentToken, parentId);
             }
             return NormalizeMapKey(declaration);
         }
@@ -2381,7 +2381,7 @@ namespace NeoCompose.Runtime
             return ResolveCreatedValueMapKey(
                 member,
                 parentMapKey: null,
-                parentClassId: placement.ownerClass.id);
+                parentId: placement.ownerClass.id);
         }
 
         private static string NormalizeStorageKey(string? declaration)
@@ -4038,10 +4038,10 @@ namespace NeoCompose.Runtime
         // Import/adoption establishes ownership first. Partition stamps describe
         // placement, so a detached graph inherits its new slot's partition.
         internal void RestampAdoptedValue(NeoWritePlan plan, NeoValueOwnership ownership,
-            string valueId, Member member, MemberValue parent, string? parentClassId = null,
+            string valueId, Member member, MemberValue parent,
             NeoScript.NeoScriptAllocationTracker? allocations = null)
         {
-            string? mapKey = AdoptedMapKey(plan, member, parent, parentClassId);
+            string? mapKey = AdoptedMapKey(member, parent);
             // Assignment can adopt a fresh constructor graph just as a constructor
             // argument can. Its descendants already have their inherited stamps.
             if (ownership == NeoValueOwnership.Session && allocations is not null
@@ -4051,19 +4051,8 @@ namespace NeoCompose.Runtime
             RestampAdoptedGraph(plan, ownership, valueId, member, mapKey, new());
         }
 
-        internal string? AdoptedMapKey(NeoWritePlan plan, Member member, MemberValue parent, string? parentClassId = null)
-        {
-            if (member.extendsMemberId is null && member.storageKey is null)
-                return NormalizeMapKey(parent.mapKey);
-            parentClassId ??= parent.classId;
-            if (parentClassId is null)
-            {
-                using var candidate = ReadCandidate(plan);
-                if (TryInferMemberForValueId(parent.id, out Member? slot) && slot is ClassMember parentMember)
-                    parentClassId = parentMember.DeclaredClassId;
-            }
-            return ResolveCreatedValueMapKey(member, parent.mapKey, parentClassId);
-        }
+        internal string? AdoptedMapKey(Member member, MemberValue parent) =>
+            ResolveCreatedValueMapKey(member, parent.mapKey, parent.id);
 
         internal void RestampAdoptedGraph(NeoWritePlan plan, NeoValueOwnership ownership,
             string valueId, Member member, string? mapKey, HashSet<string> visited, string? containerId = null)
@@ -4099,13 +4088,11 @@ namespace NeoCompose.Runtime
                 stamps.Add((ownership, stamped));
                 row = stamped;
             }
-            string? parentClassId = member is ClassMember classMember
-                ? classMember.RowClassId(row.classId) : row.classId;
             foreach (var child in EnumerateOwnedChildLinks(row, member))
             {
                 if (child.member is not null && AdoptsPartitionChild(plan, ownership, child.valueId, child.member))
                     CollectAdoptedPartitions(plan, ownership, child.valueId, child.member,
-                        ResolveCreatedValueMapKey(child.member, mapKey, parentClassId), visited, stamps);
+                        ResolveCreatedValueMapKey(child.member, mapKey, valueId), visited, stamps);
             }
             if (member is ListMember list && IsUnorderedList(list)
                 && TryResolveCollectionEntryMember(list, row) is Member entry
@@ -4116,7 +4103,7 @@ namespace NeoCompose.Runtime
                 foreach (string id in entries)
                     if (AdoptsPartitionChild(plan, ownership, id, entry) && plan.Resolve(ownership, id)?.containerId == valueId)
                         CollectAdoptedPartitions(plan, ownership, id, entry,
-                            ResolveCreatedValueMapKey(entry, mapKey, parentClassId), visited, stamps);
+                            ResolveCreatedValueMapKey(entry, mapKey, valueId), visited, stamps);
             }
         }
 
@@ -4464,7 +4451,7 @@ namespace NeoCompose.Runtime
                 if (checkedPlacement && unorderedSlot is { } slot)
                 {
                     containerId = slot.parent.id;
-                    mapKey = AdoptedMapKey(plan, slot.member, slot.parent);
+                    mapKey = AdoptedMapKey(slot.member, slot.parent);
                     sourceMember = slot.member;
                 }
                 movedValueIds = new HashSet<string>(System.StringComparer.Ordinal);
@@ -4906,6 +4893,7 @@ namespace NeoCompose.Runtime
                 string freshId = ClonedGraphId(sourceOwnership, sourceRow, sourceMember, copies);
                 MemberValue clone = FreshCopy(sourceRow, freshId, clonedContainerId);
                 copies.Values.Add((sourceOwnership, sourceValueId), (clone.id, sourceMember));
+                clone.mapKey = copies.CopiedMapKey(sourceRow.mapKey);
                 // P127 §12.1: a copied row reads its type from the copy of the
                 // row its source named, which the walk above it already made.
                 if (clone.typeSource is { ValueId: { } origin } sourced
@@ -4948,6 +4936,7 @@ namespace NeoCompose.Runtime
                             {
                                 Member? childMember =
                                     TryResolveOwnedChildMember(sourceRow, sourceMember, pair.Key);
+                                EnsureClonedPartitionLoaded(plan, childMember, sourceValueId);
                                 // Authored Immutable values stay shared. Resolved
                                 // per-instance defaults are copied into the virtual
                                 // cache, never into writable storage.
@@ -5109,6 +5098,20 @@ namespace NeoCompose.Runtime
             {
                 path.Remove(sourceValueId);
             }
+        }
+
+        /// <summary>
+        /// A copy reads every row its source owns, including those in a
+        /// partition nothing has read yet. Loading writes no row the plan holds.
+        /// </summary>
+        private void EnsureClonedPartitionLoaded(NeoWritePlan plan, Member? member, string sourceValueId)
+        {
+            if (member?.storageKey is null)
+                return;
+            bool current = plan.BaseRevision >= foreignWriteRevision;
+            EnsureMemberPartitionLoaded(member, sourceValueId);
+            if (current)
+                plan.Rebase();
         }
 
         internal IEnumerable<string> EnumerateContainerMemberValueIds(
@@ -5979,10 +5982,6 @@ namespace NeoCompose.Runtime
                 plan.RemoveTransferredLeaf(valueId);
                 return;
             }
-            // A null interface entry has no instance class or fields to partition.
-            string? parentClassId = sourceMember is ClassMember field && row is not ObjectMemberValue { HasPayload: false }
-                ? field.RowClassId(row.classId)
-                : row.classId;
             foreach (var child in EnumerateOwnedChildLinks(row, sourceMember))
             {
                 // Inherited children follow the adopted root. Explicit Session
@@ -5998,7 +5997,7 @@ namespace NeoCompose.Runtime
                     child.valueId,
                     visited, ref localRows,
                     child.member, placementRoot, child.member is null ? null : containerId,
-                    containerId is null || child.member is null ? null : ResolveCreatedValueMapKey(child.member, mapKey, parentClassId));
+                    containerId is null || child.member is null ? null : ResolveCreatedValueMapKey(child.member, mapKey, valueId));
             }
             if (sourceMember is ListMember list && IsUnorderedList(list)
                 && TryResolveCollectionEntryMember(list, row) is Member entry
@@ -6008,7 +6007,7 @@ namespace NeoCompose.Runtime
                 entries.UnionWith(plan.ContainerCandidates(valueId));
                 foreach (string id in entries)
                     PromoteValueGraph(plan, sourceOwnership, targetOwnership, id, visited, ref localRows, entry, placementRoot, containerId,
-                        containerId is null ? null : ResolveCreatedValueMapKey(entry, mapKey, parentClassId));
+                        containerId is null ? null : ResolveCreatedValueMapKey(entry, mapKey, valueId));
             }
             if (WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, valueId) is { } overlays)
                 foreach (var (overlayId, overlayMember) in overlays)
@@ -6180,6 +6179,7 @@ namespace NeoCompose.Runtime
                             string key = keyMember is null ? pair.Key
                                 : CloneValueGraphToOwnership(plan, targetOwnership, pair.Key, remappedIds, keyMember);
                             Member? childMember = TryResolveOwnedChildMember(sourceRow, sourceMember, pair.Key);
+                            EnsureClonedPartitionLoaded(plan, childMember, sourceValueId);
                             remapped[key] = childMember is not null && plan.TryGet(pair.Value, out MemberValue? _)
                                 ? CloneValueGraphToOwnership(plan, targetOwnership, pair.Value, remappedIds, childMember)
                                 : pair.Value;
@@ -6891,6 +6891,9 @@ namespace NeoCompose.Runtime
             string? childId = ClassChildValueId(row, schemaKey);
             if (childId is null)
                 return null;
+            if (OpensPartition(schemaKey) && row.classId is { } classId
+                && ResolveInstanceSurfaceMember(classId, schemaKey)?.member is { } member)
+                EnsureMemberPartitionLoaded(member, row.id);
             if (ownership == NeoValueOwnership.Session)
                 return TryGetWritableShadowSource(NeoValueOwnership.Session, childId, out MemberValue? shadowSource) ? shadowSource : null;
             if (ownership is NeoValueOwnership scope)
@@ -8558,16 +8561,13 @@ namespace NeoCompose.Runtime
         // into the ONE authored dictionary (in-memory stays a single map per
         // ownership); unloading removes exactly those rows again.
         //
-        // A world grid keys its partition on its CONCRETE grid type id —
-        // `world:<gridClassId>` — and the partition covers ONLY the grid's
-        // `Children` placement subtree. The grid root row and its light
-        // metadata (CellSize, PixelsPerUnit, DisplayName, and the palette
-        // reference lookups Tiles/TileLayers/Objects/ObjectLayers) stay in
-        // the main partition, so worlds are enumerable and nameable without
-        // loading heavy placement content. Two grid instances of the same
-        // concrete leaf type co-load one partition — still correct, value
-        // rows carry unique ids. The partition is auto-loaded lazily by the
-        // tile grid primitive's content-resolution path.
+        // Each world grid has its own partition, `world:<gridValueId>`, which
+        // covers ONLY the grid's `Children` placement subtree. The grid root
+        // row and its light metadata (CellSize, PixelsPerUnit, DisplayName,
+        // and the palette reference lookups Tiles/TileLayers/Objects/
+        // ObjectLayers) stay in the main partition, so worlds are enumerable
+        // and nameable without loading heavy placement content. The first
+        // read of a grid's `Children` loads its partition.
         //
         // Partition subtrees are asset content by contract (Save/Session
         // storage overrides force the "main" partition on the web side), so
@@ -8587,20 +8587,24 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal event System.Action<string>? OnValuePartitionChanged;
 
-        // Every live List wrapper rebuilds its children on a partition change.
-        // A set, not the event: each wrapper joining a multicast delegate
-        // copied the whole invocation list, O(lists) per wrapper.
-        private readonly HashSet<NeoMemberList> partitionWatchingLists = new();
+        // Every live List wrapper, and every class wrapper holding a field
+        // that starts a partition. A set, not the event: each wrapper joining
+        // a multicast delegate copied the whole invocation list, O(lists) per
+        // wrapper.
+        private readonly HashSet<NeoMember> partitionWatchers = new();
 
-        internal void WatchValuePartitions(NeoMemberList list) => partitionWatchingLists.Add(list);
+        internal void WatchValuePartitions(NeoMember node) => partitionWatchers.Add(node);
 
-        internal void UnwatchValuePartitions(NeoMemberList list) => partitionWatchingLists.Remove(list);
+        internal void UnwatchValuePartitions(NeoMember node) => partitionWatchers.Remove(node);
 
-        private void RaiseValuePartitionChanged(string mapKey)
+        /// <param name="rowIds">The rows that joined or left the authored values.</param>
+        /// <param name="containerIds">The unordered lists those rows belong to.</param>
+        private void RaiseValuePartitionChanged(string mapKey, HashSet<string> rowIds, HashSet<string> containerIds)
         {
             OnValuePartitionChanged?.Invoke(mapKey);
-            foreach (NeoMemberList list in NeoCollections.Snapshot(partitionWatchingLists))
-                list.HandleValuePartitionChanged();
+            foreach (NeoMember node in NeoCollections.Snapshot(partitionWatchers))
+                if (!node.isDisposed)
+                    node.HandleValuePartitionChanged(rowIds, containerIds);
         }
 
         /// <summary>True when the partition's rows are currently loaded.</summary>
@@ -8610,54 +8614,58 @@ namespace NeoCompose.Runtime
         /// <summary>True when the export ships a partition under <paramref name="mapKey"/>.</summary>
         internal bool HasValuePartition(string mapKey) => data.valuePartitions.Contains(mapKey);
 
-        /// <summary>True when a grid or its authored placement partition is absent, without loading it.</summary>
+        /// <summary>True when a grid's placement partition ships but isn't loaded.</summary>
         internal bool IsWorldPartitionUnloaded(string gridValueId)
         {
-            string? classId = ResolveValueRow(gridValueId)?.classId;
-            if (classId is null)
-                return true;
-            string key = MakeWorldPartitionKey(classId);
+            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count)
+                return false;
+            string key = MakeWorldPartitionKey(gridValueId);
             return HasValuePartition(key) && !IsValuePartitionLoaded(key);
         }
 
         /// <summary>
-        /// Auto-load hook for the tile grid resolution path: loads the grid's
-        /// <c>world:&lt;gridClassId&gt;</c> placement partition when the export
-        /// ships one and it isn't loaded yet. The grid root row lives in the
-        /// main partition, so its concrete class id — the partition key — is
-        /// resolvable before the placement subtree loads. No-op when the bound
-        /// value id resolves no row yet (a deep placement node binding before
-        /// its own partition is merged), carries no class id, or names a grid
-        /// whose content is authored in the main partition, so the public
-        /// GetTile/etc. surface works unchanged either way.
+        /// Loads the partition <paramref name="member"/>'s value under
+        /// <paramref name="ownerId"/> starts, before that value is read.
+        /// Does nothing for a member that shares its owner's partition, or
+        /// when the export ships none under its key: a grid created at
+        /// runtime, or one authored in the main partition.
         /// </summary>
-        internal void EnsureWorldPartitionLoaded(string gridValueId)
+        internal void EnsureMemberPartitionLoaded(Member member, string ownerId)
         {
-            // Every node construction asks; with no partition left to load, no row needs resolving.
-            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count)
-                return;
-            string? gridClassId = ResolveValueRow(gridValueId)?.classId;
-            if (string.IsNullOrEmpty(gridClassId))
-                return;
-            if (!worldPartitionKeys.TryGetValue(gridClassId!, out string? mapKey))
-            {
-                mapKey = MakeWorldPartitionKey(gridClassId!);
-                if (!HasValuePartition(mapKey))
-                    mapKey = null;
-                worldPartitionKeys.Add(gridClassId!, mapKey);
-            }
-            if (mapKey is null || loadedPartitionRowIds.ContainsKey(mapKey))
-                return;
-            LoadValuePartition(mapKey);
+            if (AwaitedPartition(member, ownerId) is { } mapKey)
+                LoadValuePartition(mapKey);
         }
 
-        // Every wrapper construction asks; the shipped partitions never change,
-        // so each class id resolves its key (or null: no partition) once.
-        private readonly Dictionary<string, string?> worldPartitionKeys = new();
+        /// <summary>The shipped partition <paramref name="member"/>'s value starts, while it isn't loaded.</summary>
+        internal string? AwaitedPartition(Member member, string ownerId)
+        {
+            if (member.storageKey is null || loadedPartitionRowIds.Count >= data.valuePartitions.Count)
+                return null;
+            string? mapKey = ResolveCreatedValueMapKey(member, parentMapKey: null, ownerId);
+            return mapKey is not null && HasValuePartition(mapKey) && !IsValuePartitionLoaded(mapKey) ? mapKey : null;
+        }
 
-        /// <summary>The partition key a world grid's placement subtree is
-        /// stamped with — derived from the grid's concrete class id.</summary>
-        public static string MakeWorldPartitionKey(string gridClassId) => $"world:{gridClassId}";
+        /// <summary>Whether any class member stored at <paramref name="schemaKey"/> starts its own partition.</summary>
+        private bool OpensPartition(string schemaKey)
+        {
+            if (loadedPartitionRowIds.Count >= data.valuePartitions.Count)
+                return false;
+            if (partitionSchemaKeys is null)
+            {
+                partitionSchemaKeys = new HashSet<string>();
+                foreach (NeoSchemaClass owner in data.classes.Values)
+                    foreach (var entry in owner.schema)
+                        if (data.members.TryGetValue(entry.Value, out Member? member) && member.storageKey is not null)
+                            partitionSchemaKeys.Add(entry.Key);
+            }
+            return partitionSchemaKeys.Contains(schemaKey);
+        }
+
+        // The schema never changes under a client, so its keys are found once.
+        private HashSet<string>? partitionSchemaKeys;
+
+        /// <summary>The partition key a world grid's placement subtree is stamped with.</summary>
+        public static string MakeWorldPartitionKey(string gridValueId) => $"world:{gridValueId}";
 
         /// <summary>
         /// Merges the partition's typed rows into the authored values map,
@@ -8714,6 +8722,7 @@ namespace NeoCompose.Runtime
             authoredValueInferenceIndex = null;
             authoredClassOwnedRoots = null;
             InvalidateGetterMemo();
+            var containerIds = new HashSet<string>();
             foreach (MemberValue row in rows.Values)
             {
                 data.values[row.id] = row;
@@ -8729,6 +8738,7 @@ namespace NeoCompose.Runtime
                 InvalidateListenerOwner(NeoValueOwnership.Session, row.id);
                 if (!string.IsNullOrEmpty(row.containerId))
                 {
+                    containerIds.Add(row.containerId!);
                     AddMembership(
                         authoredEntriesByContainer, authoredContainerByRow, row.id, row.containerId!);
                 }
@@ -8767,7 +8777,7 @@ namespace NeoCompose.Runtime
                 throw new NeoSaveValueRefusedException(NeoSaveFormat.P127Revision, $"{refusal.Message} Value partition '{mapKey}' was not loaded.");
             }
             InvalidateSharedEvaluationContext();
-            RaiseValuePartitionChanged(mapKey);
+            RaiseValuePartitionChanged(mapKey, partition.RowIds, containerIds);
         }
 
         /// <summary>
@@ -8817,6 +8827,7 @@ namespace NeoCompose.Runtime
             var departing = new HashSet<string>(rowIds);
             departing.UnionWith(virtualRowIds);
             DisposeWrappersTouchingRows(departing);
+            var containerIds = new HashSet<string>();
             foreach (var rowId in rowIds)
             {
                 if (data.values.TryGetValue(rowId, out var unloaded))
@@ -8827,6 +8838,7 @@ namespace NeoCompose.Runtime
                     {
                         members.Remove(rowId);
                     }
+                    containerIds.Add(containerId);
                     ChangeMembership(containerId, rowId);
                     authoredContainerByRow.Remove(rowId);
                 }
@@ -8851,7 +8863,7 @@ namespace NeoCompose.Runtime
                 BuildAuthoredOwnershipMap();
             InvalidateSharedEvaluationContext();
             if (!rollback)
-                RaiseValuePartitionChanged(mapKey);
+                RaiseValuePartitionChanged(mapKey, rowIds, containerIds);
         }
 
         private IEnumerable<string> AvailableValuePartitionKeys() => data.valuePartitions.Keys;

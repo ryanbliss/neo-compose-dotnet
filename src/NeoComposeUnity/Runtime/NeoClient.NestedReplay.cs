@@ -304,7 +304,7 @@ namespace NeoCompose.Runtime
                 // The constructor alone leaves a constant to its shared
                 // declaration value, so only the call site's write stores it.
                 graph.EnsureClassChildren(boundary.Fields.Count);
-                graph.classChildren[pair.Key] = new VirtualExpansionNode
+                var added = new VirtualExpansionNode
                 {
                     row = field.Row,
                     member = field.Member,
@@ -313,6 +313,8 @@ namespace NeoCompose.Runtime
                     virtualId = boundary.Ids[field.Path],
                     parent = graph,
                 };
+                added.partition = PartitionOf(added);
+                graph.classChildren[pair.Key] = added;
             }
         }
 

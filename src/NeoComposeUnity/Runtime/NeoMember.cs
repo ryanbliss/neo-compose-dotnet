@@ -274,18 +274,16 @@ namespace NeoCompose.Runtime
             this.member = member;
             this.overrideValueId = overrideValueId;
             this.ownership = ownership;
-            // Storage partitions (spec §6): binding a node to a world grid's
-            // value id IS content access — lazily merge the grid's
-            // `world:<gridClassId>` placement partition before subclasses
-            // resolve the row. The bound row (the grid root, in main) yields
-            // the type id the key is derived from; a no-op for non-grid value
-            // ids (their type id keys no shipped partition) and for deep
-            // placement ids that resolve no row until their partition loads.
-            string? boundValueId = overrideValueId ?? member.valueId;
-            if (boundValueId is not null)
-            {
-                client.EnsureWorldPartitionLoaded(boundValueId);
-            }
+        }
+
+        /// <summary>
+        /// A storage partition loaded or unloaded. Only a node registered
+        /// through <see cref="NeoClient.WatchValuePartitions"/> hears it.
+        /// </summary>
+        /// <param name="rowIds">The rows that joined or left the authored values.</param>
+        /// <param name="containerIds">The unordered lists those rows belong to.</param>
+        internal virtual void HandleValuePartitionChanged(HashSet<string> rowIds, HashSet<string> containerIds)
+        {
         }
 
         /// <summary>

@@ -517,7 +517,7 @@ namespace NeoCompose.Runtime
             using var liveRows = client.ReadLiveRows();
             if (binding is not null && departedPlacements.TryGetValue(receiverId, out var departed)
                 && ReferenceEquals(binding, departed)
-                && (client.IsDeparted(binding.grid) || client.IsWorldPartitionUnloaded(binding.grid)))
+                && (client.IsDeparted(binding.grid) || client.ResolveValueRow(binding.grid) is null || client.IsWorldPartitionUnloaded(binding.grid)))
             {
                 // Accessing the primitive here could reload an unloaded partition
                 // or resolve a replacement grid with the same id.

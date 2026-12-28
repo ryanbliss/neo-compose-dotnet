@@ -57,7 +57,7 @@ namespace HelloWorld.Assets.Tests
         // UUIDv5 for the authored link root and the Objects declaration path.
         private const string ObjectLayerLinkObjectsValueId = "9342c926-b84f-554f-b42f-56e17c68632a";
         private const string ObjectLayerLinkTargetClassId = "neo-tile-grid-record-relations-v1-class-d1b21a408630eedaf664ccf5720d874f";
-        private const string OldConsoleWorldPartitionKey = "world:b44d80a9-7760-4919-8844-0cb71d08b788";
+        private const string OldConsoleWorldPartitionKey = "world:8f96912d-5bbb-428c-84eb-8932ef588161";
         private static readonly string[] OldConsoleLandingDialogueIds =
         {
             "2a49e84a-ab1f-4468-a9a3-f29796cbf086",
