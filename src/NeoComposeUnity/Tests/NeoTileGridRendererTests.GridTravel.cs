@@ -1,0 +1,352 @@
+// Copyright (c) Ryan Bliss and contributors. All rights reserved.
+// Licensed under the MIT License.
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace NeoCompose.Tests
+{
+    /// <summary>An object that a script takes out of one grid and spawns in another, with the saved rows it owns.</summary>
+    public partial class NeoTileGridRendererTests
+    {
+        private static readonly string[] TravelGrids = { "home", "cave" };
+        private static readonly string HomeKey = NeoClient.MakeWorldPartitionKey("home");
+        private static readonly string CaveKey = NeoClient.MakeWorldPartitionKey("cave");
+
+        /// <summary>Two grids that ship in their own partitions, and objects that carry a bag of items.</summary>
+        private static ProjectData BuildTravelProjectData(int authoredItems = -1)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            AddPlacementResultSchema(data);
+            data.members["object-layer-link-objects-member"].Storage = NeoMemberStorage.Save;
+            data.members["grid-children-member"].storageKey = "world:$parent";
+            data.classes[ObjectClassId].schema["Bag"] = "bag-member";
+            data.classes["item-class"] = new NeoSchemaClass
+            {
+                id = "item-class",
+                projectId = "project-a",
+                name = "Item",
+                schema = new Dictionary<string, string> { ["Count"] = "count-member" },
+            };
+            data.members["bag-member"] = new ListMember
+            {
+                id = "bag-member",
+                projectId = "project-a",
+                name = "Bag",
+                kind = MemberKind.List,
+                entryMemberId = "item-member",
+            };
+            data.members["item-member"] = new ClassMember
+            {
+                id = "item-member",
+                projectId = "project-a",
+                name = "Item",
+                kind = MemberKind.Class,
+                DeclaredClassId = "item-class",
+            };
+            data.members["count-member"] = new IntMember
+            {
+                id = "count-member",
+                projectId = "project-a",
+                name = "Count",
+                kind = MemberKind.Int,
+            };
+            var partitions = new Dictionary<string, JToken>();
+            foreach (string grid in TravelGrids)
+            {
+                data.values[grid] = new ObjectMemberValue
+                {
+                    id = grid,
+                    classId = GridClassId,
+                    value = new Dictionary<string, string> { ["Children"] = grid + "-children" },
+                };
+                data.members[grid + "-member"] = new ClassMember
+                {
+                    id = grid + "-member",
+                    projectId = "project-a",
+                    name = grid,
+                    kind = MemberKind.Class,
+                    DeclaredClassId = GridClassId,
+                };
+                data.classes["root-class"].schema[grid] = grid + "-member";
+                ((ObjectMemberValue)data.values["root-assets-value"]).value![grid] = grid;
+                partitions[NeoClient.MakeWorldPartitionKey(grid)] = new JObject
+                {
+                    [grid + "-children"] = Row(grid + "-children", new JArray(grid + "-link")),
+                    [grid + "-link"] = Row(grid + "-link", new JObject { ["Objects"] = grid + "-objects" }, ObjectLayerLinkClassId),
+                    [grid + "-objects"] = Row(grid + "-objects", new JArray()),
+                };
+            }
+            if (authoredItems >= 0)
+            {
+                var home = (JObject)partitions[HomeKey];
+                foreach (MemberValue row in TravellerRows(authoredItems))
+                {
+                    row.createdAt = row.updatedAt = NeoTimestamp.Now();
+                    home[row.id] = JObject.FromObject(row);
+                }
+                home["traveller"]!["containerId"] = "home-objects";
+            }
+            data.valuePartitions = NeoTestExport.Partitions(partitions);
+            return data;
+
+            static JObject Row(string id, JToken value, string? classId = null)
+            {
+                var row = new JObject { ["id"] = id, ["createdAt"] = 1, ["updatedAt"] = 1, ["value"] = value };
+                if (classId != null)
+                    row["classId"] = classId;
+                return row;
+            }
+        }
+
+        private static IEnumerable<MemberValue> TravellerRows(int items)
+        {
+            yield return new ObjectMemberValue
+            {
+                id = "traveller",
+                classId = ObjectClassId,
+                value = new Dictionary<string, string> { ["Bag"] = "bag", ["Position"] = "traveller-position", ["PlacementTiles"] = "tiles" },
+            };
+            yield return new ArrayMemberValue { id = "tiles", value = new[] { "tile" } };
+            yield return new ObjectMemberValue
+            {
+                id = "tile",
+                classId = PlacementTileClassId,
+                value = new Dictionary<string, string> { ["Cell"] = "tile-cell" },
+            };
+            yield return new Vector2MemberValue { id = "tile-cell", value = new NeoVector2Value() };
+            yield return new Vector3MemberValue { id = "traveller-position", value = new NeoVector3Value() };
+            yield return new ArrayMemberValue { id = "bag", value = Enumerable.Range(0, items).Select(i => "item-" + i).ToArray() };
+            for (int i = 0; i < items; i++)
+                foreach (MemberValue row in ItemRows(i))
+                    yield return row;
+        }
+
+        private static IEnumerable<MemberValue> ItemRows(int index)
+        {
+            yield return new ObjectMemberValue
+            {
+                id = "item-" + index,
+                classId = "item-class",
+                value = new Dictionary<string, string> { ["Count"] = "count-" + index },
+            };
+            yield return new NumberMemberValue { id = "count-" + index, value = index };
+        }
+
+        private static NeoClient TravelClient(string? save = null, int authoredItems = -1) =>
+            NeoTestSaveStack.ClientFromSchema(BuildTravelProjectData(authoredItems), loadedSaveContent: save);
+
+        private static void LoadTravelGrids(NeoClient client)
+        {
+            foreach (string grid in TravelGrids)
+                client.LoadValuePartition(NeoClient.MakeWorldPartitionKey(grid));
+        }
+
+        private static NeoGeneratedClassValue Traveller(NeoClient client) =>
+            (NeoGeneratedClassValue)NeoGeneratedTypesSupport.ResolveClassValue(client, "traveller",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories())!;
+
+        private static NeoGeneratedClassValue SpawnTraveller(NeoClient client, int items)
+        {
+            LoadTravelGrids(client);
+            foreach (MemberValue row in TravellerRows(items).Reverse())
+                client.SetWritableValue(NeoValueOwnership.Session, row);
+            var traveller = Traveller(client);
+            Assert.IsTrue(WritableObjectLink(client, "home-link").TrySpawn(new Vector2Int(1, 1), traveller).Ok);
+            Assert.AreEqual("traveller", traveller.valueId);
+            return traveller;
+        }
+
+        /// <summary>Removes the traveller from one grid and spawns it in the other, in one script execution.</summary>
+        private static void TravelTo(NeoClient client, NeoGeneratedClassValue traveller, string from, string to,
+            string? refusedBy = null, Action? inScript = null)
+        {
+            var source = WritableObjectLink(client, from + "-link");
+            var target = WritableObjectLink(client, to + "-link");
+            var list = NeoGeneratedTypesSupport.AsWritable(source.BackingNode, source.StorageOwnership).Get<NeoMemberListWritable>("Objects");
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch(list.value!.id)!;
+                batch.Stage(_ => batch.RemoveUnordered(list.ownership, NeoValueOwnership.Save, list.value!.id,
+                    client.ResolveValueRow("traveller")!, (ListMember)list.member!,
+                    client.TryResolveCollectionEntryMember(list.member!)!, ctx));
+                if (refusedBy is not null)
+                    Assert.IsFalse(WritableObjectLink(client, refusedBy + "-link").TrySpawn(new Vector2Int(5, 5), traveller).Ok);
+                Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySpawnId, target,
+                    new object?[] { new Vector2Int(2, 2), traveller }, ctx, out _));
+                inScript?.Invoke();
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        private static NeoMemberListWritable Bag(NeoClient client) =>
+            (NeoMemberListWritable)NeoMember.CreateWritable(client, client.members["bag-member"], "bag", NeoValueOwnership.Save);
+
+        private static void AddItem(NeoClient client, int index)
+        {
+            foreach (MemberValue row in ItemRows(index))
+                client.SetWritableValue(NeoValueOwnership.Session, row);
+            Bag(client).AddSerialized(NeoValueWritePayload.FromValueReference("item-" + index));
+        }
+
+        /// <summary>The save, whose traveller owns only rows stamped with its grid and arrives whole in a cold start.</summary>
+        private static string AssertTravelled(NeoClient client, string grid, int items)
+        {
+            string save = client.SerializeSaveData();
+            var rows = (JObject)JObject.Parse(save)["values"]!;
+            foreach (string id in TravellerRows(items).Select(row => row.id))
+                Assert.AreEqual(NeoClient.MakeWorldPartitionKey(grid), (string?)rows[id]?["mapKey"], id);
+            foreach (string first in TravelGrids)
+            {
+                using var again = TravelClient(save);
+                again.LoadValuePartition(NeoClient.MakeWorldPartitionKey(first));
+                LoadTravelGrids(again);
+                foreach (string other in TravelGrids)
+                    CollectionAssert.AreEqual(other == grid ? new[] { "traveller" } : Array.Empty<string>(),
+                        again.GetUnorderedListEntryIds(other + "-objects"));
+                AssertBag(again, items);
+                CollectionAssert.IsEmpty(again.FindUnlinkedSaveValueIds());
+            }
+            return save;
+        }
+
+        private static void AssertBag(NeoClient client, int items)
+        {
+            CollectionAssert.AreEqual(Enumerable.Range(0, items).Select(i => "item-" + i), ((ArrayMemberValue)client.ResolveValueRow("bag")!).value);
+            for (int i = 0; i < items; i++)
+                Assert.AreEqual(i, ((NumberMemberValue)client.ResolveValueRow("count-" + i)!).value);
+        }
+
+        [Test]
+        public void GridTravel_SavesWhatTheObjectOwnsWithItsGrid([Values(1, 2, 3)] int trips)
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            for (int trip = 0; trip < trips; trip++)
+                TravelTo(client, traveller, TravelGrids[trip % 2], TravelGrids[(trip + 1) % 2]);
+
+            AssertTravelled(client, TravelGrids[trips % 2], 3);
+        }
+
+        [Test]
+        public void GridTravel_WritesNoneOfTheRowsTheObjectOwns()
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            client.SerializeSaveData();
+            string[] owned = TravellerRows(3).Select(row => row.id).Except(new[] { "traveller", "traveller-position" }).ToArray();
+            var before = owned.Select(id => client.saveValues[id]).ToArray();
+
+            TravelTo(client, traveller, "home", "cave");
+
+            CollectionAssert.AreEqual(Enumerable.Repeat(HomeKey, owned.Length), before.Select(row => row.mapKey));
+            client.SerializeSaveData();
+            CollectionAssert.AreEqual(Enumerable.Repeat(CaveKey, owned.Length), before.Select(row => row.mapKey));
+            for (int i = 0; i < owned.Length; i++)
+                Assert.AreSame(before[i], client.saveValues[owned[i]], owned[i]);
+        }
+
+        /// <summary>The save must copy rows that only the project holds before it can stamp them.</summary>
+        [Test]
+        public void GridTravel_SavesAnAuthoredObjectsRows()
+        {
+            using var client = TravelClient(authoredItems: 3);
+            LoadTravelGrids(client);
+            client.EnsureWritableShadow(NeoValueOwnership.Save, "traveller");
+            TravelTo(client, Traveller(client), "home", "cave");
+
+            string save = client.SerializeSaveData();
+
+            var rows = (JObject)JObject.Parse(save)["values"]!;
+            foreach (string id in TravellerRows(3).Select(row => row.id))
+                Assert.AreEqual(CaveKey, (string?)rows[id]?["mapKey"], id);
+            using var again = TravelClient(save, authoredItems: 3);
+            again.LoadValuePartition(CaveKey);
+            AssertBag(again, 3);
+            again.LoadValuePartition(HomeKey);
+            CollectionAssert.IsEmpty(again.GetUnorderedListEntryIds("home-objects"));
+            AssertBag(again, 3);
+        }
+
+        [Test]
+        public void GridTravel_LeavesNothingInTheGridThatUnloads([Values] bool sessionWrite)
+        {
+            using var client = TravelClient();
+            TravelTo(client, SpawnTraveller(client, 3), "home", "cave");
+            if (sessionWrite)
+                client.SetWritableValue(NeoValueOwnership.Session, new NumberMemberValue { id = "count-1", value = 1, mapKey = HomeKey });
+
+            client.UnloadValuePartition(HomeKey);
+
+            AssertBag(client, 3);
+            if (sessionWrite)
+                Assert.AreEqual(CaveKey, client.sessionValues["count-1"].mapKey);
+            AssertTravelled(client, "cave", 3);
+        }
+
+        [Test]
+        public void GridTravel_StampsWhatTheObjectGainsOnTheWay([Values] bool beforeTravel, [Values] bool saveBetween)
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 2);
+            if (beforeTravel)
+                AddItem(client, 2);
+            if (saveBetween)
+                client.SerializeSaveData();
+            TravelTo(client, traveller, "home", "cave");
+            if (!beforeTravel)
+                AddItem(client, 2);
+
+            AssertTravelled(client, "cave", 3);
+        }
+
+        [Test]
+        public void GridTravel_IgnoresAGridThatRefusedTheObject()
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            TravelTo(client, traveller, "home", "cave");
+            client.SerializeSaveData();
+
+            var blocker = ClonePlacementObject(client);
+            Assert.IsTrue(WritableObjectLink(client, "home-link").TrySpawn(new Vector2Int(5, 5), blocker).Ok);
+
+            TravelTo(client, traveller, "cave", "cave", refusedBy: "home");
+
+            var rows = (JObject)JObject.Parse(client.SerializeSaveData())["values"]!;
+            foreach (string id in TravellerRows(3).Select(row => row.id))
+                Assert.AreEqual(CaveKey, (string?)rows[id]?["mapKey"], id);
+        }
+
+        /// <summary>A save can land while a script still holds its writes, which commit after it.</summary>
+        [Test]
+        public void GridTravel_KeepsItsStampsWhenASaveLandsInTheScript()
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            TravelTo(client, traveller, "home", "cave", inScript: () =>
+            {
+                var count = (NeoMemberIntWritable)NeoMember.CreateWritable(
+                    client, client.members["count-member"], "count-1", NeoValueOwnership.Save);
+                count.Set(7);
+                client.SerializeSaveData();
+                count.Set(1);
+            });
+
+            AssertTravelled(client, "cave", 3);
+        }
+    }
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.110.5] - 2026-12-28
+
+- Moving an object to another tile grid takes the same time however much it owns, such as an NPC with a full inventory who walks through a door. In 0.110.4 the time grew with everything the object held. In a benchmark, an object that owns 400 saved values moves about 25 times faster, and one that owns nothing takes the same time as before. The next save, or the next time a grid unloads, records the new grid for what the object owns, once for each object that moved.
+
 ## [0.110.4] - 2026-12-28
 
 - A save loads after an object moves to another tile grid, such as a player who walks through a door. If the object's class builds its children by default, the next start failed with "is not reachable through a Class member placement". Everything the object owns now moves to the new grid with it, including children that a constructor, a default field or a script made.

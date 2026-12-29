@@ -3905,7 +3905,6 @@ namespace NeoCompose.Runtime
                             importedValueId,
                             reference.member,
                             reference.expectedMapKey,
-                            new HashSet<string>(),
                             reference.expectedContainerId);
                     }
                 }

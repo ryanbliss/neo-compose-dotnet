@@ -497,7 +497,7 @@ namespace NeoCompose.Runtime
                     && !client.TryFindOwnedParent(Ownership, importedValueId, out _);
             if (canAdopt)
             {
-                client.RestampAdoptedGraph(plan, Ownership, importedValueId, member, expectedMapKey, new());
+                client.RestampAdoptedGraph(plan, Ownership, importedValueId, member, expectedMapKey);
                 importedRow = plan.Resolve(Ownership, importedValueId);
             }
             if (!string.IsNullOrEmpty(importedRow!.mapKey)

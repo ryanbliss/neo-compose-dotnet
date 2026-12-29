@@ -3148,24 +3148,34 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// A moved object keeps its expansion, whose rows follow it into its
-        /// new partition. Later writes over them inherit that stamp.
+        /// new partition. Later writes over them inherit that stamp. An
+        /// adopted object's follow with the rest of its graph.
         /// </summary>
         private void RestampMovedExpansions(NeoWritePlan plan)
         {
             foreach (var pair in plan.Rows)
-                if (pair.Value is ObjectMemberValue root && plan.HasExplicitPartition(pair.Key))
-                    Restamp(root.id, root.id, new Dictionary<string, string?> { [root.id] = root.mapKey });
-
-            void Restamp(string expansionId, string rootId, Dictionary<string, string?> known)
             {
-                if (virtualValueIdsByRoot.TryGetValue(expansionId, out var ids))
-                    foreach (string id in ids)
-                        if (rowIndex[id].row is { } row)
-                            row.mapKey = ConstructedMapKey(id, rootId, known);
-                if (nestedReplayRootsByOwner.TryGetValue(expansionId, out var nested))
-                    foreach (string nestedId in nested)
-                        Restamp(nestedId, rootId, known);
+                var options = plan.Options(pair.Key);
+                if (options.AdoptedAs is { } member)
+                    adoptedRoots[pair.Key.id] = member;
+                else if (options.ExplicitPartition && pair.Value is ObjectMemberValue root)
+                    RestampExpansion(root.id, root.id, new Dictionary<string, string?> { [root.id] = root.mapKey });
             }
+        }
+
+        private void RestampExpansion(string expansionId, string rootId, Dictionary<string, string?> known)
+        {
+            if (virtualValueIdsByRoot.TryGetValue(expansionId, out var ids))
+                foreach (string id in ids)
+                    if (rowIndex[id].row is { } row)
+                    {
+                        row.mapKey = ConstructedMapKey(id, rootId, known);
+                        if (sessionData.values.TryGetValue(id, out MemberValue? session))
+                            session.mapKey = row.mapKey;
+                    }
+            if (nestedReplayRootsByOwner.TryGetValue(expansionId, out var nested))
+                foreach (string nestedId in nested)
+                    RestampExpansion(nestedId, rootId, known);
         }
 
         private static VirtualExpansionNode? PartitionOf(VirtualExpansionNode node) =>

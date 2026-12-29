@@ -95,9 +95,12 @@ namespace NeoCompose.Runtime
             internal readonly bool Silent;
             internal readonly bool ExplicitPartition;
             internal readonly bool VisibleLeaf;
+            /// <summary>The slot that adopts this row, whose graph <see cref="NeoClient.FlushAdoptedPartitions"/> stamps later.</summary>
+            internal readonly Member? AdoptedAs;
 
-            internal RowOptions(string? field, bool silent, bool explicitPartition, bool visibleLeaf = false)
+            internal RowOptions(string? field, bool silent, bool explicitPartition, bool visibleLeaf = false, Member? adoptedAs = null)
             {
+                AdoptedAs = adoptedAs;
                 VisibleLeaf = visibleLeaf;
                 ChangedField = field;
                 Silent = silent;
@@ -357,7 +360,7 @@ namespace NeoCompose.Runtime
                     Restage(pair.Key, pair.Value);
                     var options = Options(pair.Key);
                     if (options.VisibleLeaf)
-                        SetOptions(pair.Key, new RowOptions(options.ChangedField, options.Silent, options.ExplicitPartition));
+                        SetOptions(pair.Key, new RowOptions(options.ChangedField, options.Silent, options.ExplicitPartition, adoptedAs: options.AdoptedAs));
                 }
             if (ConstructionBindings is not null && committed.ConstructionBindings is not null)
                 foreach (var pair in committed.ConstructionBindings)
@@ -551,9 +554,23 @@ namespace NeoCompose.Runtime
             Restage(key, row, alreadyHeld: leaf == LeafStage.Held);
             if (leaf != LeafStage.None)
                 leafStages++;
-            SetOptions(key, new RowOptions(changedField, silent, explicitPartition || HasExplicitPartition(key),
+            var previous = Options(key);
+            SetOptions(key, new RowOptions(changedField, silent, explicitPartition || previous.ExplicitPartition,
                 visibleLeaf: HeldBy != null && (leaf is LeafStage.Script or LeafStage.Held
-                    || leaf == LeafStage.Replacement && StagesOnlyLeaves)));
+                    || leaf == LeafStage.Replacement && StagesOnlyLeaves),
+                adoptedAs: previous.AdoptedAs));
+        }
+
+        /// <summary>
+        /// Defers the partition stamps of the graph below a staged row, which
+        /// <paramref name="member"/> adopts, until the client flushes them.
+        /// </summary>
+        internal void DeferAdoptedPartitions(NeoValueOwnership ownership, string id, Member member)
+        {
+            var key = (ownership, id);
+            Record(key);
+            var options = Options(key);
+            SetOptions(key, new RowOptions(options.ChangedField, options.Silent, options.ExplicitPartition, options.VisibleLeaf, member));
         }
 
         /// <summary>
@@ -605,7 +622,8 @@ namespace NeoCompose.Runtime
         private void SetOptions((NeoValueOwnership ownership, string id) key, RowOptions options)
         {
             HasExplicitPartitions |= options.ExplicitPartition;
-            if (options.Silent || options.ExplicitPartition || options.VisibleLeaf || options.ChangedField is not null)
+            HasAdoptions |= options.AdoptedAs is not null;
+            if (options.Silent || options.ExplicitPartition || options.VisibleLeaf || options.ChangedField is not null || options.AdoptedAs is not null)
                 (rowOptions ??= new())[key] = options;
             else
                 rowOptions?.Remove(key);
@@ -621,6 +639,12 @@ namespace NeoCompose.Runtime
             get; private set;
         }
 
+        /// <summary>Whether <see cref="DeferAdoptedPartitions"/> left stamps for the client to flush.</summary>
+        internal bool HasAdoptions
+        {
+            get; private set;
+        }
+
         internal bool IsSilent((NeoValueOwnership ownership, string id) key) => Options(key).Silent;
 
         /// <summary>Publish without notifying when a copy changes no value.</summary>
@@ -629,7 +653,7 @@ namespace NeoCompose.Runtime
             foreach (var key in Rows.Keys)
             {
                 var options = Options(key);
-                SetOptions(key, new RowOptions(options.ChangedField, true, options.ExplicitPartition));
+                SetOptions(key, new RowOptions(options.ChangedField, true, options.ExplicitPartition, adoptedAs: options.AdoptedAs));
             }
         }
 
@@ -1901,7 +1925,7 @@ namespace NeoCompose.Runtime
                 HoldGetterChanges();
                 held = true;
                 InstallCandidateExpansions(preparedExpansions, retiredReplayRows, changed);
-                if (plan.HasExplicitPartitions)
+                if (plan.HasExplicitPartitions || plan.HasAdoptions)
                     RestampMovedExpansions(plan);
                 if (plan.Bindings.Count != 0)
                 {
