@@ -842,7 +842,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (SequenceType(value, ctx.client) is not null)
                 return value;
-            if (value is object?[] { Length: 0 } empty && ReferenceEquals(empty, Array.Empty<object?>()))
+            if (value is object?[] empty && IsHostEmptyArray(empty))
                 value = (T)(object)NewCollectionEntries(0);
             // Type metadata needs stable identity even for a fresh literal.
             // Only bindings/captures mark it shared with another holder.

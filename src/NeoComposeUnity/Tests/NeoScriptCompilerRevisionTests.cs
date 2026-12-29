@@ -147,6 +147,16 @@ namespace NeoCompose.Tests
                     + string.Join(", ", swept));
         }
 
+        [Test]
+        public void TheSweepReadsPastCommentsAndRefusesATruncatedDocument()
+        {
+            const string body = "{\"parameters\":/*x*/[],\"instructions\":[],\"compilerRevision\":/*x*/-1";
+            var stale = new List<string>();
+            CollectStale("commented", body + "}", new List<string>(), stale);
+            Assert.That(stale, Has.Count.EqualTo(1));
+            Assert.Throws<JsonReaderException>(() => CollectStale("truncated", body, new List<string>(), stale));
+        }
+
         private static void CollectStale(
             string label,
             string json,
@@ -177,6 +187,8 @@ namespace NeoCompose.Tests
             string? property = null;
             while (reader.Read())
             {
+                if (reader.TokenType == JsonToken.Comment)
+                    continue;
                 if (reader.TokenType == JsonToken.PropertyName)
                 {
                     property = (string)reader.Value!;
@@ -198,6 +210,8 @@ namespace NeoCompose.Tests
                 else if (reader.TokenType == JsonToken.EndObject && open.Pop() is { parameters: true, instructions: true } closed)
                     yield return (reader.Path, closed.stamp);
             }
+            if (open.Count != 0)
+                throw new JsonReaderException("The document ends inside an object.");
         }
 
         // ------------------------------------------------------------------

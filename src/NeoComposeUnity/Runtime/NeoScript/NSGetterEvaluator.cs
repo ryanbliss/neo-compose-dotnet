@@ -10416,7 +10416,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && FindRowReference(list, ctx) is null)
             {
                 // A script can add to what it binds, so it gets a list of its own.
-                if (ReferenceEquals(list, Array.Empty<object?>()))
+                if (IsHostEmptyArray(list))
                     value = list = NewCollectionEntries(0);
                 CaptureRuntimeList(list);
             }

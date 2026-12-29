@@ -6154,7 +6154,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void AddingToTheSharedEmptyArrayLeavesOtherEmptyListsEmpty()
+        public void AddingToASharedEmptyArrayLeavesOtherEmptyListsEmpty()
         {
             FunctionArgumentTypeInfo argument = Argument("items", MemberKind.List);
             argument.entryTypeInfo = IntType();
@@ -6179,8 +6179,24 @@ namespace NeoCompose.Tests
                 }));
             using NeoClient client = BuildClient(Array.Empty<JsonMember>(), ReceiverClass());
             var ctx = new NSGetterEvaluator.Context(client, null, null);
-            for (int run = 0; run < 2; run++)
-                Assert.That(NSGetterEvaluator.Evaluate(body, ctx, new object?[] { Array.Empty<object?>() }), Is.EqualTo(1d));
+            foreach (object?[] empty in new[] { Array.Empty<object?>(), Array.Empty<string>() })
+                for (int run = 0; run < 2; run++)
+                    Assert.That(NSGetterEvaluator.Evaluate(body, ctx, new object?[] { empty }), Is.EqualTo(1d), $"{empty.GetType()}, run {run}");
+        }
+
+        [Test]
+        public void AGenericBindingTypesItsOwnListForASharedEmptyArray()
+        {
+            using NeoClient client = BuildClient(Array.Empty<JsonMember>(), ReceiverClass());
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            ctx.BindFunctionTypeArguments(new TypeInfo[] { ListType(IntType()) });
+            var parameter = new FunctionGenericTypeInfo { type = MemberKind.Generic, required = true, ownerMemberId = "caller", index = 0 };
+            foreach (object?[] empty in new[] { Array.Empty<object?>(), Array.Empty<string>() })
+            {
+                object bound = NSGetterEvaluator.CoerceNumericBinding(empty, parameter, "items", ctx)!;
+                Assert.That(NSGetterEvaluator.SequenceType(bound, client), Is.Not.Null, empty.GetType().Name);
+                Assert.That(NSGetterEvaluator.SequenceType(empty, client), Is.Null, empty.GetType().Name);
+            }
         }
 
         [Test]
