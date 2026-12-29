@@ -3148,19 +3148,14 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// A moved object keeps its expansion, whose rows follow it into its
-        /// new partition. Later writes over them inherit that stamp. An
-        /// adopted object's follow with the rest of its graph.
+        /// new partition. Later writes over them inherit that stamp.
         /// </summary>
         private void RestampMovedExpansions(NeoWritePlan plan)
         {
             foreach (var pair in plan.Rows)
-            {
-                var options = plan.Options(pair.Key);
-                if (options.AdoptedAs is { } member)
-                    adoptedRoots[pair.Key.id] = member;
-                else if (options.ExplicitPartition && pair.Value is ObjectMemberValue root)
+                if (plan.HasExplicitPartition(pair.Key) && pair.Value is ObjectMemberValue root
+                    && plan.AdoptedPartitions?.ContainsKey(root.id) != true)
                     RestampExpansion(root.id, root.id, new Dictionary<string, string?> { [root.id] = root.mapKey });
-            }
         }
 
         private void RestampExpansion(string expansionId, string rootId, Dictionary<string, string?> known)

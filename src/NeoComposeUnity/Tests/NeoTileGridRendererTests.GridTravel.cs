@@ -35,7 +35,7 @@ namespace NeoCompose.Tests
                 id = "item-class",
                 projectId = "project-a",
                 name = "Item",
-                schema = new Dictionary<string, string> { ["Count"] = "count-member", ["Seen"] = "seen-member" },
+                schema = new Dictionary<string, string> { ["Count"] = "count-member", ["Seen"] = "seen-member", ["Pet"] = "pet-member" },
             };
             data.members["bag-member"] = new ListMember
             {
@@ -66,6 +66,22 @@ namespace NeoCompose.Tests
                 projectId = "project-a",
                 name = "Seen",
                 kind = MemberKind.Int,
+                Storage = NeoMemberStorage.Session,
+            };
+            data.classes["pet-class"] = new NeoSchemaClass
+            {
+                id = "pet-class",
+                projectId = "project-a",
+                name = "Pet",
+                schema = new Dictionary<string, string> { ["Count"] = "count-member" },
+            };
+            data.members["pet-member"] = new ClassMember
+            {
+                id = "pet-member",
+                projectId = "project-a",
+                name = "Pet",
+                kind = MemberKind.Class,
+                DeclaredClassId = "pet-class",
                 Storage = NeoMemberStorage.Session,
             };
             var partitions = new Dictionary<string, JToken>();
@@ -257,18 +273,15 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void GridTravel_WritesNoneOfTheRowsTheObjectOwns()
+        public void GridTravel_StampsTheRowsTheObjectOwnsWithoutReplacingThem()
         {
             using var client = TravelClient();
             var traveller = SpawnTraveller(client, 3);
-            client.SerializeSaveData();
             string[] owned = TravellerRows(3).Select(row => row.id).Except(new[] { "traveller", "traveller-position" }).ToArray();
             var before = owned.Select(id => client.saveValues[id]).ToArray();
 
             TravelTo(client, traveller, "home", "cave");
 
-            CollectionAssert.AreEqual(Enumerable.Repeat(HomeKey, owned.Length), before.Select(row => row.mapKey));
-            client.SerializeSaveData();
             CollectionAssert.AreEqual(Enumerable.Repeat(CaveKey, owned.Length), before.Select(row => row.mapKey));
             for (int i = 0; i < owned.Length; i++)
                 Assert.AreSame(before[i], client.saveValues[owned[i]], owned[i]);
@@ -300,9 +313,10 @@ namespace NeoCompose.Tests
         public void GridTravel_LeavesNothingInTheGridThatUnloads([Values] bool sessionWrite)
         {
             using var client = TravelClient();
-            TravelTo(client, SpawnTraveller(client, 3), "home", "cave");
+            var traveller = SpawnTraveller(client, 3);
             if (sessionWrite)
                 client.SetWritableValue(NeoValueOwnership.Session, new NumberMemberValue { id = "count-1", value = 1, mapKey = HomeKey });
+            TravelTo(client, traveller, "home", "cave");
 
             client.UnloadValuePartition(HomeKey);
 
@@ -313,14 +327,12 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void GridTravel_StampsWhatTheObjectGainsOnTheWay([Values] bool beforeTravel, [Values] bool saveBetween)
+        public void GridTravel_StampsWhatTheObjectGainsOnTheWay([Values] bool beforeTravel)
         {
             using var client = TravelClient();
             var traveller = SpawnTraveller(client, 2);
             if (beforeTravel)
                 AddItem(client, 2);
-            if (saveBetween)
-                client.SerializeSaveData();
             TravelTo(client, traveller, "home", "cave");
             if (!beforeTravel)
                 AddItem(client, 2);
@@ -334,7 +346,6 @@ namespace NeoCompose.Tests
             using var client = TravelClient();
             var traveller = SpawnTraveller(client, 3);
             TravelTo(client, traveller, "home", "cave");
-            client.SerializeSaveData();
 
             var blocker = ClonePlacementObject(client);
             Assert.IsTrue(WritableObjectLink(client, "home-link").TrySpawn(new Vector2Int(5, 5), blocker).Ok);
@@ -369,7 +380,7 @@ namespace NeoCompose.Tests
             AssertTravelled(client, "cave", 3);
         }
 
-        /// <summary>The item is adopted in one grid, and then its owner in another, before either is stamped.</summary>
+        /// <summary>The item is adopted in one grid, and then its owner in another.</summary>
         [Test]
         public void GridTravel_StampsAnItemWithItsOwnersLastGrid([Values] bool whileSaving, [Values] bool authoredItem)
         {
@@ -420,7 +431,7 @@ namespace NeoCompose.Tests
             Assert.IsNotNull(client.ResolveValueRow(copy!));
         }
 
-        /// <summary>A save client reads the user client's rows, and doesn't know which of them moved.</summary>
+        /// <summary>A save client reads the user client's rows as they are.</summary>
         [Test]
         public async Task GridTravel_StampsWhatAUserObjectOwnsForTheSaveClient()
         {
@@ -466,6 +477,54 @@ namespace NeoCompose.Tests
 
             Assert.AreEqual(CaveKey, client.sessionValues.Values.Single().mapKey);
             Assert.AreEqual(5, ((NumberMemberValue)item.Get<NeoMemberIntWritable>("Seen").value!).value);
+            AssertTravelled(client, "cave", 3);
+        }
+
+        /// <summary>What a saved item holds only for this session leaves its slot, or is copied, in the item's grid.</summary>
+        [Test]
+        public void GridTravel_TakesASessionObjectAlong(
+            [Values("before", "in script", "after")] string assigned, [Values] bool copied)
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            var item = (NeoMemberClassWritable)NeoMember.CreateWritable(
+                client, client.members["item-member"], "item-1", NeoValueOwnership.Save);
+            void Assign()
+            {
+                client.SetWritableValue(NeoValueOwnership.Session, new NumberMemberValue { id = "pet-count", value = 4 });
+                client.SetWritableValue(NeoValueOwnership.Session, new ObjectMemberValue
+                {
+                    id = "pet",
+                    classId = "pet-class",
+                    value = new Dictionary<string, string> { ["Count"] = "pet-count" },
+                });
+                item.SetSerializedValue("Pet", NeoValueWritePayload.FromValueReference("pet"));
+            }
+            string? copy = null;
+            void Use()
+            {
+                if (copied)
+                    copy = client.CloneValueReference("pet");
+                else
+                    item.SetSerializedValue("Pet", null);
+            }
+            if (assigned == "before")
+                Assign();
+            TravelTo(client, traveller, "home", "cave", inScript: assigned != "in script" ? null : () =>
+            {
+                Assign();
+                Use();
+            });
+            if (assigned == "after")
+                Assign();
+            if (assigned != "in script")
+                Use();
+
+            CollectionAssert.IsSubsetOf(client.sessionValues.Values.Select(row => row.mapKey).Distinct(), new[] { CaveKey });
+            client.UnloadValuePartition(HomeKey);
+
+            if (copied)
+                Assert.IsNotNull(client.ResolveValueRow(copy!));
             AssertTravelled(client, "cave", 3);
         }
 

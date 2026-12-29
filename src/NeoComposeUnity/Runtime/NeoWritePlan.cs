@@ -95,12 +95,12 @@ namespace NeoCompose.Runtime
             internal readonly bool Silent;
             internal readonly bool ExplicitPartition;
             internal readonly bool VisibleLeaf;
-            /// <summary>The slot that adopts this row, whose graph <see cref="NeoClient.FlushAdoptedPartitions"/> stamps later.</summary>
-            internal readonly Member? AdoptedAs;
+            /// <summary>The slot a saved object moves to, when the rows it owns still need that slot's partition.</summary>
+            internal readonly Member? MovedAs;
 
-            internal RowOptions(string? field, bool silent, bool explicitPartition, bool visibleLeaf = false, Member? adoptedAs = null)
+            internal RowOptions(string? field, bool silent, bool explicitPartition, bool visibleLeaf = false, Member? movedAs = null)
             {
-                AdoptedAs = adoptedAs;
+                MovedAs = movedAs;
                 VisibleLeaf = visibleLeaf;
                 ChangedField = field;
                 Silent = silent;
@@ -360,7 +360,7 @@ namespace NeoCompose.Runtime
                     Restage(pair.Key, pair.Value);
                     var options = Options(pair.Key);
                     if (options.VisibleLeaf)
-                        SetOptions(pair.Key, new RowOptions(options.ChangedField, options.Silent, options.ExplicitPartition, adoptedAs: options.AdoptedAs));
+                        SetOptions(pair.Key, new RowOptions(options.ChangedField, options.Silent, options.ExplicitPartition, movedAs: options.MovedAs));
                 }
             if (ConstructionBindings is not null && committed.ConstructionBindings is not null)
                 foreach (var pair in committed.ConstructionBindings)
@@ -558,14 +558,14 @@ namespace NeoCompose.Runtime
             SetOptions(key, new RowOptions(changedField, silent, explicitPartition || previous.ExplicitPartition,
                 visibleLeaf: HeldBy != null && (leaf is LeafStage.Script or LeafStage.Held
                     || leaf == LeafStage.Replacement && StagesOnlyLeaves),
-                adoptedAs: previous.AdoptedAs));
+                movedAs: previous.MovedAs));
         }
 
         /// <summary>
-        /// Defers the partition stamps of the graph below a staged row, which
-        /// <paramref name="member"/> adopts, until the client flushes them.
+        /// Notes that a saved object moves to <paramref name="member"/>'s slot
+        /// in another partition, so the commit stamps the rows it owns.
         /// </summary>
-        internal void DeferAdoptedPartitions(NeoValueOwnership ownership, string id, Member member)
+        internal void MoveSaved(NeoValueOwnership ownership, string id, Member? member)
         {
             var key = (ownership, id);
             Record(key);
@@ -622,8 +622,8 @@ namespace NeoCompose.Runtime
         private void SetOptions((NeoValueOwnership ownership, string id) key, RowOptions options)
         {
             HasExplicitPartitions |= options.ExplicitPartition;
-            HasAdoptions |= options.AdoptedAs is not null;
-            if (options.Silent || options.ExplicitPartition || options.VisibleLeaf || options.ChangedField is not null || options.AdoptedAs is not null)
+            HasSavedMoves |= options.MovedAs is not null;
+            if (options.Silent || options.ExplicitPartition || options.VisibleLeaf || options.ChangedField is not null || options.MovedAs is not null)
                 (rowOptions ??= new())[key] = options;
             else
                 rowOptions?.Remove(key);
@@ -639,10 +639,25 @@ namespace NeoCompose.Runtime
             get; private set;
         }
 
-        /// <summary>Whether <see cref="DeferAdoptedPartitions"/> left stamps for the client to flush.</summary>
-        internal bool HasAdoptions
+        /// <summary>Whether a <see cref="MoveSaved"/> object's rows still need stamps.</summary>
+        internal bool HasSavedMoves
         {
             get; private set;
+        }
+
+        /// <summary>The partition of each row that moves with a saved object, once the commit has found them.</summary>
+        internal Dictionary<string, string?>? AdoptedPartitions;
+
+        internal void ForgetSavedMoves()
+        {
+            List<(NeoValueOwnership ownership, string id)>? moved = null;
+            foreach (var key in Rows.Keys)
+                if (Options(key).MovedAs is not null)
+                    (moved ??= new()).Add(key);
+            if (moved is not null)
+                foreach (var key in moved)
+                    MoveSaved(key.ownership, key.id, null);
+            HasSavedMoves = false;
         }
 
         internal bool IsSilent((NeoValueOwnership ownership, string id) key) => Options(key).Silent;
@@ -653,7 +668,7 @@ namespace NeoCompose.Runtime
             foreach (var key in Rows.Keys)
             {
                 var options = Options(key);
-                SetOptions(key, new RowOptions(options.ChangedField, true, options.ExplicitPartition, adoptedAs: options.AdoptedAs));
+                SetOptions(key, new RowOptions(options.ChangedField, true, options.ExplicitPartition, movedAs: options.MovedAs));
             }
         }
 
@@ -1729,6 +1744,8 @@ namespace NeoCompose.Runtime
             {
                 while (true)
                 {
+                    // Loading a grid can change what a moved object owns.
+                    PrepareAdoptedPartitions(plan);
                     using var candidate = ValidatePreparedWrite(plan, ref holdingGetters, out bool isolated, out bool retry, out var listeners);
                     if (retry)
                     {
@@ -1925,8 +1942,10 @@ namespace NeoCompose.Runtime
                 HoldGetterChanges();
                 held = true;
                 InstallCandidateExpansions(preparedExpansions, retiredReplayRows, changed);
-                if (plan.HasExplicitPartitions || plan.HasAdoptions)
+                if (plan.HasExplicitPartitions)
                     RestampMovedExpansions(plan);
+                if (plan.AdoptedPartitions is { } partitions)
+                    StampAdoptedPartitions(partitions);
                 if (plan.Bindings.Count != 0)
                 {
                     InvalidateGetterMemo();

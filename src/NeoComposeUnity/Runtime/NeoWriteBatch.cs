@@ -831,7 +831,7 @@ namespace NeoCompose.Runtime
 
         internal bool HasCollections => collections.Count != 0;
         internal bool HasReleases => releases is { Count: > 0 };
-        internal bool HasAdoptions => plan.HasAdoptions;
+        internal bool HasSavedMoves => plan.HasSavedMoves;
         internal bool HasAttachments => pendingAttachments is { Count: > 0 };
 
         /// <summary>Whether the grid's built layer indexes read a pending collection.</summary>
@@ -2133,10 +2133,13 @@ namespace NeoCompose.Runtime
             }
         }
 
-        /// <summary>Commits a held move, which reads of the rows the object owns don't show.</summary>
-        private void CommitScriptAdoptions()
+        /// <summary>
+        /// Commits a saved object's held move to another partition. Its rows
+        /// are stamped then, and reading one of them wouldn't commit the batch.
+        /// </summary>
+        internal void CommitScriptMoves()
         {
-            if (CommittableScriptWrites is { HasAdoptions: true })
+            if (CommittableScriptWrites is { HasSavedMoves: true })
                 CommitScriptRows();
         }
 

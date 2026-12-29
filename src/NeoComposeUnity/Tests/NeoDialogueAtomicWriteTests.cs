@@ -141,13 +141,11 @@ namespace NeoCompose.Tests
                 client.save.Get<NeoMemberDictionaryWritable>("ByKey").SetSerialized("door", payload);
             else
                 client.save.Get<NeoMemberListWritable>("Items").AddSerialized(payload);
-            Assert.AreEqual(partition, client.ResolveValueRow(id)!.mapKey);
+            AssertItemPartition(client, id, partition);
             var item = new NeoMemberClassWritable(client, (ClassMember)client.members["entry"], id, NeoValueOwnership.Save);
             item.SetSerializedValue("Name", NeoValueWritePayload.FromValue("edited"));
-            // The save stamps what the item owns, once.
-            string save = client.SerializeSaveData();
             AssertItemPartition(client, id, partition);
-            using var reloaded = NeoTestSaveStack.ClientFromSchema(schema, loadedSaveContent: save);
+            using var reloaded = NeoTestSaveStack.ClientFromSchema(schema, loadedSaveContent: client.SerializeSaveData());
             AssertItemPartition(reloaded, id, partition);
         }
 
@@ -168,9 +166,8 @@ namespace NeoCompose.Tests
             var row = client.CloneRowForWrite(client.ResolveValueRow("detached-tag")!);
             ((StringMemberValue)row).value = "separate plan";
             client.SetWritableValue(NeoValueOwnership.Save, row);
-            string save = client.SerializeSaveData();
             AssertItemPartition(client, id, null);
-            using var reloaded = NeoTestSaveStack.ClientFromSchema(schema, loadedSaveContent: save);
+            using var reloaded = NeoTestSaveStack.ClientFromSchema(schema, loadedSaveContent: client.SerializeSaveData());
             reloaded.LoadValuePartition("world:old");
             AssertItemPartition(reloaded, id, null);
         }
@@ -190,7 +187,6 @@ namespace NeoCompose.Tests
                 Call(items, ItemsTypeJson, "save", "RemoveAt", Number(0)),
                 Call(others, ItemsTypeJson, "save", "Add", Var("released")));
             var moved = client.save.Get<NeoMemberListWritable>("Others").value!.value!.Single();
-            client.SerializeSaveData();
             AssertItemPartition(client, moved, null);
         }
 
@@ -245,7 +241,6 @@ namespace NeoCompose.Tests
             using var client = NeoTestSaveStack.ClientFromSchema(schema);
             string id = SeedPartitionedItem(client, NeoValueOwnership.Save);
             client.save.SetSerializedValue("Part", NeoValueWritePayload.FromValueReference(id));
-            client.SerializeSaveData();
             AssertItemPartition(client, id, "state:save");
         }
 
@@ -262,7 +257,6 @@ namespace NeoCompose.Tests
             var host = client.save.Get<NeoMemberClassWritable>("Host");
             Assert.IsNull(host.value);
             host.SetSerializedValue("Data", NeoValueWritePayload.FromValueReference(id));
-            client.SerializeSaveData();
             AssertItemPartition(client, id, $"state:{host.value!.id}");
         }
 

@@ -197,16 +197,9 @@ namespace NeoCompose.Runtime
             // a slot outside the graph still holds, which the copy refers to
             // instead of copying. Null for every other copy.
             internal IReadOnlyDictionary<string, Member?>? Kept;
-            /// <summary>
-            /// The source row whose child is being copied, with its partition,
-            /// or no id at the copied root. Null unless a moved object still
-            /// awaits its stamps, when the slots say more than the rows do.
-            /// </summary>
-            internal (string? id, string? mapKey)? MovedOwner;
             internal ClonedValueOccurrence(ClonedValueOccurrence? parent = null)
             {
                 this.parent = parent;
-                MovedOwner = parent?.MovedOwner;
                 Snapshot = parent?.Snapshot;
                 Kept = parent?.Kept;
             }

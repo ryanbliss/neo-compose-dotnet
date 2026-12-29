@@ -6576,7 +6576,10 @@ namespace NeoCompose.Runtime
             NeoWriteBatch batch = held ?? new NeoWriteBatch(preparedPlan ?? new NeoWritePlan(client), held: false);
             batch.Stage(mutate);
             if (held is not null)
+            {
+                client.CommitScriptMoves();
                 return;
+            }
             batch.Prepare();
             if (preparedPlan is null && (batch.Plan.Rows.Count != 0 || batch.Plan.Bindings.Count != 0))
                 batch.Plan.Commit();
