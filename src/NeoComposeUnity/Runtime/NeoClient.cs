@@ -4115,6 +4115,14 @@ namespace NeoCompose.Runtime
                         CollectAdoptedPartitions(plan, ownership, id, entry,
                             ResolveCreatedValueMapKey(entry, mapKey, valueId), visited, stamps);
             }
+            // Writes over a sparse instance's construction have no stored link.
+            if (WrittenVirtualOverlays(plan, ownership, ownership, valueId) is { } overlays)
+            {
+                var known = new Dictionary<string, string?> { [valueId] = mapKey };
+                foreach (var overlay in overlays)
+                    CollectAdoptedPartitions(plan, ownership, overlay.valueId, overlay.member,
+                        OverlayMapKey(overlay, valueId, known), visited, stamps);
+            }
         }
 
         private bool AdoptsPartitionChild(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, Member member)
@@ -4843,10 +4851,8 @@ namespace NeoCompose.Runtime
                 {
                     if (placement.identity is { } knownIdentity && placement.identityScope is { } scope)
                         return VirtualValueId(copies.CopyScope(scope, rootCopy.id).Id, knownIdentity, copies.Hash);
-                    // DerivedValueId always emits UUIDv5. Fresh constructor
-                    // UUIDv4 rows cannot match that spine, so skip hashing them.
-                    int versionIndex = row.id.StartsWith("system_", System.StringComparison.Ordinal) ? 21 : 14;
-                    if (row.id.Length <= versionIndex || row.id[versionIndex] != '5')
+                    // Fresh constructor rows cannot match that spine, so skip hashing them.
+                    if (!IsDerivedValueId(row.id))
                         return NeoGeneratedTypesSupport.NewRowId();
                     string identity = VirtualSourceIdentity(row, placement.member, placement.path);
                     if (VirtualValueId(root, identity, copies.Hash) == row.id)
@@ -6020,8 +6026,12 @@ namespace NeoCompose.Runtime
                         containerId is null ? null : ResolveCreatedValueMapKey(entry, mapKey, valueId));
             }
             if (WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, valueId) is { } overlays)
-                foreach (var (overlayId, overlayMember) in overlays)
-                    PromoteValueGraph(plan, sourceOwnership, targetOwnership, overlayId, visited, ref localRows, overlayMember, placementRoot);
+            {
+                var known = new Dictionary<string, string?> { [valueId] = mapKey };
+                foreach (var overlay in overlays)
+                    PromoteValueGraph(plan, sourceOwnership, targetOwnership, overlay.valueId, visited, ref localRows, overlay.member, placementRoot, containerId,
+                        containerId is null ? null : OverlayMapKey(overlay, valueId, known));
+            }
             plan.Remove(sourceOwnership, valueId);
             plan.HeldBy?.Rehome(valueId, sourceOwnership, targetOwnership);
         }
@@ -6030,14 +6040,16 @@ namespace NeoCompose.Runtime
         /// A sparse instance's writes over its construction: rows at its
         /// virtual ids, and at its nested roots', in the store of the root.
         /// They travel with the root into <paramref name="targetOwnership"/>,
-        /// as its stored children do. Null for a row with none.
+        /// as its stored children do. An entry added to a constructed
+        /// unordered list carries that list's id, since the list itself may
+        /// have no row to follow. Null for a row with none.
         /// </summary>
-        private List<(string valueId, Member member)>? WrittenVirtualOverlays(
+        private List<(string valueId, Member member, string? listId)>? WrittenVirtualOverlays(
             NeoWritePlan plan,
             NeoValueOwnership sourceOwnership,
             NeoValueOwnership targetOwnership,
             string rootId,
-            List<(string valueId, Member member)>? found = null)
+            List<(string valueId, Member member, string? listId)>? found = null)
         {
             if (virtualValueIdsByRoot.TryGetValue(rootId, out var ids))
             {
@@ -6049,20 +6061,25 @@ namespace NeoCompose.Runtime
                     && footprintPins.TryGetValue(rootId, out var pins)
                     && pins.Count + plan.Rows.Count < ids.Count)
                 {
-                    var candidates = RentIdList();
+                    var candidates = RentIdSet();
                     try
                     {
-                        candidates.AddRange(pins);
+                        candidates.UnionWith(pins);
                         foreach (var pair in plan.Rows)
-                            if (pair.Key.ownership == sourceOwnership && pair.Value != null
-                                && ids.Contains(pair.Key.id) && !pins.Contains(pair.Key.id))
+                        {
+                            if (pair.Key.ownership != sourceOwnership || pair.Value == null)
+                                continue;
+                            if (ids.Contains(pair.Key.id))
                                 candidates.Add(pair.Key.id);
+                            if (pair.Value.containerId is { } listId && ids.Contains(listId))
+                                candidates.Add(listId);
+                        }
                         foreach (string id in candidates)
                             Consider(id);
                     }
                     finally
                     {
-                        ReturnIdList(candidates);
+                        ReturnIdSet(candidates);
                     }
                 }
                 else
@@ -6074,10 +6091,27 @@ namespace NeoCompose.Runtime
 
             void Consider(string id)
             {
-                if (plan.TryGetWritable(sourceOwnership, id, out _)
+                bool written = plan.TryGetWritable(sourceOwnership, id, out _);
+                if ((written || MembershipMaps(sourceOwnership).byContainer.ContainsKey(id) || plan.StagesMembersOf(id))
                     && TryInferMemberForValueId(id, out Member? member)
                     && ChildOwnership(member, targetOwnership) == targetOwnership)
-                    (found ??= new()).Add((id, member!));
+                {
+                    if (written)
+                        (found ??= new()).Add((id, member, null));
+                    else if (member is ListMember list && IsUnorderedList(list)
+                        && TryResolveCollectionEntryMember(list) is Member entry
+                        && ChildOwnership(entry, targetOwnership) == targetOwnership)
+                        AddEntries(id, entry);
+                }
+            }
+
+            void AddEntries(string listId, Member entry)
+            {
+                var entries = new HashSet<string>(EnumerateContainerMemberValueIds(sourceOwnership, listId));
+                entries.UnionWith(plan.ContainerCandidates(listId));
+                foreach (string id in entries)
+                    if (plan.TryGetWritable(sourceOwnership, id, out MemberValue? row) && row.containerId == listId)
+                        (found ??= new()).Add((id, entry, listId));
             }
 
             if (nestedReplayRootsByOwner.TryGetValue(rootId, out var nested))
@@ -6085,6 +6119,12 @@ namespace NeoCompose.Runtime
                     found = WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, id, found);
             return found;
         }
+
+        /// <summary>The partition of an overlay that <see cref="WrittenVirtualOverlays"/> found, as <see cref="ConstructedMapKey"/> resolves it.</summary>
+        private string? OverlayMapKey((string valueId, Member member, string? listId) overlay, string rootId, Dictionary<string, string?> known) =>
+            overlay.listId is { } listId
+                ? ResolveCreatedValueMapKey(overlay.member, ConstructedMapKey(listId, rootId, known), listId)
+                : ConstructedMapKey(overlay.valueId, rootId, known);
 
         private bool OwnedValueGraphCollidesWithOwnership(
             NeoValueOwnership sourceOwnership,
@@ -6255,8 +6295,8 @@ namespace NeoCompose.Runtime
             if (clone is ObjectMemberValue
                 && plan.TryGetOwnership(sourceValueId, out NeoValueOwnership sourceOwnership)
                 && WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, sourceValueId) is { } overlays)
-                foreach (var (overlayId, overlayMember) in overlays)
-                    CloneValueGraphToOwnership(plan, targetOwnership, overlayId, remappedIds, overlayMember);
+                foreach (var overlay in overlays)
+                    CloneValueGraphToOwnership(plan, targetOwnership, overlay.valueId, remappedIds, overlay.member);
 
             plan.Set(targetOwnership, clone);
             return clone.id;
@@ -8488,6 +8528,8 @@ namespace NeoCompose.Runtime
             IndexCopiedListeners(ownership, value.id, value.copiedChangeListeners);
             NoteEffectRowChange(ownership, value.id, value);
             TrackFootprintPin(value.id);
+            if (value.containerId is not null)
+                TrackFootprintPin(value.containerId);
             if (value.IsRemoved)
                 ForgetInlineMembership(value.id);
             SyncStoredValueNode(ownership, value, node, fromSession);
@@ -8823,14 +8865,17 @@ namespace NeoCompose.Runtime
                 if (partitionRowsAwaitingReplay is { } awaiting)
                     awaiting.AddRange(replayRows);
                 else if (virtualInstanceReplayReady)
+                {
+                    replayRows = WithRootsAwaitingOwner(replayRows);
                     InitializeVirtualInstanceValuesForLoadedRows(replayRows);
+                }
                 // Saved rows under the partition have slots now (P127 §15).
                 PlaceUnplacedSaveRows();
             }
             catch (System.Exception error)
             {
                 // A failed load leaves the partition unloaded, as it was.
-                UnloadValuePartitionRows(mapKey, rollback: true);
+                UnloadValuePartitionRows(mapKey, replayRows);
                 if (error is SaveRowRefusal)
                     throw new NeoSaveValueRefusedException(NeoSaveFormat.P127Revision, $"{error.Message} Value partition '{mapKey}' was not loaded.");
                 throw;
@@ -8861,11 +8906,11 @@ namespace NeoCompose.Runtime
             }
         }
 
-        /// <param name="rollback">
-        /// Undoes a load that failed before announcing itself: the save rows
-        /// under the partition stay, and no change is raised.
+        /// <param name="failedReplay">
+        /// The rows of a load that failed before announcing itself. The save's
+        /// rows among them stay, and no change is raised.
         /// </param>
-        private void UnloadValuePartitionRows(string mapKey, bool rollback = false)
+        private void UnloadValuePartitionRows(string mapKey, IReadOnlyCollection<MemberValue>? failedReplay = null)
         {
             EnsureNotDisposed();
             if (!loadedPartitionRowIds.TryGetValue(mapKey, out var rowIds))
@@ -8873,7 +8918,7 @@ namespace NeoCompose.Runtime
                 throw new System.InvalidOperationException(
                     $"Value partition '{mapKey}' is not loaded. Loaded partitions: [{string.Join(", ", loadedPartitionRowIds.Keys)}].");
             }
-            if (!rollback)
+            if (failedReplay is null)
             {
                 ThrowIfOverlayShadowsPartition(NeoValueOwnership.Save, mapKey, rowIds);
                 ThrowIfOverlayShadowsPartition(NeoValueOwnership.Session, mapKey, rowIds);
@@ -8882,7 +8927,8 @@ namespace NeoCompose.Runtime
             foreach (string rowId in rowIds)
                 NoteDeparture(rowId, RowLayer.Asset, null);
             IReadOnlyCollection<string> virtualRowIds =
-                ClearVirtualInstanceValuesForRows(PartitionReplayRows(mapKey, data.valuePartitions.Load(mapKey).Rows));
+                ClearVirtualInstanceValuesForRows(
+                    failedReplay ?? PartitionReplayRows(mapKey, data.valuePartitions.Load(mapKey).Rows));
             var departing = new HashSet<string>(rowIds);
             departing.UnionWith(virtualRowIds);
             DisposeWrappersTouchingRows(departing);
@@ -8921,7 +8967,7 @@ namespace NeoCompose.Runtime
             if (authoredOwnershipBuilt)
                 BuildAuthoredOwnershipMap();
             InvalidateSharedEvaluationContext();
-            if (!rollback)
+            if (failedReplay is null)
                 RaiseValuePartitionChanged(mapKey, rowIds, containerIds);
         }
 
@@ -8996,7 +9042,8 @@ namespace NeoCompose.Runtime
         /// §6): a row written without a stamp inherits, in order, the stamp
         /// of its committed writable row, a lower save row, its authored row,
         /// then its containment container's effective stamp (created
-        /// member rows live in their container's partition). Rows that
+        /// member rows live in their container's partition), or that of the
+        /// constructed row it writes over. Rows that
         /// resolve no stamp are main-partition and stay unstamped.
         /// </summary>
         private void StampMapKeyForWrite(NeoValueOwnership ownership, MemberValue value)
@@ -9025,9 +9072,9 @@ namespace NeoCompose.Runtime
                 value.mapKey = authored.mapKey;
                 return;
             }
-            if (string.IsNullOrEmpty(value.containerId))
-                return;
-            value.mapKey = ResolveValueRow(value.containerId!)?.mapKey;
+            value.mapKey = string.IsNullOrEmpty(value.containerId)
+                ? rowIndex.GetValueOrDefault(value.id).row?.mapKey
+                : ResolveValueRow(value.containerId!)?.mapKey;
         }
 
         /// <summary>
@@ -13094,11 +13141,14 @@ namespace NeoCompose.Runtime
             }
             if (includeOtherStoreInputs)
                 MarkOtherStoreConstructorInputs(ownership, reachable);
+            ExpandContainmentReachability(ownership, reachable, new Queue<string>(reachable));
             // Storage partitions: overlay rows stamped into a partition that
             // is NOT currently loaded cannot be judged — their containment
             // container (and the rest of the authored subtree anchoring them)
-            // is not in memory. Keep them; reachability re-applies normally
-            // once the partition loads.
+            // is not in memory. Keep them, with what they own; reachability
+            // re-applies normally once the partition loads. They come last:
+            // the walk above knows the type of each row it reaches.
+            var kept = new Queue<string>();
             var store = GetWritableStore(ownership);
             foreach (var row in store.values.Values)
             {
@@ -13106,9 +13156,20 @@ namespace NeoCompose.Runtime
                     continue;
                 if (loadedPartitionRowIds.ContainsKey(row.mapKey!))
                     continue;
-                reachable.Add(row.id);
+                MarkReachableValue(ownership, row.id, reachable, newlyReachable: kept);
             }
-            ExpandContainmentReachability(ownership, reachable);
+            if (ownership == PersistedOwnership && OwnersCanLoad)
+            {
+                // Older saves can hold rows of an object in one of those
+                // partitions under another stamp, or none. Keep them for it.
+                Dictionary<string, string>? parentByValueId = null;
+                var unresolvedOwners = new Dictionary<string, bool>();
+                foreach (string id in store.values.Keys)
+                    if (!reachable.Contains(id) && HasUnresolvedOwner(id,
+                            parentByValueId ??= BuildParentByValueId(NeoCollections.Snapshot(store.values.Values)), unresolvedOwners))
+                        MarkReachableValue(ownership, id, reachable, newlyReachable: kept);
+            }
+            ExpandContainmentReachability(ownership, reachable, kept);
             return reachable;
         }
 
@@ -13125,11 +13186,11 @@ namespace NeoCompose.Runtime
         /// </summary>
         private void ExpandContainmentReachability(
             NeoValueOwnership ownership,
-            HashSet<string> reachable)
+            HashSet<string> reachable,
+            Queue<string> pendingContainers)
         {
             var store = GetWritableStore(ownership);
             var (storeByContainer, _) = MembershipMaps(ownership);
-            var pendingContainers = new Queue<string>(reachable);
             var expandedContainers = new HashSet<string>();
             while (pendingContainers.Count > 0)
             {

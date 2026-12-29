@@ -155,6 +155,8 @@ namespace NeoCompose.Runtime
             return changedMembers.GetValueOrDefault(container);
         }
 
+        internal bool StagesMembersOf(string containerId) => ChangesFor(containerId) is not null;
+
         internal NeoClient.Membership MembershipFor(string container, NeoClient.Membership source)
         {
             var changes = ChangesFor(container);
@@ -602,6 +604,7 @@ namespace NeoCompose.Runtime
 
         private void SetOptions((NeoValueOwnership ownership, string id) key, RowOptions options)
         {
+            HasExplicitPartitions |= options.ExplicitPartition;
             if (options.Silent || options.ExplicitPartition || options.VisibleLeaf || options.ChangedField is not null)
                 (rowOptions ??= new())[key] = options;
             else
@@ -611,6 +614,12 @@ namespace NeoCompose.Runtime
         internal string? ChangedField((NeoValueOwnership ownership, string id) key) => Options(key).ChangedField;
 
         internal bool HasExplicitPartition((NeoValueOwnership ownership, string id) key) => Options(key).ExplicitPartition;
+
+        /// <summary>Whether a staged row was given its partition rather than inheriting it.</summary>
+        internal bool HasExplicitPartitions
+        {
+            get; private set;
+        }
 
         internal bool IsSilent((NeoValueOwnership ownership, string id) key) => Options(key).Silent;
 
@@ -1423,7 +1432,7 @@ namespace NeoCompose.Runtime
                 return true;
             }
             // The only underlying row is a virtual default. No authored or
-            // stored row supplies a map stamp, membership or outgoing links.
+            // stored row supplies membership or outgoing links.
             StoreWritableValue(scope, next, node, fresh: true);
             PersistedData.updatedAt = next.updatedAt;
             foreignWriteRevision = ++WriteRevision;
@@ -1443,7 +1452,7 @@ namespace NeoCompose.Runtime
                     && node.user == null && node.save == null && node.Asset(data) == null ? node.virtualRow : null;
             return inherited is { containerId: null } previous && IsPlainScalar(previous)
                 && IsPlainScalar(next) && previous.GetType() == next.GetType()
-                && !HasLeafMetadata(next) && next.mapKey == null
+                && !HasLeafMetadata(next) && next.mapKey == previous.mapKey
                 && next.classId == previous.classId
                 && TryCommittedPlacement(next.id, out var field) && (parent == null || field.parentValueId == parent)
                 && field.ownership == scope && field.parentOwnership == scope && WithinObject(field)
@@ -1892,6 +1901,8 @@ namespace NeoCompose.Runtime
                 HoldGetterChanges();
                 held = true;
                 InstallCandidateExpansions(preparedExpansions, retiredReplayRows, changed);
+                if (plan.HasExplicitPartitions)
+                    RestampMovedExpansions(plan);
                 if (plan.Bindings.Count != 0)
                 {
                     InvalidateGetterMemo();
