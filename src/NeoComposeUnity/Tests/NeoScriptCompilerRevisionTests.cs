@@ -173,11 +173,7 @@ namespace NeoCompose.Tests
         private static IEnumerable<(string path, object? stamp)> CompiledBodies(string json)
         {
             var open = new Stack<(bool parameters, bool instructions, object? stamp)>();
-            using var reader = new JsonTextReader(new StringReader(json))
-            {
-                DateParseHandling = DateParseHandling.None,
-                MaxDepth = NeoInterningJsonReader.MaxReadDepth,
-            };
+            using JsonTextReader reader = NeoTestExport.Reader(json);
             string? property = null;
             while (reader.Read())
             {

@@ -5,8 +5,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
-using System.Text;
+using System.Linq;
 using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -26,108 +27,89 @@ namespace NeoCompose.Tests
     {
         /// <summary>
         /// The corpus's <c>project.json</c> and partition files, keyed by index
-        /// path. Each file keeps the corpus's own text, so splitting a large
-        /// corpus costs one scan and no second parse.
+        /// path. Copies each part from token to token, because building a large
+        /// corpus's tree takes longer than the parse that follows.
         /// </summary>
         internal static (string projectJson, Dictionary<string, string> partitionJsonByFile) Split(string corpusJson)
         {
-            var partitionJsonByFile = new Dictionary<string, string>(StringComparer.Ordinal)
+            var project = new Dictionary<string, string>(StringComparer.Ordinal);
+            var partitions = new Dictionary<string, string>(StringComparer.Ordinal);
+            string main = "{}";
+            using JsonTextReader reader = Reader(corpusJson);
+            reader.Read();
+            foreach (string name in MemberNames(reader))
             {
-                [NeoProjectExportContract.MainPartitionFile] = "{}",
-            };
-            var index = new JArray
-            {
-                new JObject
+                if (name == "values")
                 {
-                    ["key"] = null,
-                    ["file"] = NeoProjectExportContract.MainPartitionFile,
-                },
-            };
-            var project = new StringBuilder("{");
-            foreach (var (name, value) in Members(corpusJson, 0))
-            {
-                if (name == "\"values\"")
-                {
-                    if (corpusJson[value.start] == '{')
-                        partitionJsonByFile[NeoProjectExportContract.MainPartitionFile] = corpusJson.Substring(value.start, value.length);
+                    bool holdsRows = reader.TokenType == JsonToken.StartObject;
+                    string rows = CopyValue(reader);
+                    main = holdsRows ? rows : "{}";
                 }
-                else if (name == "\"valuePartitions\"")
+                else if (name == "valuePartitions" && reader.TokenType == JsonToken.StartObject)
                 {
-                    if (corpusJson[value.start] != '{')
-                        continue;
-                    foreach (var (partition, rows) in Members(corpusJson, value.start))
-                    {
-                        string file = $"Partitions/partition-{index.Count}.json";
-                        index.Add(new JObject
-                        {
-                            ["key"] = JToken.Parse(partition),
-                            ["file"] = file,
-                        });
-                        partitionJsonByFile[file] = corpusJson.Substring(rows.start, rows.length);
-                    }
+                    foreach (string key in MemberNames(reader))
+                        partitions[key] = CopyValue(reader);
                 }
-                else if (name != "\"partitions\"")
+                else
                 {
-                    project.Append(name).Append(':').Append(corpusJson, value.start, value.length).Append(',');
+                    project[name] = CopyValue(reader);
                 }
             }
-            project.Append("\"partitions\":").Append(index.ToString(Formatting.None)).Append('}');
-            return (project.ToString(), partitionJsonByFile);
+            RequireEnd(reader);
+
+            const string mainFile = NeoProjectExportContract.MainPartitionFile;
+            var partitionJsonByFile = new Dictionary<string, string>(StringComparer.Ordinal) { [mainFile] = main };
+            var index = new JArray { new JObject { ["key"] = null, ["file"] = mainFile } };
+            foreach (var partition in partitions)
+            {
+                string file = $"Partitions/partition-{index.Count}.json";
+                index.Add(new JObject { ["key"] = partition.Key, ["file"] = file });
+                partitionJsonByFile[file] = partition.Value;
+            }
+            project.Remove("valuePartitions");
+            project["partitions"] = index.ToString(Formatting.None);
+            return ("{" + string.Join(",", project.Select(part => JsonConvert.ToString(part.Key) + ":" + part.Value)) + "}", partitionJsonByFile);
+        }
+
+        /// <summary>Reads a document token by token, to the depth the SDK reads.</summary>
+        internal static JsonTextReader Reader(string json) => new(new StringReader(json))
+        {
+            DateParseHandling = DateParseHandling.None,
+            MaxDepth = NeoInterningJsonReader.MaxReadDepth,
+        };
+
+        /// <summary>
+        /// Each member name of the object <paramref name="reader"/> is at, with
+        /// the reader on that member's value. The caller reads the value to its end.
+        /// </summary>
+        internal static IEnumerable<string> MemberNames(JsonTextReader reader)
+        {
+            if (reader.TokenType != JsonToken.StartObject)
+                throw new JsonReaderException($"Expected an object at '{reader.Path}', not {reader.TokenType}.");
+            while (reader.Read() && reader.TokenType == JsonToken.PropertyName)
+            {
+                string name = (string)reader.Value!;
+                reader.Read();
+                yield return name;
+            }
         }
 
         /// <summary>
-        /// The quoted name and the value's place of each member of the object
-        /// at or after <paramref name="index"/>.
+        /// Refuses a document that stops inside its root value or goes on
+        /// after it.
         /// </summary>
-        private static IEnumerable<(string name, (int start, int length) value)> Members(string json, int index)
+        internal static void RequireEnd(JsonTextReader reader)
         {
-            index = json.IndexOf('{', index) + 1;
-            while (true)
-            {
-                while (json[index] == ',' || char.IsWhiteSpace(json[index]))
-                    index++;
-                if (json[index] == '}')
-                    yield break;
-                int nameEnd = StringEnd(json, index);
-                string name = json.Substring(index, nameEnd - index);
-                int start = json.IndexOf(':', nameEnd) + 1;
-                while (char.IsWhiteSpace(json[start]))
-                    start++;
-                index = ValueEnd(json, start);
-                yield return (name, (start, index - start));
-            }
+            if (reader.Depth != 0 || reader.Read())
+                throw new JsonReaderException($"The document does not end with its root value, at '{reader.Path}'.");
         }
 
-        private static int ValueEnd(string json, int index)
+        private static string CopyValue(JsonTextReader reader)
         {
-            int depth = 0;
-            while (true)
-            {
-                switch (json[index])
-                {
-                    case '"':
-                        index = StringEnd(json, index);
-                        continue;
-                    case '{' or '[':
-                        depth++;
-                        break;
-                    case ',' when depth == 0:
-                        return index;
-                    case '}' or ']':
-                        if (depth-- == 0)
-                            return index;
-                        break;
-                }
-                index++;
-            }
-        }
-
-        private static int StringEnd(string json, int quote)
-        {
-            int index = quote + 1;
-            while (json[index] != '"')
-                index += json[index] == '\\' ? 2 : 1;
-            return index + 1;
+            var text = new StringWriter(CultureInfo.InvariantCulture);
+            using var writer = new JsonTextWriter(text);
+            writer.WriteToken(reader);
+            return text.ToString();
         }
 
         internal static NeoJsonProjectDataSource Source(string corpusJson)
