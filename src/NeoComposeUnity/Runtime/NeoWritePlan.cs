@@ -330,7 +330,7 @@ namespace NeoCompose.Runtime
             afterCommit.Clear();
             afterNotifications.Clear();
             changedMembers = null;
-            HasSavedMoves = false;
+            HasSavedMoves = StagedMoveStamps = false;
             AdoptedPartitions = null;
             Version = leafStages = 0;
             Installed = false;
@@ -650,6 +650,13 @@ namespace NeoCompose.Runtime
         /// <summary>The partition of each row that moves with a saved object, once the commit has found them.</summary>
         internal Dictionary<string, string?>? AdoptedPartitions;
 
+        /// <summary>Whether this plan, and not its commit, has stamped what a moved object owns.</summary>
+        internal bool StagedMoveStamps
+        {
+            get; private set;
+        }
+
+        /// <summary>Notes that the rows of every moved object are staged with their stamps.</summary>
         internal void ForgetSavedMoves()
         {
             List<(NeoValueOwnership ownership, string id)>? moved = null;
@@ -660,6 +667,7 @@ namespace NeoCompose.Runtime
                 foreach (var key in moved)
                     MoveSaved(key.ownership, key.id, null);
             HasSavedMoves = false;
+            StagedMoveStamps = true;
         }
 
         internal bool IsSilent((NeoValueOwnership ownership, string id) key) => Options(key).Silent;

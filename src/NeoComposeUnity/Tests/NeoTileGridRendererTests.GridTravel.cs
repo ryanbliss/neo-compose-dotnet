@@ -528,6 +528,56 @@ namespace NeoCompose.Tests
             AssertTravelled(client, "cave", 3);
         }
 
+        /// <summary>A copy stages the first move's stamps, which the way back must replace.</summary>
+        [Test]
+        public void GridTravel_ReturnsInOnePlanAfterACopy([Values] bool withOwner)
+        {
+            using var client = TravelClient();
+            SpawnTraveller(client, 3);
+            var plan = new NeoWritePlan(client);
+            Member item = client.members["item-member"];
+            if (withOwner)
+                client.RestampAdoptedGraph(plan, NeoValueOwnership.Save, "bag", client.members["bag-member"], CaveKey);
+            else
+                client.RestampAdoptedGraph(plan, NeoValueOwnership.Save, "item-1", item, CaveKey);
+            using (client.ReadCandidate(plan))
+                client.CloneValueReference("item-1", NeoValueOwnership.Save, item);
+            client.RestampAdoptedGraph(plan, NeoValueOwnership.Save, "item-1", item, HomeKey);
+            plan.Commit();
+
+            Assert.AreEqual(HomeKey, client.saveValues["item-1"].mapKey);
+            Assert.AreEqual(HomeKey, client.saveValues["count-1"].mapKey);
+            Assert.AreEqual(withOwner ? CaveKey : HomeKey, client.saveValues["count-0"].mapKey);
+        }
+
+        /// <summary>A stamp is no change to announce, but a write that it joins still is.</summary>
+        [Test]
+        public void GridTravel_AnnouncesOnlyWhatTheScriptWrote()
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            var count = (NeoMemberIntWritable)NeoMember.CreateWritable(
+                client, client.members["count-member"], "count-1", NeoValueOwnership.Save);
+            var announced = new List<string>();
+            client.OnWritableValueChanged += (_, id) => announced.Add(id);
+
+            client.EnterScriptWrites();
+            try
+            {
+                count.Set(77);
+                TravelTo(client, traveller, "home", "cave");
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+
+            Assert.AreEqual(77, ((NumberMemberValue)client.saveValues["count-1"]).value);
+            Assert.AreEqual(CaveKey, client.saveValues["count-1"].mapKey);
+            Assert.AreEqual(1, announced.Count(id => id == "count-1"));
+            CollectionAssert.DoesNotContain(announced, "count-2");
+        }
+
         /// <summary>Small writes share one plan, which must forget where the last one moved an object.</summary>
         [Test]
         public void GridTravel_ForgetsAnEarlierMoveInAReusedPlan()

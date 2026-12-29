@@ -4079,8 +4079,9 @@ namespace NeoCompose.Runtime
                 && PersistedData.values.TryGetValue(valueId, out MemberValue? saved) && !saved.IsRemoved)
             {
                 StageAdoptedPartition(plan, ownership, valueId, mapKey, stamps, containerId);
-                // Within one partition, what the object owns is stamped already.
-                if (saved.mapKey != mapKey)
+                // Within one partition, what the object owns is stamped already,
+                // unless this plan has staged stamps for an earlier move.
+                if (saved.mapKey != mapKey || plan.StagedMoveStamps)
                     plan.MoveSaved(ownership, valueId, member);
             }
             else
@@ -4090,10 +4091,24 @@ namespace NeoCompose.Runtime
 
         // Staging invalidates the plan's containment index. Delay it until
         // traversal finishes so multiple unordered lists share one index.
-        private static void StageStamps(NeoWritePlan plan, NeoValueOwnership ownership, Dictionary<string, MemberValue> stamps, bool silent = false)
+        private static void StageStamps(NeoWritePlan plan, NeoValueOwnership ownership, Dictionary<string, MemberValue> stamps)
         {
             foreach (MemberValue stamped in stamps.Values)
-                plan.Set(ownership, stamped, silent: silent, explicitPartition: true);
+                plan.Set(ownership, stamped, explicitPartition: true);
+        }
+
+        /// <summary>
+        /// Stages stamps alone. One says where a row is stored and is no part
+        /// of its value, so only a write already pending is announced.
+        /// </summary>
+        private static void StageSilentStamps(NeoWritePlan plan, NeoValueOwnership ownership, Dictionary<string, MemberValue> stamps)
+        {
+            foreach (MemberValue stamped in stamps.Values)
+            {
+                var key = (ownership, stamped.id);
+                plan.Set(ownership, stamped, plan.ChangedField(key),
+                    silent: !plan.Rows.ContainsKey(key) || plan.IsSilent(key), explicitPartition: true);
+            }
         }
 
         /// <summary>The row as stamped, or null when it has none.</summary>
@@ -4161,9 +4176,8 @@ namespace NeoCompose.Runtime
                 if (pair.Value is not null && plan.Options(pair.Key).MovedAs is { } member && !visited.ContainsKey(pair.Key.id))
                     CollectAdoptedPartitions(plan, pair.Key.ownership, pair.Key.id, member, pair.Value.mapKey, visited, stamps,
                         inPlace: inPlace, sessionStamps: sessionStamps);
-            // A stamp says where a row is stored and is no part of its value.
-            StageStamps(plan, PersistedOwnership, stamps, silent: true);
-            StageStamps(plan, NeoValueOwnership.Session, sessionStamps, silent: true);
+            StageSilentStamps(plan, PersistedOwnership, stamps);
+            StageSilentStamps(plan, NeoValueOwnership.Session, sessionStamps);
             return visited;
         }
 
