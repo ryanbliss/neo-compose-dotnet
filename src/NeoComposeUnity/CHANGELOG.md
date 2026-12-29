@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.110.4] - 2026-12-28
+
+- Opening a second save from a loaded project is faster. Clients of one project share the list of static members and the owner of each initializer, which each client worked out again from the same export.
+
 ## [0.110.3] - 2026-12-28
 
 - A NeoScript `switch` expression over types allocates about 97% less in the evaluator benchmark, and remembers the answer to each class test as `is` does. An arm that reads its binding no longer builds a scope of its own.

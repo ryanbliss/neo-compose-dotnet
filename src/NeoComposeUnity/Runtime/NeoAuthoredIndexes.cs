@@ -29,6 +29,13 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal readonly Dictionary<string, Member> storedSlots = new(StringComparer.Ordinal);
         internal NeoClassHierarchy? hierarchy;
+
+        // Schema only: a client that edits the schema in place drops them.
+        internal Dictionary<NeoValueOwnership, List<Member>>? staticMembers;
+        internal NeoGeneratedTypesSupport.ConstructorInitializerIndex? initializers;
+
+        /// <summary><see cref="ProjectData.valuesEpoch"/> when <see cref="initializers"/> read the default rows.</summary>
+        internal int initializersEpoch;
         internal bool membershipBuilt;
         internal bool ownershipBuilt;
         internal int ownershipEpoch;

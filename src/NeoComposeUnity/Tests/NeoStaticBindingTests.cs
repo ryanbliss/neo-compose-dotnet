@@ -29,6 +29,33 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ClientsOfOneProjectShareStaticMembersUntilTheSchemaChanges()
+        {
+            string[] added = { "static-added-authored" };
+            using var first = BuildClient();
+            ProjectData data = first.ProjectDataForRuntime;
+            Assert.IsTrue(first.CanProveUnreachable(NeoValueOwnership.Session, added));
+            var shared = first.AuthoredIndexes.staticMembers;
+
+            using var second = NeoTestSaveStack.ClientFromSchema(data);
+            Assert.IsTrue(second.CanProveUnreachable(NeoValueOwnership.Session, added));
+            Assert.AreSame(shared, second.AuthoredIndexes.staticMembers);
+
+            data.members["static-added"] = new IntMember
+            {
+                id = "static-added",
+                name = "Added",
+                kind = MemberKind.Int,
+                Modifier = NeoMemberModifierKind.Static,
+                Storage = NeoMemberStorage.Session,
+                valueId = added[0],
+            };
+            data.classes["rules-class"].schema["Added"] = "static-added";
+            first.InvalidateSchemaResolutionCaches();
+            Assert.IsFalse(first.CanProveUnreachable(NeoValueOwnership.Session, added));
+        }
+
+        [Test]
         public void SessionScalar_ReadsAuthoredThenWritesSameStableValueId()
         {
             NeoClient client = BuildClient();
