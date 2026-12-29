@@ -45,10 +45,15 @@ namespace NeoCompose.Tests
                     string rows = CopyValue(reader);
                     main = holdsRows ? rows : "{}";
                 }
-                else if (name == "valuePartitions" && reader.TokenType == JsonToken.StartObject)
+                else if (name == "valuePartitions")
                 {
-                    foreach (string key in MemberNames(reader))
-                        partitions[key] = CopyValue(reader);
+                    // A repeated name replaces the earlier value, as it does in a tree.
+                    partitions.Clear();
+                    if (reader.TokenType != JsonToken.StartObject)
+                        reader.Skip();
+                    else
+                        foreach (string key in MemberNames(reader))
+                            partitions[key] = CopyValue(reader);
                 }
                 else
                 {
@@ -66,7 +71,6 @@ namespace NeoCompose.Tests
                 index.Add(new JObject { ["key"] = partition.Key, ["file"] = file });
                 partitionJsonByFile[file] = partition.Value;
             }
-            project.Remove("valuePartitions");
             project["partitions"] = index.ToString(Formatting.None);
             return ("{" + string.Join(",", project.Select(part => JsonConvert.ToString(part.Key) + ":" + part.Value)) + "}", partitionJsonByFile);
         }

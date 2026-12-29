@@ -920,14 +920,14 @@ namespace NeoCompose.Tests
 
         // The Om_CA_Dict cases add a key to a stored boxed dictionary. Its row keeps
         // the changed dictionary, so the next client of the same schema would read it.
-        private static NeoClient ProbeClient(string probe) => probe.StartsWith("Om_CA_Dict", StringComparison.Ordinal)
-            ? Open(NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.json"))))
-            : Client();
+        private static NeoClient ProbeClient(string probe) =>
+            Client(ownCopy: probe.StartsWith("Om_CA_Dict", StringComparison.Ordinal));
 
-        private static NeoClient Client()
+        private static NeoClient Client(bool ownCopy = false)
         {
             Assert.That(Directory.Exists(Path.Combine(PackageRoot, "P127TypesParity/Generated")), Is.True, "Vendor the compiled types generated artifact.");
-            return Open(NeoTestExport.ReadShared(Path.Combine(PackageRoot, "p127-types-parity-export.json")));
+            string export = Path.Combine(PackageRoot, "p127-types-parity-export.json");
+            return Open(ownCopy ? NeoTestExport.Read(File.ReadAllText(export)) : NeoTestExport.ReadShared(export));
         }
 
         // A constructor argument's stored strings resolve at load, when its instance replays.

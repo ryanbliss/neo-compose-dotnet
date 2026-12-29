@@ -24,6 +24,10 @@ namespace NeoCompose.Tests
             yield return Case("rows that are null", @"{""values"":null,""valuePartitions"":null,""members"":null}");
             yield return Case("null partition", @"{""valuePartitions"":{""a"":null}}");
             yield return Case("repeated names", @"{""values"":{""a"":1},""members"":{""a"":1},""values"":{""b"":2},""members"":{""b"":2},""valuePartitions"":{""p"":{""a"":1},""p"":{""b"":2}}}");
+            yield return Case("repeated partitions", @"{""valuePartitions"":{""a"":{}},""valuePartitions"":{""b"":{}}}");
+            yield return Case("repeated partitions, then empty", @"{""valuePartitions"":{""a"":{}},""valuePartitions"":{}}");
+            yield return Case("repeated partitions, then null", @"{""valuePartitions"":{""a"":{}},""valuePartitions"":null}");
+            yield return Case("partitions that are a list", @"{""valuePartitions"":[{""a"":1}],""values"":{""b"":2}}");
             yield return Case("old partition index", @"{""partitions"":[{""key"":""a"",""file"":""b""}],""values"":{}}");
             yield return Case("brackets in strings", "{ \"members\" : { \"a\" : \"}],{\\\"\\\\\" } ,\n \"values\" : { \"b\" : [ \"]\" , 1.50, -0, 1e3, true ] } }");
             yield return Case("single quotes", "{'values':{'a':{'id':'a'}},'metadata':{'schemaVersion':1}}");
