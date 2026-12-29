@@ -159,6 +159,7 @@ namespace NeoCompose.Runtime.NeoScript
                 Slots.Add(parameter.id, Slots.Count);
             }
             AddDeclarations(instructions);
+            AddPatternDeclarations(instructions);
             temporaryListSlots = FindTemporaryListSlots(instructions);
             body = instructions;
         }
@@ -566,15 +567,50 @@ namespace NeoCompose.Runtime.NeoScript
                     case IfInstruction conditional:
                         foreach (var branch in conditional.branches)
                         {
-                            for (var expression = branch.expression; expression != null; expression = expression.connective?.to)
-                                if (expression.condition?.operand1 is IsCheckPointer { bindingId: string id })
-                                    Add(id);
                             AddDeclarations(branch.instructions);
                         }
                         if (conditional.elseInstructions is not null)
                             AddDeclarations(conditional.elseInstructions);
                         break;
                 }
+            }
+        }
+
+        // Pattern bindings are declared in expressions, so this walks them all.
+        // Ids are unique within a body, so one that a nested body declares only
+        // leaves a slot unused here.
+        private void AddPatternDeclarations(Instruction[] instructions)
+        {
+            HashSet<string>? armBindings = null;
+            try
+            {
+                NeoScriptIrWalker.AnyPointer(instructions, pointer =>
+                {
+                    switch (pointer)
+                    {
+                        case IsCheckPointer { bindingId: { } id }:
+                            Add(id);
+                            break;
+                        case SwitchExpressionPointer selection:
+                            armBindings ??= new HashSet<string>(StringComparer.Ordinal);
+                            armBindings.Add(selection.selectorId);
+                            foreach (SwitchExpressionArm arm in selection.arms)
+                            {
+                                if (arm.pattern.bindingId is { } binding)
+                                    armBindings.Add(binding);
+                            }
+                            break;
+                        // An arm binds only what it reads.
+                        case VariablePointer variable when armBindings?.Contains(variable.variableId) == true:
+                            Add(variable.variableId);
+                            break;
+                    }
+                    return false;
+                });
+            }
+            catch (NotSupportedException)
+            {
+                // A binding without a slot goes through the scope's dictionary.
             }
         }
 
@@ -1299,6 +1335,33 @@ namespace NeoCompose.Runtime.NeoScript
                 bindings![bindingId] = new EvaluationValue(value);
                 hasDynamicBindings = true;
             }
+        }
+
+        /// <summary>
+        /// Stores <paramref name="value"/> in the slot this frame's layout
+        /// declares for the binding, kept in <paramref name="cachedBinding"/>.
+        /// False, having stored nothing, when it declares none.
+        /// </summary>
+        internal bool TrySetOwnSlot(string bindingId, ref NeoScriptVariableBinding? cachedBinding, object? value)
+        {
+            if (layout is null)
+                return false;
+            NeoScriptVariableBinding? binding = cachedBinding;
+            if (!ReferenceEquals(binding?.Layout, layout))
+            {
+                if (!layout.Slots.TryGetValue(bindingId, out int slot))
+                    return false;
+                cachedBinding = binding = new NeoScriptVariableBinding(layout, slot);
+            }
+            SetSlotValue(binding!.Slot, value);
+            return true;
+        }
+
+        /// <summary>Empties the slot <see cref="TrySetOwnSlot"/> stored into, if this frame holds it.</summary>
+        internal void ClearOwnSlot(NeoScriptVariableBinding? binding)
+        {
+            if (binding is not null && ReferenceEquals(binding.Layout, layout))
+                ClearSlot(binding.Slot);
         }
 
         /// <param name="value">An <see cref="NSGetterEvaluator.EvaluateValue"/> result.</param>

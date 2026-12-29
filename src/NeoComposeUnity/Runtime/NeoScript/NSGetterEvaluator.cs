@@ -3154,7 +3154,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (arm.guard != null || arm.pattern.kind != "constant"
                     || arm.pattern.constant?.typeInfo is not EnumTypeInfo option || option.enumId != type.enumId
                     || arm.pattern.constant.value is not JArray { Count: 1 } ids
-                    || ids[0] is not JValue { Value: string id } || SwitchArmBindsScope(selection, arm))
+                    || ids[0] is not JValue { Value: string id } || BindingsOf(selection, arm) != SwitchArmBindings.None)
                     return null;
                 entries.TryAdd(id, arm.value);
             }
@@ -3189,47 +3189,98 @@ namespace NeoCompose.Runtime.NeoScript
                 if (pattern.kind == "constant")
                     matches = JsEqual(selected, EvalPointer(pattern.constantPointer ??= new ValuePointer { type = PointerKind.Value, value = pattern.constant! }, scope, ctx), ctx);
                 if (pattern.kind == "type")
-                    matches = selected is not null && RuntimeTypeCheck(selected, pattern.checkType!, ctx);
+                    matches = selected is not null && RuntimeTypeCheck(selected, pattern.checkType!, ctx, site: pattern.site ??= new TypeCheckSite());
                 if (!matches)
                     continue;
-                NeoScriptScope child = scope;
-                if (arm.bindsScope ??= SwitchArmBindsScope(selection, arm))
+                SwitchArmBindings binds = arm.binds ??= BindingsOf(selection, arm);
+                NeoScriptScope child = binds == SwitchArmBindings.None ? scope : BindSwitchArm(selection, pattern, binds, scope, selected);
+                bool passed = arm.guard is null || Equals(EvalPointer(arm.guard, child, ctx), true);
+                object? value = passed ? EvalPointer(arm.value, child, ctx) : null;
+                if (binds != SwitchArmBindings.None && ReferenceEquals(child, scope))
                 {
-                    child = scope.CreateBlock();
-                    child.SetLocal(selection.selectorId, selected);
-                    if (pattern.kind == "type" && pattern.bindingId is { } binding)
-                        child.SetLocal(binding, IsCheckBinding(selected, pattern.checkType!));
+                    // The bindings end with the arm, so a frame that suspends
+                    // later does not keep them.
+                    scope.ClearOwnSlot(selection.selectorBinding);
+                    scope.ClearOwnSlot(pattern.runtimeBinding);
                 }
-                if (arm.guard is not null && !Equals(EvalPointer(arm.guard, child, ctx), true))
-                    continue;
-                return EvalPointer(arm.value, child, ctx);
+                if (passed)
+                    return value;
             }
             throw new NSGetterRuntimeError("Switch expression is not exhaustive for the runtime value.");
         }
 
-        // An arm needs its own block only when it reads the selector or its
-        // pattern binding, declares a binding of its own, or builds a value
-        // that may capture the scope. IR the walker does not know keeps it.
-        private static bool SwitchArmBindsScope(SwitchExpressionPointer selection, SwitchExpressionArm arm)
+        /// <summary>What a switch arm binds before its guard and value run.</summary>
+        [Flags]
+        internal enum SwitchArmBindings
+        {
+            None = 0,
+            Selector = 1,
+            Pattern = 2,
+            /// <summary>The arm runs in a block of its own, which holds every binding.</summary>
+            Block = 4,
+        }
+
+        // The frame's slots hold what the arm reads. A frame that declares no
+        // slot for it (a try block, a closure's capture) takes a block instead.
+        private static NeoScriptScope BindSwitchArm(
+            SwitchExpressionPointer selection,
+            SwitchExpressionPattern pattern,
+            SwitchArmBindings binds,
+            NeoScriptScope scope,
+            object? selected)
+        {
+            object? bound = pattern.bindingId is null ? null : IsCheckBinding(selected, pattern.checkType!);
+            if ((binds & SwitchArmBindings.Block) == 0
+                && ((binds & SwitchArmBindings.Selector) == 0
+                    || scope.TrySetOwnSlot(selection.selectorId, ref selection.selectorBinding, selected))
+                && ((binds & SwitchArmBindings.Pattern) == 0
+                    || scope.TrySetOwnSlot(pattern.bindingId!, ref pattern.runtimeBinding, bound)))
+            {
+                return scope;
+            }
+            NeoScriptScope block = scope.CreateBlock();
+            block.SetLocal(selection.selectorId, selected);
+            if (pattern.bindingId is { } binding)
+                block.SetLocal(binding, bound);
+            return block;
+        }
+
+        // An arm binds the selector and its pattern only when it reads them.
+        // It needs a block only for an out declaration, which ends with the
+        // arm, or for a literal that may capture the scope. IR the walker
+        // does not know keeps the block.
+        private static SwitchArmBindings BindingsOf(SwitchExpressionPointer selection, SwitchExpressionArm arm)
         {
             string selectorId = selection.selectorId;
             string? bindingId = arm.pattern.bindingId;
-            Func<Pointer, bool> binds = pointer => pointer switch
+            var binds = SwitchArmBindings.None;
+            Func<Pointer, bool> collect = pointer =>
             {
-                VariablePointer variable => variable.variableId == selectorId || variable.variableId == bindingId,
-                ValuePointer literal => literal.valueTemplate is not null || literal.value.value is Newtonsoft.Json.Linq.JContainer,
-                IsCheckPointer check => check.bindingId is not null,
-                OutPointer => true,
-                _ => false,
+                switch (pointer)
+                {
+                    case VariablePointer variable when variable.variableId == selectorId:
+                        binds |= SwitchArmBindings.Selector;
+                        break;
+                    case VariablePointer variable when variable.variableId == bindingId:
+                        binds |= SwitchArmBindings.Pattern;
+                        break;
+                    case OutPointer:
+                    case ValuePointer literal when literal.valueTemplate is not null || literal.value.value is Newtonsoft.Json.Linq.JContainer:
+                        binds |= SwitchArmBindings.Block;
+                        break;
+                }
+                return false;
             };
             try
             {
-                return arm.guard is not null && NeoScriptIrWalker.AnyPointer(arm.guard, binds)
-                    || NeoScriptIrWalker.AnyPointer(arm.value, binds);
+                if (arm.guard is not null)
+                    NeoScriptIrWalker.AnyPointer(arm.guard, collect);
+                NeoScriptIrWalker.AnyPointer(arm.value, collect);
+                return binds;
             }
             catch (NotSupportedException)
             {
-                return true;
+                return SwitchArmBindings.Block;
             }
         }
 
@@ -8924,9 +8975,13 @@ namespace NeoCompose.Runtime.NeoScript
         private static bool EvalTypeTest(IsCheckPointer test, NeoScriptScope scope, Context ctx)
         {
             object? value = EvalPointer(test.pointer, scope, ctx);
-            if (test.bindingId is not null)
-                scope.SetLocal(test.bindingId, IsCheckBinding(value, test.checkType));
-            return RuntimeTypeCheck(value, test.checkType, ctx, site: test);
+            if (test.bindingId is { } binding)
+            {
+                object? bound = IsCheckBinding(value, test.checkType);
+                if (!scope.TrySetOwnSlot(binding, ref test.runtimeBinding, bound))
+                    scope.SetLocal(binding, bound);
+            }
+            return RuntimeTypeCheck(value, test.checkType, ctx, site: test.site);
         }
 
         private static bool EvalCondition(
@@ -11052,7 +11107,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             internal readonly int parameterCount;
             internal readonly TypeInfo returnType;
-            internal readonly TypeInfo? entryTypeCheck;
+            internal readonly IsCheckPointer? entryTypeCheck;
             internal readonly bool returnsConstructedVector;
             internal readonly Pointer? expression;
             // The condition a predicate body returns, tested without a box.
@@ -11070,7 +11125,7 @@ namespace NeoCompose.Runtime.NeoScript
                     && statements[0] is ReturnInstruction { pointer: IsCheckPointer { pointer: VariablePointer tested } check }
                     && tested.variableId == parameters[parameterCount - 1].id)
                 {
-                    entryTypeCheck = check.checkType;
+                    entryTypeCheck = check;
                     readsOnly = true;
                     return;
                 }
@@ -11148,7 +11203,7 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly bool returnsConstructedVector;
             // A body that only returns its entry's type test, like the filter
             // GetObjects<T> lowers to, runs the test without a frame.
-            private readonly TypeInfo? entryTypeCheck;
+            private readonly IsCheckPointer? entryTypeCheck;
             private readonly FunctionWithReturnType body;
             private readonly NeoScriptExecutionOptions? options;
             // A body that only returns an expression, the common lambda
@@ -11256,7 +11311,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 ctx.trace.Push(body);
                 if (entryTypeCheck is not null)
-                    return ctx.trace.Complete(Box(RuntimeTypeCheck(entry, entryTypeCheck, ctx)));
+                    return ctx.trace.Complete(Box(RuntimeTypeCheck(entry, entryTypeCheck.checkType, ctx, site: entryTypeCheck.site)));
                 if (pair)
                 {
                     scope!.ResetInvocationLocals(parameterCount);
@@ -11315,7 +11370,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 ctx.trace.Push(body);
                 if (entryTypeCheck is not null)
-                    return ctx.trace.Complete(RuntimeTypeCheck(entry, entryTypeCheck, ctx));
+                    return ctx.trace.Complete(RuntimeTypeCheck(entry, entryTypeCheck.checkType, ctx, site: entryTypeCheck.site));
                 BindEntry(in cursor, entry, condition is not null);
                 if (condition is not null)
                     return ctx.trace.Complete(EvalBooleanExpression(condition, scope!, expressionContext!));
@@ -13863,10 +13918,13 @@ namespace NeoCompose.Runtime.NeoScript
             return da - db;
         }
 
-        /// <summary>
-        /// Runtime tag-check for <c>is</c>. Mirrors TS-side
-        /// <c>runtimeTypeCheck</c>.
-        /// </summary>
+        /// <summary>What a type test in the IR keeps between evaluations.</summary>
+        internal sealed class TypeCheckSite
+        {
+            internal InstanceCheck? checkedClass;
+            internal TypeBinding? closedTarget;
+        }
+
         internal sealed class InstanceCheck
         {
             internal readonly object schema;
@@ -13886,8 +13944,13 @@ namespace NeoCompose.Runtime.NeoScript
                 this.result = result;
             }
         }
+
+        /// <summary>
+        /// Runtime tag-check for <c>is</c> and switch type patterns. Mirrors
+        /// TS-side <c>runtimeTypeCheck</c>.
+        /// </summary>
         private static bool RuntimeTypeCheck(object? value, TypeInfo checkType, Context ctx,
-            HashSet<object>? seenCollections = null, IsCheckPointer? site = null)
+            HashSet<object>? seenCollections = null, TypeCheckSite? site = null)
         {
             if (site != null && checkType is (ClassTypeInfo { typeArguments: null } or InterfaceTypeInfo { typeArguments: null })
                 && value is NeoObjectRecord { reference: { classId: string id } row } record
@@ -13928,7 +13991,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         private static bool CheckType(object? value, TypeInfo checkType, Context ctx,
-            HashSet<object>? seenCollections = null, IsCheckPointer? site = null)
+            HashSet<object>? seenCollections = null, TypeCheckSite? site = null)
         {
             // P110 §5. A function's frame always holds a concrete type argument.
             if (checkType.type == MemberKind.Generic && NeoFunctionTypeArguments.IsFunctionGeneric(checkType))

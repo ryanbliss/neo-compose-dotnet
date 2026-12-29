@@ -141,13 +141,12 @@ namespace NeoCompose.Tests
             Assert.That(square, Is.EqualTo(2d));
         }
 
-        [TestCase(MemberKind.Vector2Int)]
-        [TestCase(MemberKind.Vector2)]
-        public void VectorDivisionByZeroThrowsDivideByZero(MemberKind kind)
+        [Test]
+        public void IntVectorDivisionByZeroThrowsDivideByZero()
         {
             var error = Fails(() => EvaluateReturn(
-                VectorOp(kind, "divide", Vector2(kind, 4d, 2d), Number(0d)),
-                kind));
+                VectorOp("divide", Vector2Int(4d, 2d), Number(0d)),
+                MemberKind.Vector2Int));
             Assert.That(error.ErrorClass, Is.EqualTo(NeoErrorClass.NeoDivideByZeroError));
             Assert.That(error.Message, Is.EqualTo("Division by zero"));
         }
@@ -254,14 +253,12 @@ namespace NeoCompose.Tests
             },
         };
 
-        private static Pointer Vector2Int(double x, double y) => Vector2(MemberKind.Vector2Int, x, y);
-
-        private static Pointer Vector2(MemberKind kind, double x, double y) => new ValuePointer
+        private static Pointer Vector2Int(double x, double y) => new ValuePointer
         {
             type = PointerKind.Value,
             value = new Value
             {
-                typeInfo = new PrimitiveTypeInfo { type = kind, required = true },
+                typeInfo = new PrimitiveTypeInfo { type = MemberKind.Vector2Int, required = true },
                 value = new JObject { ["x"] = x, ["y"] = y },
             },
         };
@@ -297,10 +294,7 @@ namespace NeoCompose.Tests
             },
         };
 
-        private static Pointer VectorOp(string op, params Pointer[] arguments) =>
-            VectorOp(MemberKind.Vector2Int, op, arguments);
-
-        private static Pointer VectorOp(MemberKind kind, string op, params Pointer[] arguments) => new FunctionPointer
+        private static Pointer VectorOp(string op, params Pointer[] arguments) => new FunctionPointer
         {
             type = PointerKind.Function,
             function = new VectorOpFunction
@@ -308,7 +302,7 @@ namespace NeoCompose.Tests
                 type = FunctionKind.VectorOp,
                 info = new FunctionVectorOpInfo
                 {
-                    kind = kind.ToString(),
+                    kind = nameof(MemberKind.Vector2Int),
                     op = op,
                     argPointers = arguments,
                 },

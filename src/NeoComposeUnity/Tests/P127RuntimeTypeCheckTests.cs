@@ -55,7 +55,7 @@ namespace NeoCompose.Tests
             try
             {
                 Assert.AreEqual(true, NSGetterEvaluator.EvalPointer(site, scope, ctx));
-                Assert.IsNotNull(site.checkedClass);
+                Assert.IsNotNull(site.site.checkedClass);
             }
             finally
             {

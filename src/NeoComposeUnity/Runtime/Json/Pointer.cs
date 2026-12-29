@@ -233,8 +233,8 @@ namespace NeoCompose.Runtime.Json
     /// <summary>Mirror of <c>INSPointerIsCheck</c>.</summary>
     public sealed class IsCheckPointer : Pointer
     {
-        [JsonIgnore] internal NeoScript.NSGetterEvaluator.InstanceCheck? checkedClass;
-        [JsonIgnore] internal TypeBinding? closedTarget;
+        [JsonIgnore] internal readonly NeoScript.NSGetterEvaluator.TypeCheckSite site = new();
+        [JsonIgnore] internal NeoScript.NeoScriptVariableBinding? runtimeBinding;
         public Pointer pointer = null!;
         public TypeInfo checkType = null!;
         public string? bindingId;
@@ -480,6 +480,9 @@ namespace NeoCompose.Runtime.Json
         public string kind = null!;
         public Value? constant;
         [JsonIgnore] internal ValuePointer? constantPointer;
+        /// <summary>Set by a type pattern's first test; a constant pattern has none.</summary>
+        [JsonIgnore] internal NeoScript.NSGetterEvaluator.TypeCheckSite? site;
+        [JsonIgnore] internal NeoScript.NeoScriptVariableBinding? runtimeBinding;
         public TypeInfo? checkType;
         public string? bindingId;
     }
@@ -489,9 +492,9 @@ namespace NeoCompose.Runtime.Json
         public SwitchExpressionPattern pattern = null!;
         public Pointer? guard;
         public Pointer value = null!;
-        /// <summary>Whether the arm evaluates in its own block; null until its first match checks.</summary>
+        /// <summary>What the arm binds before it runs; null until its first match checks.</summary>
         [JsonIgnore]
-        internal bool? bindsScope;
+        internal NeoScript.NSGetterEvaluator.SwitchArmBindings? binds;
     }
 
     /// <summary>Mirror of <c>INSPointerSwitchExpression</c>.</summary>
@@ -501,6 +504,7 @@ namespace NeoCompose.Runtime.Json
         public Pointer selector = null!;
         public string selectorId = null!;
         public SwitchExpressionArm[] arms = null!;
+        [JsonIgnore] internal NeoScript.NeoScriptVariableBinding? selectorBinding;
         internal bool checkedOptions;
         internal Dictionary<string, Pointer>? byOption;
     }
