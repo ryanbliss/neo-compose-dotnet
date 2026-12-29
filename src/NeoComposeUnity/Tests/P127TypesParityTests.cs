@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
@@ -133,7 +132,8 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(ReviewFixReturns))]
         public void ReviewFixReturnsAfterSerializedSaveReplay(string probe)
         {
-            ProjectData Schema()
+            // The writing and the reading client share no schema, as in separate runs.
+            ProjectData Schema(string side) => NeoTestExport.ReadShared(nameof(ReviewFixReturnsAfterSerializedSaveReplay) + side, () =>
             {
                 ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.json")));
                 NeoSchemaClass statics = data.classes.Values.Single(schema => schema.name == "ReviewStoredBoxes");
@@ -141,9 +141,9 @@ namespace NeoCompose.Tests
                 foreach (string memberId in statics.schema.Values)
                     data.members[memberId].Storage = NeoMemberStorage.Save;
                 return data;
-            }
+            });
             string serialized;
-            using (NeoClient client = Open(Schema()))
+            using (NeoClient client = Open(Schema("Write")))
             {
                 NeoSchemaClass statics = client.ProjectDataForRuntime.classes.Values.Single(schema => schema.name == "ReviewStoredBoxes");
                 var ctx = client.RentDirectFunctionContext(NeoValueOwnership.Session);
@@ -203,7 +203,7 @@ namespace NeoCompose.Tests
                 AssertDurableChildren(argumentId);
             }
             // Reopen exactly the SDK's serialized output, without warming or repairing its graph.
-            using NeoClient reopened = Open(Schema(), serialized);
+            using NeoClient reopened = Open(Schema("Read"), serialized);
             AssertReviewReturn(reopened, probe);
             NeoSchemaClass savedStatics = reopened.ProjectDataForRuntime.classes.Values.Single(schema => schema.name == "ReviewStoredBoxes");
             foreach (string name in new[] { "Tuple", "Nested", "Deep", "Replacement" })
@@ -222,15 +222,16 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(AggregateConstructorReturns))]
         public void AggregateConstructorReturnsAfterSerializedSaveReplay(string probe)
         {
-            ProjectData Schema()
+            // The writing and the reading client share no schema, as in separate runs.
+            ProjectData Schema(string side) => NeoTestExport.ReadShared(nameof(AggregateConstructorReturnsAfterSerializedSaveReplay) + side, () =>
             {
                 ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.json")));
                 foreach (NeoSchemaClass store in data.classes.Values.Where(schema => schema.name.StartsWith("R3", StringComparison.Ordinal) && schema.name.EndsWith("Store", StringComparison.Ordinal)))
                     data.members[store.schema["Value"]].Storage = NeoMemberStorage.Save;
                 return data;
-            }
+            });
             string serialized;
-            using (NeoClient client = Open(Schema()))
+            using (NeoClient client = Open(Schema("Write")))
             {
                 var ctx = client.RentDirectFunctionContext(NeoValueOwnership.Session);
                 try
@@ -287,7 +288,7 @@ namespace NeoCompose.Tests
                 Assert.That(stored.values.ContainsKey(argumentId), Is.True, "The constructor argument must survive even when its body only reads Count.");
             }
             // The second client gets the untouched serialized SDK Save, with no live object caches.
-            using NeoClient reopened = Open(Schema(), serialized);
+            using NeoClient reopened = Open(Schema("Read"), serialized);
             AssertReviewReturn(reopened, probe);
         }
 
@@ -345,15 +346,16 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(NestedSetConstructorReturns))]
         public void NestedSetConstructorReturnsAfterSerializedSaveReplay(string probe)
         {
-            ProjectData Schema()
+            // The writing and the reading client share no schema, as in separate runs.
+            ProjectData Schema(string side) => NeoTestExport.ReadShared(nameof(NestedSetConstructorReturnsAfterSerializedSaveReplay) + side, () =>
             {
                 ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.json")));
                 foreach (NeoSchemaClass store in data.classes.Values.Where(schema => schema.name.StartsWith("R4", StringComparison.Ordinal) && schema.name.EndsWith("Store", StringComparison.Ordinal)))
                     data.members[store.schema["Value"]].Storage = NeoMemberStorage.Save;
                 return data;
-            }
+            });
             string serialized;
-            using (NeoClient client = Open(Schema()))
+            using (NeoClient client = Open(Schema("Write")))
             {
                 var ctx = client.RentDirectFunctionContext(NeoValueOwnership.Session);
                 try
@@ -404,7 +406,7 @@ namespace NeoCompose.Tests
             }
             var stored = Newtonsoft.Json.JsonConvert.DeserializeObject<ProjectSaveData>(serialized)!;
             Assert.That(stored.staticBindings, Has.Count.EqualTo(6));
-            ProjectData schema = Schema();
+            ProjectData schema = Schema("Read");
             var containerEntries = stored.values.Values.Where(row => row.containerId is not null).ToLookup(row => row.containerId!);
             foreach (var binding in stored.staticBindings)
             {
@@ -524,15 +526,16 @@ namespace NeoCompose.Tests
         public void BoxedSetConstructorReturnsAfterSerializedSaveReplay(string probe)
         {
             string storeName = "R5" + probe.Substring("Constructor".Length).Replace("Payload", "Store");
-            ProjectData Schema()
+            // The writing and the reading client share no schema, as in separate runs.
+            ProjectData Schema(string side) => NeoTestExport.ReadShared(nameof(BoxedSetConstructorReturnsAfterSerializedSaveReplay) + side, () =>
             {
                 ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.json")));
-                NeoSchemaClass store = data.classes.Values.Single(schema => schema.name == storeName);
-                data.members[store.schema["Value"]].Storage = NeoMemberStorage.Save;
+                foreach (NeoSchemaClass store in data.classes.Values.Where(schema => schema.name.StartsWith("R5", StringComparison.Ordinal) && schema.name.EndsWith("Store", StringComparison.Ordinal)))
+                    data.members[store.schema["Value"]].Storage = NeoMemberStorage.Save;
                 return data;
-            }
+            });
             string serialized;
-            using (NeoClient client = Open(Schema()))
+            using (NeoClient client = Open(Schema("Write")))
             {
                 var ctx = client.RentDirectFunctionContext(NeoValueOwnership.Session);
                 try
@@ -620,7 +623,7 @@ namespace NeoCompose.Tests
                 _ => new[] { 3d, 1d, 2d },
             };
             Assert.That(numbers, Is.EquivalentTo(expected), probe);
-            using NeoClient reopened = Open(Schema(), serialized);
+            using NeoClient reopened = Open(Schema("Read"), serialized);
             AssertReviewReturn(reopened, probe);
         }
 
@@ -924,22 +927,10 @@ namespace NeoCompose.Tests
         // A constructor argument's stored strings resolve at load, when its instance replays.
         private static NeoClient Open(ProjectData data, string? serialized = null) =>
             NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: serialized, assumeCurrentSchema: false,
-                localization: NeoLocalization.LoadMain(data.localization, new LocaleSource()));
-
-        private sealed class LocaleSource : INeoLocalizationLocaleFileSource
-        {
-            public bool TryLoadResourcesLocale(ProjectLocalizationExport localization, string locale, out ProjectLocalizationLocaleFile? file)
-            {
-                file = JsonConvert.DeserializeObject<ProjectLocalizationLocaleFile>(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.locale.json")));
-                return true;
-            }
-
-            public Task<ProjectLocalizationLocaleFile?> LoadStreamingAssetsLocaleAsync(ProjectLocalizationExport localization, string locale, string streamingAssetsRelativePath)
-                => Task.FromResult<ProjectLocalizationLocaleFile?>(null);
-        }
+                localization: NeoTestExport.Localization(data, Path.Combine(PackageRoot, "p127-types-parity-export.locale.json")));
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "p127-types-parity-fixture.json"));
 
         private static NSFunctionMember Probe(NeoClient client, string name) =>
             (NSFunctionMember)client.members.Values.Single(member => member is NSFunctionMember && member.name == name);
