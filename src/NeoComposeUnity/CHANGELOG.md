@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.110.3] - 2026-12-28
+
+- A NeoScript `switch` expression over types allocates about 97% less in the evaluator benchmark, and remembers the answer to each class test as `is` does. An arm that reads its binding no longer builds a scope of its own.
+- An `is` binding in a `return`, a lambda or a nested condition is as cheap to store as one in an `if`.
+
 ## [0.110.2] - 2026-12-28
 
 - A list keeps an index write when it grows afterward. `list[0] = 9; list.Add(3);` on a local list could put the old entry back.

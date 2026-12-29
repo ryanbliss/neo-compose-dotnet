@@ -480,7 +480,8 @@ namespace NeoCompose.Runtime.Json
         public string kind = null!;
         public Value? constant;
         [JsonIgnore] internal ValuePointer? constantPointer;
-        [JsonIgnore] internal readonly NeoScript.NSGetterEvaluator.TypeCheckSite site = new();
+        /// <summary>Set by a type pattern's first test; a constant pattern has none.</summary>
+        [JsonIgnore] internal NeoScript.NSGetterEvaluator.TypeCheckSite? site;
         [JsonIgnore] internal NeoScript.NeoScriptVariableBinding? runtimeBinding;
         public TypeInfo? checkType;
         public string? bindingId;

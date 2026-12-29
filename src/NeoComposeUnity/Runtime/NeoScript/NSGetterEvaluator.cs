@@ -3189,7 +3189,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (pattern.kind == "constant")
                     matches = JsEqual(selected, EvalPointer(pattern.constantPointer ??= new ValuePointer { type = PointerKind.Value, value = pattern.constant! }, scope, ctx), ctx);
                 if (pattern.kind == "type")
-                    matches = selected is not null && RuntimeTypeCheck(selected, pattern.checkType!, ctx, site: pattern.site);
+                    matches = selected is not null && RuntimeTypeCheck(selected, pattern.checkType!, ctx, site: pattern.site ??= new TypeCheckSite());
                 if (!matches)
                     continue;
                 SwitchArmBindings binds = arm.binds ??= BindingsOf(selection, arm);

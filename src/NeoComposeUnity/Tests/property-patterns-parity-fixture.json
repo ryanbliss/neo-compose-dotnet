@@ -15,6 +15,7 @@
     "  public Part Part = new Part();",
     "  public Part? Spare;",
     "  public object? Any;",
+    "  public Reference<Part>? Ref;",
     "  public int Reads = 0;",
     "  public int Counted { get { Reads = Reads + 1; return N; } }",
     "  public Part? CountedPart { get { Reads = Reads + 1; return Spare; } }",
@@ -24,6 +25,10 @@
     "class Box<T> { public T? Value; }",
     "class Loose { public int V = 0; public static bool operator ==(Loose? a, Loose? b) => true; public static bool operator !=(Loose? a, Loose? b) => false; }",
     "class Rules { public static Item Source = new Seed { N = 4 }; public static bool Ready = Source is Seed { N: > 2, Tone: .Red } s && s.Flag; public static int Score = Source switch { Seed { N: 4 } => 40, { } => 1 }; public NeoDelegate<bool, Item> Match = (item) => item is Seed { N: > 2 }; public static bool Same(Item item, bool strict = true) => strict && item is { N: 3 }; }",
+    "class Store { public static Item? Held; public static Part Shared = new Part { Inner = new Part { Z = 3 } }; public static Part? Made => new Part { Z = 9 }; public static bool Ready = Store.Shared is { Inner: { Z: 3 } }; }",
+    "class Slot<T> { public static Item? Held; }",
+    "class Trunk { public virtual Part? Core => new Part { Z = 6 }; }",
+    "class Leaf : Trunk { public override Part? Core => null; public string Check() => $\"{base.Core is { Z: > 5 }} {this.Core is { }} {base.Core switch { { Z: 6 } => \"six\", _ => \"other\" }}\"; }",
     "class Probe {",
     "  static int calls = 0;",
     "  static Item? Take(Item? item) { calls = calls + 1; return item; }",
@@ -69,6 +74,14 @@
     "  public static string ArmNested() { Item a = new Seed { N = 6 }; Item b = new Tool(); return a switch { Seed s => b switch { Tool t when t.N > s.N => \"more\", Tool t => $\"{s.N}-{t.Wear}\", _ => \"none\" } + $\":{s.N}\", _ => \"other\" }; }",
     "  public static string ArmInTry() { Item a = new Seed { N = 6 }; string t = \"\"; for (int i = 0; i < 2; i++) { try { t = t + (a switch { Seed s when s.N > 6 => \"big\", Seed s => $\"{s.N}\", _ => \"none\" }); bool held = a is Seed s2 && s2.N == 6; t = t + $\"{held}\"; throw \"x\"; } catch (string e) { t = t + (a switch { Seed s => $\"c{s.N} \", _ => \"\" }); } } return t; }",
     "  public static string ArmLazy() { List<Item> items = [new Seed(), new Tool(), new Item(), new Seed { N = 4 }]; string t = \"\"; foreach (int n in items.Where((i) => i switch { Seed s => s.N > 2, Tool w => w.Wear > 9, _ => true }).Select((i) => i switch { Seed s when s.N > 3 => -s.N, Seed s => s.N, _ => 0 })) { t = t + $\"{n} \"; } return t; }",
+    "  static string Tier(float f) => f switch { -0.1 => \"minus\", 0.1 => \"tenth\", >= 0.7 => \"high\", _ => \"low\" };",
+    "  static string Cost(decimal d) => d switch { 1.5 => \"mid\", > 1.5 => \"over\", _ => \"under\" };",
+    "  public static string InexactNumbers() { float f = 0.1; decimal d = 1.5m; Item a = new Item { F = -0.1, D = 0.7m }; return $\"{B(f is 0.1, f is > 0.1)} {B(f is <= 0.1, f is not 0.1)} {B(d is 1.5, d is < 1.6)} {B(a is { F: -0.1, D: 0.7 }, a is { F: < -0.1 })} {Tier(0.1)} {Tier(-0.1)} {Tier(0.7)} {Tier(0.6)} {Cost(1.5m)} {Cost(1.6m)} {Cost(1m)}\"; }",
+    "  public static string BoxedComparisons() { Item a = new Item { Any = 3 }; Item b = new Item { Any = 0.1 }; Item c = new Item { Any = \"s\" }; return $\"{B(a is { Any: > 2 }, a is { Any: > 3 })} {B(b is { Any: 0.1 }, b is { Any: > 0.1 })} {B(c is { Any: > 2 }, c is not { Any: > 2 })}\"; }",
+    "  static IEnumerable<string> Labels(List<Item> items) { foreach (Item item in items) { yield return item switch { Seed s when s.N > 5 => $\"S{s.N}\", Seed s => $\"s{s.N}\", Tool t => $\"t{t.Wear}\", _ => \"-\" }; if (item is Tool { N: > 0 } w) { yield return $\"w{w.N}\"; yield return $\"W{w.Wear}\"; } } }",
+    "  public static string Generator() { List<Item> items = [new Seed { N = 9 }, new Tool(), new Item(), new Seed()]; IEnumerable<string> labels = Labels(items); string t = \"\"; foreach (string a in labels) { foreach (string b in Labels([new Tool { N = 1 }])) t = t + b; t = t + a + \" \"; } return t; }",
+    "  public static string References() { Item a = new Item { Ref = Store.Shared }; bool direct = a.Ref is Part { Inner: not null } p && p.Inner.Z == 3; bool nested = a is { Ref: Part { Inner: Part { Z: > 2 } q } } && q.Z == 3; return $\"{B(direct, nested)} {a is { Ref: { Inner: not null } } && a.Ref.Inner.Z == 3}\"; }",
+    "  public static string Statics() { Slot<int>.Held = new Item { Spare = new Part { Z = 5 } }; string t = Store.Shared switch { { Inner: Part { Z: > 2 } p } => $\"{p.Z}\", _ => \"no\" }; Store.Held = new Item { Spare = new Part { Z = 5 } }; bool narrowed = Slot<int>.Held is { Spare: not null, Part.Z: 1 } && Store.Held is { Spare: not null } && Store.Held.Spare.Z == 5; return $\"{B(Store.Shared is { Inner.Z: 3 }, Store.Made is { Z: < 9 })} {B(narrowed, Slot<string>.Held is { })} {Store.Ready} {t} {new Leaf().Check()}\"; }",
     "}"
   ],
   "returns": {
@@ -105,6 +118,11 @@
     "ArmRecursion": "321",
     "ArmNested": "6-5:6",
     "ArmInTry": "6Truec6 6Truec6 ",
-    "ArmLazy": "3 0 -4 "
+    "ArmLazy": "3 0 -4 ",
+    "InexactNumbers": "True False True False True True True False tenth minus high low mid over under",
+    "BoxedComparisons": "True False True False False True",
+    "Generator": "t5w1W5S9 t5w1W5t5 t5w1W5w3 t5w1W5W5 t5w1W5- t5w1W5s3 ",
+    "References": "True True True",
+    "Statics": "True False True False True 3 True False six"
   }
 }
