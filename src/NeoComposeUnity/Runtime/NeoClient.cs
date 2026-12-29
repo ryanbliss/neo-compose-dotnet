@@ -4074,7 +4074,7 @@ namespace NeoCompose.Runtime
         internal void RestampAdoptedGraph(NeoWritePlan plan, NeoValueOwnership ownership,
             string valueId, Member member, string? mapKey, string? containerId = null)
         {
-            var stamps = new List<MemberValue>();
+            var stamps = new Dictionary<string, MemberValue>(System.StringComparer.Ordinal);
             bool defers = ownership == PersistedOwnership;
             if (defers)
                 StageAdoptedPartition(plan, ownership, valueId, mapKey, stamps, containerId);
@@ -4082,7 +4082,7 @@ namespace NeoCompose.Runtime
                 CollectAdoptedPartitions(plan, ownership, valueId, member, mapKey, new(), stamps, containerId);
             // Staging invalidates the plan's containment index. Delay it until
             // traversal finishes so multiple unordered lists share one index.
-            foreach (MemberValue stamped in stamps)
+            foreach (MemberValue stamped in stamps.Values)
                 plan.Set(ownership, stamped, explicitPartition: true);
             if (defers && plan.Resolve(ownership, valueId) is ObjectMemberValue or ArrayMemberValue or { comparer: not null })
                 plan.DeferAdoptedPartitions(ownership, valueId, member);
@@ -4090,7 +4090,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>The row as stamped, or null when it has none.</summary>
         private MemberValue? StageAdoptedPartition(NeoWritePlan plan, NeoValueOwnership ownership,
-            string valueId, string? mapKey, List<MemberValue> stamps, string? containerId)
+            string valueId, string? mapKey, Dictionary<string, MemberValue> stamps, string? containerId)
         {
             // Sparse schema defaults have no row to move. Do not materialize them.
             MemberValue? row = plan.Resolve(ownership, valueId);
@@ -4101,12 +4101,15 @@ namespace NeoCompose.Runtime
                 && !IsReferenceOwnedByReplayingVirtualInstance(ownership, valueId))
                 throw new InvalidOperationException($"Value '{valueId}' already belongs to unordered list '{row.containerId}', expected '{containerId}'.");
             if (row.mapKey == mapKey && (containerId is null || row.containerId == containerId))
+            {
+                stamps.Remove(valueId);
                 return row;
+            }
             MemberValue stamped = CloneRowForWrite(row);
             stamped.mapKey = mapKey;
             if (containerId is not null)
                 stamped.containerId = containerId;
-            stamps.Add(stamped);
+            stamps[valueId] = stamped;
             return stamped;
         }
 
@@ -4134,18 +4137,20 @@ namespace NeoCompose.Runtime
                 adoptedRoots.Clear();
             var plan = new NeoWritePlan(this);
             var visited = new Dictionary<string, string?>(System.StringComparer.Ordinal);
-            var stamps = new List<MemberValue>();
+            // By row: an object can be reached before the one that owns it,
+            // whose later stamp is the one that counts.
+            var stamps = new Dictionary<string, MemberValue>(System.StringComparer.Ordinal);
             foreach (var root in roots)
                 // An object that reached another moved one already stamped it.
                 if (!visited.ContainsKey(root.Key) && HoldsSaved(root.Key))
                     CollectAdoptedPartitions(plan, PersistedOwnership, root.Key, root.Value, PersistedData.values[root.Key].mapKey, visited, stamps, inPlace: true);
             if (stamps.Count == 0)
                 return;
-            foreach (MemberValue stamped in stamps)
+            foreach (MemberValue stamped in stamps.Values)
                 plan.Set(PersistedOwnership, stamped, silent: true, explicitPartition: true);
             plan.Commit();
             // A silent write leaves members on the rows it replaced.
-            foreach (MemberValue stamped in stamps)
+            foreach (MemberValue stamped in stamps.Values)
                 foreach (NeoMember member in IndexedNodes(stamped.id))
                     if (!member.isDisposed && member.ownership == PersistedOwnership)
                         member.RefreshCommittedValue();
@@ -4205,15 +4210,20 @@ namespace NeoCompose.Runtime
 
         private void CollectAdoptedPartitions(NeoWritePlan plan, NeoValueOwnership ownership,
             string valueId, Member member, string? mapKey, Dictionary<string, string?> visited,
-            List<MemberValue> stamps, string? containerId = null, bool inPlace = false)
+            Dictionary<string, MemberValue> stamps, string? containerId = null, bool inPlace = false)
         {
             // An object can be reached again below one that moved after it.
             if (visited.TryGetValue(valueId, out string? stampedKey) && stampedKey == mapKey)
                 return;
             visited[valueId] = mapKey;
-            MemberValue? row = inPlace && TryStampInPlace(ownership, valueId, mapKey)
-                ? plan.Resolve(ownership, valueId)
-                : StageAdoptedPartition(plan, ownership, valueId, mapKey, stamps, containerId);
+            MemberValue? row;
+            if (inPlace && TryStampInPlace(ownership, valueId, mapKey))
+            {
+                stamps.Remove(valueId);
+                row = plan.Resolve(ownership, valueId);
+            }
+            else
+                row = StageAdoptedPartition(plan, ownership, valueId, mapKey, stamps, containerId);
             if (row is null)
                 return;
             foreach (var child in EnumerateOwnedChildLinks(row, member))

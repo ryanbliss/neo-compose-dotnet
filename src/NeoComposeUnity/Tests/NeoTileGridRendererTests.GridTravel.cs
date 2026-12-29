@@ -22,7 +22,7 @@ namespace NeoCompose.Tests
         private static readonly string CaveKey = NeoClient.MakeWorldPartitionKey("cave");
 
         /// <summary>Two grids that ship in their own partitions, and objects that carry a bag of items.</summary>
-        private static ProjectData BuildTravelProjectData(int authoredItems = -1)
+        private static ProjectData BuildTravelProjectData(int authoredItems = -1, int looseItem = -1)
         {
             var data = BuildClassBackedTileGridProjectData();
             AddPlacementResultSchema(data);
@@ -93,9 +93,15 @@ namespace NeoCompose.Tests
                     [grid + "-objects"] = Row(grid + "-objects", new JArray()),
                 };
             }
+            var home = (JObject)partitions[HomeKey];
+            if (looseItem >= 0)
+                foreach (MemberValue row in ItemRows(looseItem))
+                {
+                    row.createdAt = row.updatedAt = NeoTimestamp.Now();
+                    home[row.id] = JObject.FromObject(row);
+                }
             if (authoredItems >= 0)
             {
-                var home = (JObject)partitions[HomeKey];
                 foreach (MemberValue row in TravellerRows(authoredItems))
                 {
                     row.createdAt = row.updatedAt = NeoTimestamp.Now();
@@ -360,6 +366,41 @@ namespace NeoCompose.Tests
             Assert.AreEqual(CaveKey, client.saveValues["count-1"].mapKey);
             count.Set(1);
             AssertTravelled(client, "cave", 3);
+        }
+
+        /// <summary>The item is adopted in one grid, and then its owner in another, before either is stamped.</summary>
+        [Test]
+        public void GridTravel_StampsAnItemWithItsOwnersLastGrid([Values] bool whileSaving, [Values] bool authoredItem)
+        {
+            string save;
+            using (var before = TravelClient())
+            {
+                TravelTo(before, SpawnTraveller(before, 2), "home", "cave");
+                save = before.SerializeSaveData();
+            }
+            using var client = NeoTestSaveStack.ClientFromSchema(
+                BuildTravelProjectData(looseItem: authoredItem ? 2 : -1), loadedSaveContent: save);
+            LoadTravelGrids(client);
+            foreach (MemberValue row in ItemRows(2))
+            {
+                row.mapKey = HomeKey;
+                // The save holds an authored item, and reads its count from the project.
+                if (!authoredItem || row.id == "item-2")
+                    client.SetWritableValue(NeoValueOwnership.Save, row);
+            }
+            var capture = whileSaving ? client.CaptureSave() : null;
+
+            Bag(client).AddSerialized(NeoValueWritePayload.FromValueReference("item-2"));
+            TravelTo(client, Traveller(client), "cave", "home");
+
+            var rows = (JObject)JObject.Parse(client.SerializeSaveData())["values"]!;
+            foreach (string id in TravellerRows(3).Select(row => row.id))
+                if (rows[id] is { } stamped)
+                    Assert.AreEqual(HomeKey, (string?)stamped["mapKey"], id);
+            AssertBag(client, 3);
+            capture?.Serialize();
+            if (!authoredItem)
+                AssertTravelled(client, "home", 3);
         }
 
         [Test]
