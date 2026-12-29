@@ -4066,16 +4066,17 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Stamps an adopted graph with its slot's partition. A script reads a
-        /// Session graph's stamps before it ends, so those are all set here. In
-        /// the save, only the root's is: moving an object must not cost more
-        /// for each row it owns, and nothing needs their stamps until
+        /// Session graph's stamps before it ends, and attached save clients read
+        /// a User graph's, so those are all set here. In the save, only the
+        /// root's is: moving an object must not cost more for each row it owns,
+        /// and nothing needs their stamps until
         /// <see cref="FlushAdoptedPartitions"/>.
         /// </summary>
         internal void RestampAdoptedGraph(NeoWritePlan plan, NeoValueOwnership ownership,
             string valueId, Member member, string? mapKey, string? containerId = null)
         {
             var stamps = new Dictionary<string, MemberValue>(System.StringComparer.Ordinal);
-            bool defers = ownership == PersistedOwnership;
+            bool defers = ownership == NeoValueOwnership.Save;
             if (defers)
                 StageAdoptedPartition(plan, ownership, valueId, mapKey, stamps, containerId);
             else

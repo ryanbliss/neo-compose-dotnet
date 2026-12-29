@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
@@ -417,6 +418,34 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { CaveKey }, client.sessionValues.Values.Select(row => row.mapKey).Distinct());
             client.UnloadValuePartition(HomeKey);
             Assert.IsNotNull(client.ResolveValueRow(copy!));
+        }
+
+        /// <summary>A save client reads the user client's rows, and doesn't know which of them moved.</summary>
+        [Test]
+        public async Task GridTravel_StampsWhatAUserObjectOwnsForTheSaveClient()
+        {
+            ProjectData data = BuildTravelProjectData();
+            using var user = await NeoClient.CreateAsync(new NeoTestSaveStack.SchemaOnlyLoader(data), null, null,
+                NeoLocalization.CreateEmpty(null), null, default, NeoValueOwnership.User);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.AttachUserClient(user);
+            LoadTravelGrids(client);
+            user.SetWritableValue(NeoValueOwnership.User, new ArrayMemberValue { id = "bag", value = Array.Empty<string>(), mapKey = CaveKey });
+            foreach (MemberValue row in ItemRows(0))
+            {
+                row.mapKey = HomeKey;
+                user.SetWritableValue(NeoValueOwnership.User, row);
+            }
+            var bag = (NeoMemberListWritable)NeoMember.CreateWritable(user, user.members["bag-member"], "bag", NeoValueOwnership.User);
+            bag.AddSerialized(NeoValueWritePayload.FromValueReference("item-0"));
+            CollectionAssert.AreEqual(new[] { "item-0" }, ((ArrayMemberValue)client.ResolveValueRow("bag")!).value);
+
+            string copy = client.CloneValueReference("item-0");
+
+            CollectionAssert.AreEqual(new[] { CaveKey }, client.sessionValues.Values.Select(row => row.mapKey).Distinct());
+            client.UnloadValuePartition(HomeKey);
+            Assert.IsNotNull(client.ResolveValueRow(copy));
+            Assert.IsFalse(client.AwaitsPartition(client.ResolveValueRow("count-0")!));
         }
 
         /// <summary>A Session field of a saved row is in no save, but it keeps its partition loaded.</summary>
