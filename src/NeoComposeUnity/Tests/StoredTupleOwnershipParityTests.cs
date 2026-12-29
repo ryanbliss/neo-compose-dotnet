@@ -142,7 +142,7 @@ namespace NeoCompose.Tests
                 (Root + "held-collection-alias-parity-fixture.json", HeldAliasExport, "HeldCollectionAlias_"),
             })
             {
-                JObject fixture = JObject.Parse(File.ReadAllText(file));
+                JObject fixture = NeoTestExport.ReadJson(file);
                 foreach (string section in new[] { "returns", "refuses", "persists" })
                     foreach (var test in fixture[section]?.Children<JProperty>() ?? Enumerable.Empty<JProperty>())
                         yield return new TestCaseData(export, test.Name, test.Value, section == "refuses", section == "persists")

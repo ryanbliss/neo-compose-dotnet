@@ -27,7 +27,7 @@ namespace NeoCompose.Tests
         [Test]
         public void SavedDefaultsFollowTheirListElementThroughEditsToItsList()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-fixture.json"));
+            JObject fixture = NeoTestExport.ReadJson(Root + "list-element-identity-parity-fixture.json");
             string export = File.ReadAllText(Root + "list-element-identity-parity-export.json");
             using NeoClient client = Open(export);
             Assert.That(Invoke(client, "Learned"), Is.EqualTo(fixture["returns"]!.Value<string>("Learned")));
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests
         [Test]
         public void StoredCopiesKeepTheIdsTheyWereStoredWith()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-fixture.json"));
+            JObject fixture = NeoTestExport.ReadJson(Root + "list-element-identity-parity-fixture.json");
             JToken copies = fixture["storedCopies"]!;
             JObject project = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-export.json"));
             var values = (JObject)project["values"]!;
@@ -81,7 +81,7 @@ namespace NeoCompose.Tests
         public void DefaultsMovedToAnotherSlotSurviveAReload([Values("Reorder", "Bench", "Promote")] string probe)
         {
             string export = File.ReadAllText(Root + "list-element-identity-parity-export.json");
-            JObject fixture = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-fixture.json"));
+            JObject fixture = NeoTestExport.ReadJson(Root + "list-element-identity-parity-fixture.json");
             string expected = fixture["persists"]!.Value<string>(probe)!;
             using NeoClient client = Open(export);
             Invoke(client, probe + "Write");
@@ -94,7 +94,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ADefaultListenerFollowsItsListElementThroughEditsToItsList()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Root + "list-element-identity-parity-fixture.json"));
+            JObject fixture = NeoTestExport.ReadJson(Root + "list-element-identity-parity-fixture.json");
             string export = AddListener(
                 File.ReadAllText(Root + "list-element-identity-parity-export.json"), fixture["listener"]!);
             using NeoClient client = Open(export);
@@ -114,7 +114,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ADefaultListenerKeepsItsOwnRowBelowAnEntryWithNoSource()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Root + "listener-below-list-element-parity-fixture.json"));
+            JObject fixture = NeoTestExport.ReadJson(Root + "listener-below-list-element-parity-fixture.json");
             string export = File.ReadAllText(Root + "listener-below-list-element-parity-export.json");
             foreach (JToken listener in fixture["listeners"]!)
                 export = AddListener(export, listener);
@@ -126,7 +126,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ValuesSavedOnRowsAConstructorClonesSurviveAReload()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Root + "listener-below-list-element-parity-fixture.json"));
+            JObject fixture = NeoTestExport.ReadJson(Root + "listener-below-list-element-parity-fixture.json");
             string export = File.ReadAllText(Root + "listener-below-list-element-parity-export.json");
             using NeoClient client = Open(export);
             Invoke(client, "CloneWrite");
@@ -141,7 +141,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ValuesSavedOnAnArgumentAndItsCloneSurviveAReload()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Root + "cloned-argument-identity-parity-fixture.json"));
+            JObject fixture = NeoTestExport.ReadJson(Root + "cloned-argument-identity-parity-fixture.json");
             string export = File.ReadAllText(Root + "cloned-argument-identity-parity-export.json");
             foreach (JProperty probe in ((JObject)fixture["persists"]!).Properties())
             {
@@ -167,7 +167,7 @@ namespace NeoCompose.Tests
         [Test]
         public void AnArgumentAndItsCloneHaveTheWebsIds()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Root + "cloned-argument-identity-parity-fixture.json"));
+            JObject fixture = NeoTestExport.ReadJson(Root + "cloned-argument-identity-parity-fixture.json");
             JObject export = JObject.Parse(File.ReadAllText(Root + "cloned-argument-identity-parity-export.json"));
             AssertIds();
             // An edit stores the default that Part.Copy clones.

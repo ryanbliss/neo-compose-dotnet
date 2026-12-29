@@ -9,10 +9,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using Unity.Profiling;
@@ -129,12 +127,12 @@ namespace NeoCompose.Tests
             ProjectData data = NeoTestExport.ReadShared(exportPath);
             NeoLocalization? localization = localePath is null
                 ? null
-                : NeoLocalization.LoadMain(data.localization, new LocaleSource(localePath));
+                : NeoTestExport.Localization(data, localePath);
             return NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false, localization: localization);
         }
 
         internal static JObject Source(string sourcePath) =>
-            JObject.Parse(File.ReadAllText(sourcePath));
+            NeoTestExport.ReadJson(sourcePath);
 
         /// <summary>
         /// Runs <paramref name="names"/> twice on a client of its own, closes
@@ -164,23 +162,6 @@ namespace NeoCompose.Tests
             }
             client.Dispose();
             return new WeakReference(client);
-        }
-
-        private sealed class LocaleSource : INeoLocalizationLocaleFileSource
-        {
-            private readonly string path;
-
-            internal LocaleSource(string path) => this.path = path;
-
-            public bool TryLoadResourcesLocale(ProjectLocalizationExport localization, string locale, out ProjectLocalizationLocaleFile? file)
-            {
-                file = JsonConvert.DeserializeObject<ProjectLocalizationLocaleFile>(File.ReadAllText(path));
-                return true;
-            }
-
-            public Task<ProjectLocalizationLocaleFile?> LoadStreamingAssetsLocaleAsync(
-                ProjectLocalizationExport localization, string locale, string streamingAssetsRelativePath)
-                => Task.FromResult<ProjectLocalizationLocaleFile?>(null);
         }
     }
 }

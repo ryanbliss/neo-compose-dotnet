@@ -63,6 +63,6 @@ namespace NeoCompose.Tests
                 assumeCurrentSchema: false);
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "nullable-value-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "nullable-value-parity-fixture.json"));
     }
 }

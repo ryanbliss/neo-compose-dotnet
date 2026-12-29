@@ -29,7 +29,7 @@ namespace NeoCompose.Tests
                 yield return new TestCaseData(null, null, false, false, false).SetName("B7_MissingFixture");
                 yield break;
             }
-            JObject fixture = JObject.Parse(File.ReadAllText(Fixture));
+            JObject fixture = NeoTestExport.ReadJson(Fixture);
             var unityDiff = new HashSet<string>(fixture["unityDiff"]!.Values<string>()!, StringComparer.Ordinal);
             int count = 0;
             foreach (string section in new[] { "returns", "refuses", "persists" })
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests
         [Test]
         public void UnityDifferenceTagsNameExactlyThreeReturnCases()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Fixture));
+            JObject fixture = NeoTestExport.ReadJson(Fixture);
             string[] names = fixture["unityDiff"]!.Values<string>().ToArray()!;
             Assert.That(names.Length, Is.EqualTo(3));
             Assert.That(names.Distinct(StringComparer.Ordinal).Count(), Is.EqualTo(3));
@@ -62,7 +62,7 @@ namespace NeoCompose.Tests
             Assert.That(Directory.Exists(Root + "P127GlobalizationParity/Generated"), Is.True,
                 "Vendor the generated artifact alongside its export.");
             Assert.That(File.Exists(Root + "P127GlobalizationParity/NeoGeneratedFiles.json"), Is.True);
-            using var initial = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var initial = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var reloaded = persists ? NeoTestSaveStack.WriteAndReload(initial, name!) : null;
             NeoClient client = reloaded ?? initial;
             var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");

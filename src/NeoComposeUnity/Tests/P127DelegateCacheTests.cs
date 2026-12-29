@@ -26,8 +26,13 @@ namespace NeoCompose.Tests
         [SetUp]
         public void SetUp()
         {
-            client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/p127-equality-parity-export.json")), assumeCurrentSchema: false);
-            client.ProjectDataForRuntime.members["b6-cache-function"] = new FunctionMember
+            client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared("p127-delegate-cache", Schema), assumeCurrentSchema: false);
+        }
+
+        private static ProjectData Schema()
+        {
+            var schema = NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/p127-equality-parity-export.json"));
+            schema.members["b6-cache-function"] = new FunctionMember
             {
                 id = "b6-cache-function",
                 name = "Value",
@@ -36,6 +41,7 @@ namespace NeoCompose.Tests
                 returnTypeInfo = IntType,
                 argumentTypes = Array.Empty<FunctionArgumentTypeInfo>(),
             };
+            return schema;
         }
 
         [TearDown]

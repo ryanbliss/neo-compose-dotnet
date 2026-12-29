@@ -18,7 +18,7 @@ namespace NeoCompose.Tests
         {
             const string root = "Packages/com.ryanbliss.neocompose/Tests/";
             var project = JObject.Parse(File.ReadAllText(root + "synth-example.json"));
-            var fixture = JObject.Parse(File.ReadAllText(root + "switch-expression-example.json"));
+            var fixture = NeoTestExport.ReadJson(root + "switch-expression-example.json");
             foreach (string kind in new[] { "classes", "members", "constructors" })
             {
                 foreach (var property in ((JObject)fixture[kind]).Properties())

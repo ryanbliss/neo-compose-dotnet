@@ -696,7 +696,7 @@ namespace NeoCompose.Tests
 
         private static NeoClient Client(ProjectData? input = null)
         {
-            ProjectData data = input ?? NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-export.json")));
+            ProjectData data = input ?? NeoTestExport.ReadShared(Path.Combine(PackageRoot, "variant-spawn-performance-export.json"));
             NeoClient client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
             client.RegisterGeneratedClassFactories(
                 client.classes.Keys.ToDictionary(id => id,
@@ -713,7 +713,7 @@ namespace NeoCompose.Tests
         }
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-source.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "variant-spawn-performance-source.json"));
 
         private static object? InvokeProbe(NeoClient client, string name, params object?[] args)
         {

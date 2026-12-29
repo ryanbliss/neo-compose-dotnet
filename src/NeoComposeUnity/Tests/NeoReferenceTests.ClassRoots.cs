@@ -14,7 +14,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ReferenceReadsFreestandingClassRootAndPreservesWritableIdentity()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             using var value = new Parity.Tally(7);
             var reference = NeoGeneratedTypesSupport.ReadReference<Parity.Tally>(app.Client, (object)value.valueId!)!;
 
@@ -28,7 +28,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ReferenceReadsFreestandingClassThroughReadOnlyContract()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             using var value = new Parity.Tally(7);
             var reference = NeoGeneratedTypesSupport.ReadReference<Parity.IReadOnlyTally>(app.Client, (object)value.valueId!)!;
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ClassReferenceStillRejectsMissingTarget()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             var reference = NeoGeneratedTypesSupport.ReadReference<Parity.Tally>(app.Client, (object)"missing-class-root")!;
 
             StringAssert.Contains("no longer exists", Assert.Catch(() => _ = reference.Value)!.Message);
@@ -50,7 +50,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ReadOnlyClassReferencePreservesAssetPermissions()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             var reference = NeoGeneratedTypesSupport.ReadReference<Parity.IReadOnlyTally>(app.Client, (object)Parity.Probe.Stock.valueId!)!;
 
             Assert.AreEqual(Parity.Probe.Stock.N, reference.Value.N);

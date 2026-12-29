@@ -190,7 +190,7 @@ namespace NeoCompose.Tests
 
         private static NeoClient Client(string? saved = null)
         {
-            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "variant-selectors-export.json")));
+            ProjectData data = NeoTestExport.ReadShared(Path.Combine(PackageRoot, "variant-selectors-export.json"));
             NeoClient client = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved, assumeCurrentSchema: false);
             // The fixture now uses TrySpawn, which resolves class views through
             // the same registration normally supplied by the generated facade.
@@ -209,7 +209,7 @@ namespace NeoCompose.Tests
         }
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "variant-selectors-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "variant-selectors-fixture.json"));
 
         private static object? InvokeProbe(NeoClient client, string name, params object?[] args)
         {

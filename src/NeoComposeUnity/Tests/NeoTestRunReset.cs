@@ -40,13 +40,18 @@ namespace NeoCompose.Tests
         }
 
         /// <summary>
-        /// A fixture or parameterized group drops its shared exports when it
-        /// finishes. Unity's collector scans the whole live heap, so exports
-        /// kept for the run slow every later allocation-heavy test.
+        /// A parameterized group drops the exports its clients shared, and a
+        /// fixture also the files it parsed. Unity's collector scans the whole
+        /// live heap, so exports kept for the run slow every later
+        /// allocation-heavy test.
         /// </summary>
         public void TestFinished(ITestResult result)
         {
-            if (result.Test.IsSuite)
+            if (!result.Test.IsSuite)
+                return;
+            if (result.Test.Method is null)
+                NeoTestExport.ReleaseParsed();
+            else
                 NeoTestExport.ReleaseShared();
         }
     }

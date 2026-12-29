@@ -42,10 +42,11 @@ namespace NeoCompose.Tests
         [TestCase(true, true)]
         public void RemoveTupleAcrossInvocations(bool save, bool unordered)
         {
-            using NeoClient client = NeoSourceParityFixture.CreateClient(FixtureFile);
+            ProjectData schema = NeoSourceParityFixture.ReadProject(FixtureFile);
             if (unordered)
-                foreach (ListMember member in client.members.Values.OfType<ListMember>().Where(member => member.name == "Items"))
+                foreach (ListMember member in schema.members.Values.OfType<ListMember>().Where(member => member.name == "Items"))
                     member.ListKind = NeoListKind.Unordered;
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(schema, assumeCurrentSchema: false);
             string factory = client.members.Values.Single(member => member.name == "CreateRemovalBag").id;
             object created = NeoMemberNSFunction.GetOrCreateStatic(client, factory).InvokeStatic()!;
             string id = ((INeoValueReference)created).valueId!;

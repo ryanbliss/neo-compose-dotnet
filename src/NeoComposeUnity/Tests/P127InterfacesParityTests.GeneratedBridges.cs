@@ -5,7 +5,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using NeoCompose.Runtime;
@@ -1358,7 +1357,7 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(HistoricalGeneratedCases))]
         public void GeneratedHistoricalBridgeMatchesFixture(string group, int slot, string neoExpected, string? monoExpected, Func<NeoClient, object?> invoke)
         {
-            var fixture = JObject.Parse(File.ReadAllText(Root + "p127-interfaces-parity-fixture.json"));
+            var fixture = NeoTestExport.ReadJson(Root + "p127-interfaces-parity-fixture.json");
             if (slot >= 0)
                 Assert.That(fixture["returns"]![group]!.Value<string>()!.Split(',')[slot], Is.EqualTo(neoExpected), "Shared fixture pin changed");
             using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);

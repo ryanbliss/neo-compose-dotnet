@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -20,7 +19,7 @@ namespace NeoCompose.Tests
         {
             foreach (string group in new[] { "class", "collection", "set", "dictionary", "controls", "snapshots", "paired", "references" })
             {
-                var fixture = JObject.Parse(File.ReadAllText(Root + group + "-source.json"));
+                var fixture = NeoTestExport.ReadJson(Root + group + "-source.json");
                 foreach (var result in ((JObject)fixture["returns"]!).Properties())
                     yield return new TestCaseData(Root + group + "-export.json", result.Name, result.Value.ToObject<object>(), false).SetName(group + ":" + result.Name);
                 foreach (var refusal in ((JObject)fixture["refuses"]!).Properties())

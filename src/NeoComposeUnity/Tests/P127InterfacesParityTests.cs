@@ -22,7 +22,7 @@ namespace NeoCompose.Tests
         private const string Root = "Packages/com.ryanbliss.neocompose/Tests/";
         private const string Export = Root + "p127-interfaces-parity-export.json";
 
-        public static IEnumerable<TestCaseData> Cases() => JObject.Parse(File.ReadAllText(Root + "p127-interfaces-parity-fixture.json"))["returns"]!
+        public static IEnumerable<TestCaseData> Cases() => NeoTestExport.ReadJson(Root + "p127-interfaces-parity-fixture.json")["returns"]!
             .Children<JProperty>().Select(test => new TestCaseData(test.Name, test.Value).SetName("B3_" + test.Name));
 
         [Test]
@@ -76,7 +76,7 @@ namespace NeoCompose.Tests
                 ((G.R24EIV<G.R24EIQ<G.R24EK4>>)CreateParityValue(client, G.R24EC4<G.R24EK4>.CreateWritable)).V, // R24EC4K4IVIQK4
                 ((G.R24EIV<G.R24EG<G.R24EK4>>)CreateParityValue(client, G.R24EC4<G.R24EK4>.CreateWritable)).V, // R24EC4K4IVGK4
             };
-            var expected = JObject.Parse(File.ReadAllText(Root + "p127-interfaces-parity-fixture.json"))["returns"]!["R24DefaultSlots"]!.Value<string>();
+            var expected = NeoTestExport.ReadJson(Root + "p127-interfaces-parity-fixture.json")["returns"]!["R24DefaultSlots"]!.Value<string>();
             TestContext.WriteLine(string.Join(",", actual));
             var values = expected!.Split(',').Select(int.Parse).ToArray();
             Assert.That(actual.Length, Is.EqualTo(values.Length));
@@ -97,7 +97,7 @@ namespace NeoCompose.Tests
                 ((G.R24HC2<int>)CreateParityValue(client, G.R24HC2<int>.CreateWritable)).E(0), // R24HC2E
                 ((G.R24HC2<int>)CreateParityValue(client, G.R24HC2<int>.CreateWritable)).G(0), // R24HC2G
             };
-            var expected = JObject.Parse(File.ReadAllText(Root + "p127-interfaces-parity-fixture.json"))["returns"]!["R24HidingSlots"]!.Value<string>();
+            var expected = NeoTestExport.ReadJson(Root + "p127-interfaces-parity-fixture.json")["returns"]!["R24HidingSlots"]!.Value<string>();
             TestContext.WriteLine(string.Join(",", actual));
             var values = expected!.Split(',').Select(int.Parse).ToArray();
             Assert.That(actual.Length, Is.EqualTo(values.Length));
@@ -118,7 +118,7 @@ namespace NeoCompose.Tests
                 ((G.R24FOIV<G.R24FOIQ<G.R24FOK0>>)CreateParityValue(client, G.R24FOC3<G.R24FOK0>.CreateWritable)).V, // R24FOC3K0IVIQK0
                 ((G.R24FOIV<G.R24FOIQ<G.R24FOK0>>)CreateParityValue(client, G.R24FOC2<G.R24FOK2>.CreateWritable)).V, // R24FOC2K2IVIQK0
             };
-            var expected = JObject.Parse(File.ReadAllText(Root + "p127-interfaces-parity-fixture.json"))["returns"]!["R24InterfaceOverrideSlots"]!.Value<string>();
+            var expected = NeoTestExport.ReadJson(Root + "p127-interfaces-parity-fixture.json")["returns"]!["R24InterfaceOverrideSlots"]!.Value<string>();
             TestContext.WriteLine(string.Join(",", actual));
             var values = expected!.Split(',').Select(int.Parse).ToArray();
             Assert.That(actual.Length, Is.EqualTo(values.Length));

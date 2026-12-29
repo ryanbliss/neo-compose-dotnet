@@ -18,7 +18,7 @@ NeoCompose supports Unity 6000.0 and later. HelloWorld uses Unity 7000.0.0b1. Pa
 - Run the fixtures that cover your change in one call from `samples/HelloWorld`: `unity test --filter "FixtureA;FixtureB"`. Each call spends ~30 s starting the editor. With Unity open (e.g., after `unity open`), use MCP `run_tests` with `test_names`.
 - Don't run the full suite unless asked; the nightly run covers it.
 - Full suite, from `samples/HelloWorld`: `unity test -o editmode-results.xml`, then `unity test --mode PlayMode -o playmode-results.xml`. EditMode takes ~25 min and peaks near 8 GB, so run one Unity editor at a time.
-- Parity fixtures open clients from `NeoTestExport.ReadShared(path)`, which parses each export once per run. A test that edits the schema or its members parses its own copy with `NeoTestExport.Read`.
+- Parity fixtures open clients from `NeoTestExport.ReadShared(path)`, which parses each export once per fixture. Its clients share the schema, so treat it as read-only. A test that edits the schema or its members takes its own copy with `NeoTestExport.Read`, which copies the parsed export instead of parsing it again.
 - List the tests you ran in your PR.
 - `unity help` for commands.
 

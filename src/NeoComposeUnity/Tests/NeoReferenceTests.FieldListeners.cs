@@ -18,7 +18,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ReferenceSubscriptionSurvivesAdoptionAndRebinding()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             var g = Parity.Probe.G;
             using var board = new Parity.Pinboard(g.ReferenceTo(Parity.Gauge.Fields.Count));
             var heard = new List<int?>();
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceFieldMovesItsTargetAndCanBecomeNull()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             using var board = new Parity.Pinboard();
             var heard = new List<int?>();
@@ -76,7 +76,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceTargetDoesNotBubbleToOwnerOrCollections()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             using var external = new Parity.Tally();
             using var board = new Parity.Pinboard(external.ReferenceTo(Parity.Tally.Fields.N));
@@ -97,7 +97,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedHandleReferenceDoesNotHearTargetContents()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             using var external = new Parity.Tally();
             g.TRef = external;
@@ -112,7 +112,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceFieldCoalescesTargetWritesAndRebindingInTransactions()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             var heard = new List<int>();
             using var subscription = g.OnChanged(Parity.Gauge.Fields.A, (value, _) => heard.Add(value.Value));
@@ -134,7 +134,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceListenersDisposeIndependentlyAndDuringDelivery()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             int first = 0, second = 0;
             IDisposable? secondSub = null;
@@ -167,7 +167,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceFieldSupportsReentrantWritesAndFailedTransactions()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             var heard = new List<int>();
             using var subscription = g.OnChanged(Parity.Gauge.Fields.A, (value, _) =>
@@ -190,7 +190,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceGetterHearsEachTargetWriteOnce()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             using var tally = new Parity.Tally();
             var heard = new List<int>();
             using var subscription = tally.OnChanged(Parity.Tally.Fields.NRef, (value, _) => heard.Add(value.Value));
@@ -231,7 +231,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceCallbackFailureDoesNotLeakIntoTheNextTransaction()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             using var failed = g.OnChanged(Parity.Gauge.Fields.A, (_, _) => throw new InvalidOperationException("callback failed"));
             Assert.Throws<InvalidOperationException>(() => app.Client.RunTransaction(() => g.Count = 7));
@@ -246,7 +246,7 @@ namespace NeoCompose.Tests
         [TestCase(true)]
         public void GeneratedReferenceRebindStillMovesOtherListenersWhenACallbackThrows(bool ownerCallback)
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             using var board = new Parity.Pinboard();
             using var external = new Parity.Tally();
             using var failing = ownerCallback
@@ -336,7 +336,7 @@ namespace NeoCompose.Tests
         [Test]
         public void SharedReferenceTargetRebindingPreservesListenerOrder()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             using var first = new Parity.Tally();
             using var second = new Parity.Tally();
             using var board = new Parity.Pinboard(first.ReferenceTo(Parity.Tally.Fields.N));

@@ -31,7 +31,7 @@ namespace NeoCompose.Tests
                     yield return new TestCaseData(family, null, null, false).SetName("B6_" + family + "_MissingFixture");
                     continue;
                 }
-                JObject fixture = JObject.Parse(File.ReadAllText(Fixture(family)));
+                JObject fixture = NeoTestExport.ReadJson(Fixture(family));
                 int count = 0;
                 foreach (string section in new[] { "returns", "refuses" })
                     foreach (var test in fixture[section]!.Children<JProperty>())

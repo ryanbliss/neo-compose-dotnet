@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -103,6 +102,6 @@ namespace NeoCompose.Tests
             NeoValueOwnership.Session).GetRequiredNode<NeoMemberClass>();
 
         private static NeoClient Client() => NeoTestSaveStack.ClientFromSchema(
-            NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
     }
 }

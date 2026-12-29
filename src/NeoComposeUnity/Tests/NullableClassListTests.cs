@@ -22,9 +22,10 @@ namespace NeoCompose.Tests
         [Test]
         public void UnorderedNullMembership()
         {
-            using NeoClient client = NeoSourceParityFixture.CreateClient(FixtureFile);
-            foreach (ListMember member in client.members.Values.OfType<ListMember>().Where(member => member.name == "Items"))
+            ProjectData schema = NeoSourceParityFixture.ReadProject(FixtureFile);
+            foreach (ListMember member in schema.members.Values.OfType<ListMember>().Where(member => member.name == "Items"))
                 member.ListKind = NeoListKind.Unordered;
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(schema, assumeCurrentSchema: false);
             string factory = client.members.Values.Single(member => member.name == "CreateBag").id;
             object created = NeoMemberNSFunction.GetOrCreateStatic(client, factory).InvokeStatic()!;
             string id = ((INeoValueReference)created).valueId!;

@@ -194,7 +194,7 @@ namespace NeoCompose.Tests
             Assert.That(context.initializerClosureOwner, Is.Null);
         }
 
-        public static IEnumerable<TestCaseData> Cases() => JObject.Parse(File.ReadAllText(Root + "p127-overloads-parity-fixture.json"))["returns"]!
+        public static IEnumerable<TestCaseData> Cases() => NeoTestExport.ReadJson(Root + "p127-overloads-parity-fixture.json")["returns"]!
             .Children<JProperty>().Select(test => new TestCaseData(test.Name, test.Value).SetName("B4_" + test.Name));
 
         [Test]
@@ -332,13 +332,13 @@ namespace NeoCompose.Tests
             Assert.That(context.functionTypeArguments![0].required, Is.False, "Identity projection must not change the call frame.");
         }
 
-        public static IEnumerable<TestCaseData> Refusals() => JObject.Parse(File.ReadAllText(Root + "p127-overloads-parity-fixture.json"))["refuses"]!
+        public static IEnumerable<TestCaseData> Refusals() => NeoTestExport.ReadJson(Root + "p127-overloads-parity-fixture.json")["refuses"]!
             .Children<JProperty>().Select(test => new TestCaseData(test.Name, test.Value.Value<string>()).SetName("B4_" + test.Name));
 
         [TestCaseSource(nameof(Refusals))]
         public void RefusesWhatTheSharedFixtureRequires(string name, string expected)
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
             AssertNullArgument(() => NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name]).InvokeStatic(Array.Empty<object?>()), expected);
         }
@@ -546,7 +546,7 @@ namespace NeoCompose.Tests
         public void ReturnsWhatTheSharedFixtureRequires(string name, JToken expected)
         {
             Assert.That(File.Exists(Export), Is.True, "Vendor the validated B4 export before running parity.");
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
             var function = (NSFunctionMember)client.ProjectDataForRuntime.members[probe.schema[name]];
             object? value = NeoMemberNSFunction.GetOrCreateStatic(client, function.id).InvokeStatic(Array.Empty<object?>());

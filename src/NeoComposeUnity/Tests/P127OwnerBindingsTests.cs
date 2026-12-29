@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -27,7 +26,7 @@ namespace NeoCompose.Tests
 
         public static IEnumerable<TestCaseData> Cases()
         {
-            var fixture = JObject.Parse(File.ReadAllText(Root + "source.json"));
+            var fixture = NeoTestExport.ReadJson(Root + "source.json");
             foreach (var result in ((JObject)fixture["returns"]!).Properties())
                 yield return new TestCaseData(result.Name, result.Value.ToObject<object>()).SetName(result.Name);
         }
@@ -36,7 +35,7 @@ namespace NeoCompose.Tests
         public void ReturnsWhatTheServerReturns(string name, object expected)
         {
             using var client = NeoTestSaveStack.ClientFromSchema(
-                NeoTestExport.Read(File.ReadAllText(Root + "export.json")), assumeCurrentSchema: false);
+                NeoTestExport.ReadShared(Root + "export.json"), assumeCurrentSchema: false);
             var function = client.members.Values.Single(member => member is NSFunctionMember && member.name == name);
 
             object? result = NeoMemberNSFunction.GetOrCreateStatic(client, function.id).InvokeStatic(Array.Empty<object?>());

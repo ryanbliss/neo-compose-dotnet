@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -21,7 +20,7 @@ namespace NeoCompose.Tests
 
         public static IEnumerable<TestCaseData> Cases()
         {
-            var fixture = JObject.Parse(File.ReadAllText(Root + "source.json"));
+            var fixture = NeoTestExport.ReadJson(Root + "source.json");
             foreach (var result in ((JObject)fixture["returns"]!).Properties())
                 yield return new TestCaseData(result.Name, result.Value.ToObject<object>(), false).SetName(result.Name);
             foreach (var refusal in ((JObject)fixture["refuses"]!).Properties())
@@ -32,7 +31,7 @@ namespace NeoCompose.Tests
         public void AuthoredAssignmentPreservesIdentityAndOwnership(string name, object expected, bool refusal)
         {
             using var client = NeoTestSaveStack.ClientFromSchema(
-                NeoTestExport.Read(File.ReadAllText(Root + "export.json")), assumeCurrentSchema: false);
+                NeoTestExport.ReadShared(Root + "export.json"), assumeCurrentSchema: false);
             var function = client.members.Values.Single(member => member is NSFunctionMember && member.name == name);
             object? Invoke() => NeoMemberNSFunction.GetOrCreateStatic(client, function.id).InvokeStatic(Array.Empty<object?>());
             if (refusal)
@@ -131,6 +130,6 @@ namespace NeoCompose.Tests
             NeoValueOwnership.Session).GetRequiredNode<NeoMemberClass>();
 
         private static NeoClient Client() => NeoTestSaveStack.ClientFromSchema(
-            NeoTestExport.Read(File.ReadAllText(Root + "export.json")), assumeCurrentSchema: false);
+            NeoTestExport.ReadShared(Root + "export.json"), assumeCurrentSchema: false);
     }
 }

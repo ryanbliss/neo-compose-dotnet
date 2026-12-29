@@ -38,7 +38,7 @@ namespace NeoCompose.Tests
         [Test]
         public void HostGuardUnwindsSortState([Values(false, true)] bool nested)
         {
-            using var client = NeoSourceParityFixture.CreateClient(FixtureFile);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoSourceParityFixture.ReadProject(FixtureFile), assumeCurrentSchema: false);
             var ctx = new NSGetterEvaluator.Context(client, null, null);
             var scope = new NeoScriptScope();
             var type = new PrimitiveTypeInfo { type = MemberKind.Int, required = true };

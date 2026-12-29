@@ -28,7 +28,7 @@ namespace NeoCompose.Tests
         {
             foreach (string fixture in new[] { "getter-collection-writes-parity", "list-and-vector-writes-parity", "override-bodies-parity" })
             {
-                var source = JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, fixture + "-fixture.json")));
+                var source = NeoTestExport.ReadJson(Path.Combine(PackageRoot, fixture + "-fixture.json"));
                 foreach (var probe in source["returns"]!.Children<JProperty>())
                     yield return new TestCaseData(fixture, probe.Name, probe.Value.ToObject<object>()).SetName(probe.Name);
             }

@@ -34,12 +34,12 @@ namespace NeoCompose.Tests
 
         private static NeoClient Client()
         {
-            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "nullable-variants-export.json")));
+            ProjectData data = NeoTestExport.ReadShared(Path.Combine(PackageRoot, "nullable-variants-export.json"));
             return NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
         }
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "nullable-variants-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "nullable-variants-fixture.json"));
 
         private static object? InvokeProbe(NeoClient client, string name)
         {

@@ -27,7 +27,7 @@ namespace NeoCompose.Tests
         private const string PackageRoot = "Packages/com.ryanbliss.neocompose/Tests";
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "instance-env-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "instance-env-parity-fixture.json"));
 
         private static IEnumerable<TestCaseData> Cases() =>
             Fixture()["cases"]!.Select(testCase => new TestCaseData(testCase.Value<string>("name")).SetName(testCase.Value<string>("name")));

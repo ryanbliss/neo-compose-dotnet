@@ -132,7 +132,7 @@ namespace NeoCompose.Tests
         }
 
         private static JArray Cases() =>
-            (JArray)JObject.Parse(File.ReadAllText(Path.Combine(
-                PackageRoot, "neoscript-loop-call-parity-fixture.json")))["evaluateCases"]!;
+            (JArray)NeoTestExport.ReadJson(Path.Combine(
+                PackageRoot, "neoscript-loop-call-parity-fixture.json"))["evaluateCases"]!;
     }
 }

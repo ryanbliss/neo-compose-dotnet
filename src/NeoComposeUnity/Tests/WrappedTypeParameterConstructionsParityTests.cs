@@ -78,7 +78,7 @@ namespace NeoCompose.Tests
         }
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "wrapped-type-parameter-constructions-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "wrapped-type-parameter-constructions-parity-fixture.json"));
 
         private static object? InvokeProbe(NeoClient client, string name)
         {

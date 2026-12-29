@@ -26,7 +26,7 @@ namespace NeoCompose.Tests
         [Test]
         public void TableMatchesTheSharedFixture()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "primitive-conformance-fixture.json")));
+            JObject fixture = NeoTestExport.ReadJson(Path.Combine(PackageRoot, "primitive-conformance-fixture.json"));
             var interfaces = (JObject)fixture["interfaces"]!;
 
             Assert.That(

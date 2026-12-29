@@ -4,10 +4,8 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
-using Newtonsoft.Json;
 using NUnit.Framework;
 
 namespace NeoCompose.Tests
@@ -58,26 +56,12 @@ namespace NeoCompose.Tests
                 property.returnTypeInfo = null;
             }
             using NeoClient client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false,
-                localization: NeoLocalization.LoadMain(data.localization, new LocaleSource()));
+                localization: NeoTestExport.Localization(data, "Packages/com.ryanbliss.neocompose/Tests/reference-getter-contract-export.locale.json"));
             Member function = client.members.Values.Single(member =>
                 member is NSFunctionMember && member.name == probe);
             object? actual = NeoMemberNSFunction.GetOrCreateStatic(client, function.id)
                 .InvokeStatic(Array.Empty<object?>());
             Assert.AreEqual(expected, actual);
-        }
-
-        private sealed class LocaleSource : INeoLocalizationLocaleFileSource
-        {
-            public bool TryLoadResourcesLocale(ProjectLocalizationExport localization, string locale, out ProjectLocalizationLocaleFile? file)
-            {
-                file = JsonConvert.DeserializeObject<ProjectLocalizationLocaleFile>(File.ReadAllText(
-                    "Packages/com.ryanbliss.neocompose/Tests/reference-getter-contract-export.locale.json"));
-                return true;
-            }
-
-            public Task<ProjectLocalizationLocaleFile?> LoadStreamingAssetsLocaleAsync(
-                ProjectLocalizationExport localization, string locale, string streamingAssetsRelativePath)
-                => Task.FromResult<ProjectLocalizationLocaleFile?>(null);
         }
     }
 }
