@@ -27,7 +27,7 @@ namespace NeoCompose.Tests
     {
         private const string PackageRoot = "Packages/com.ryanbliss.neocompose/Tests";
         private const int Samples = 9;
-        private const double SampleMs = 5;
+        private const double SampleMs = 20;
 
         public static IEnumerable<string> Probes()
         {
