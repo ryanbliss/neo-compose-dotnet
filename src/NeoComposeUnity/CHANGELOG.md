@@ -1,9 +1,16 @@
 # Changelog
 
-## [0.110.4] - 2026-12-28
+## [0.110.5] - 2026-12-28
 
 - Opening a second save from a loaded project is faster. Clients of one project share the list of static members and the owner of each initializer, which each client worked out again from the same export.
 - The owner of an initializer or an action in a member's default value stays correct when a value partition loads or unloads. A client that had looked up an owner before kept its old answer.
+
+## [0.110.4] - 2026-12-28
+
+- A save loads after an object moves to another tile grid, such as a player who walks through a door. If the object's class builds its children by default, the next start failed with "is not reachable through a Class member placement". Everything the object owns now moves to the new grid with it, including children that a constructor, a default field or a script made.
+- A save loads after an object that the project places in one grid moves to another, such as an NPC on a schedule. When both grids loaded together, the load failed with "An item with the same key has already been added".
+- Saves that already have either problem load as they are, with nothing lost. Rows under the old grid's name get the new one the next time the object changes grids.
+- Saving before every grid has loaded keeps the rows of objects in the other grids.
 
 ## [0.110.3] - 2026-12-28
 
