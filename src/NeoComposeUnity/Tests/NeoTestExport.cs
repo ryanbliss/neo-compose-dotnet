@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -23,13 +24,16 @@ namespace NeoCompose.Tests
     /// </summary>
     internal static class NeoTestExport
     {
-        /// <summary>The corpus's <c>project.json</c> and partition files, keyed by index path.</summary>
+        /// <summary>
+        /// The corpus's <c>project.json</c> and partition files, keyed by index
+        /// path. Each file keeps the corpus's own text, so splitting a large
+        /// corpus costs one scan and no second parse.
+        /// </summary>
         internal static (string projectJson, Dictionary<string, string> partitionJsonByFile) Split(string corpusJson)
         {
-            JObject root = NeoInterningJsonReader.Deserialize<JObject>(corpusJson)!;
             var partitionJsonByFile = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                [NeoProjectExportContract.MainPartitionFile] = (root["values"] as JObject ?? new JObject()).ToString(Formatting.None),
+                [NeoProjectExportContract.MainPartitionFile] = "{}",
             };
             var index = new JArray
             {
@@ -39,23 +43,91 @@ namespace NeoCompose.Tests
                     ["file"] = NeoProjectExportContract.MainPartitionFile,
                 },
             };
-            if (root["valuePartitions"] is JObject partitions)
+            var project = new StringBuilder("{");
+            foreach (var (name, value) in Members(corpusJson, 0))
             {
-                foreach (JProperty partition in partitions.Properties())
+                if (name == "\"values\"")
                 {
-                    string file = $"Partitions/partition-{index.Count}.json";
-                    index.Add(new JObject
+                    if (corpusJson[value.start] == '{')
+                        partitionJsonByFile[NeoProjectExportContract.MainPartitionFile] = corpusJson.Substring(value.start, value.length);
+                }
+                else if (name == "\"valuePartitions\"")
+                {
+                    if (corpusJson[value.start] != '{')
+                        continue;
+                    foreach (var (partition, rows) in Members(corpusJson, value.start))
                     {
-                        ["key"] = partition.Name,
-                        ["file"] = file,
-                    });
-                    partitionJsonByFile[file] = partition.Value.ToString(Formatting.None);
+                        string file = $"Partitions/partition-{index.Count}.json";
+                        index.Add(new JObject
+                        {
+                            ["key"] = JToken.Parse(partition),
+                            ["file"] = file,
+                        });
+                        partitionJsonByFile[file] = corpusJson.Substring(rows.start, rows.length);
+                    }
+                }
+                else if (name != "\"partitions\"")
+                {
+                    project.Append(name).Append(':').Append(corpusJson, value.start, value.length).Append(',');
                 }
             }
-            root.Remove("values");
-            root.Remove("valuePartitions");
-            root["partitions"] = index;
-            return (root.ToString(Formatting.None), partitionJsonByFile);
+            project.Append("\"partitions\":").Append(index.ToString(Formatting.None)).Append('}');
+            return (project.ToString(), partitionJsonByFile);
+        }
+
+        /// <summary>
+        /// The quoted name and the value's place of each member of the object
+        /// at or after <paramref name="index"/>.
+        /// </summary>
+        private static IEnumerable<(string name, (int start, int length) value)> Members(string json, int index)
+        {
+            index = json.IndexOf('{', index) + 1;
+            while (true)
+            {
+                while (json[index] == ',' || char.IsWhiteSpace(json[index]))
+                    index++;
+                if (json[index] == '}')
+                    yield break;
+                int nameEnd = StringEnd(json, index);
+                string name = json.Substring(index, nameEnd - index);
+                int start = json.IndexOf(':', nameEnd) + 1;
+                while (char.IsWhiteSpace(json[start]))
+                    start++;
+                index = ValueEnd(json, start);
+                yield return (name, (start, index - start));
+            }
+        }
+
+        private static int ValueEnd(string json, int index)
+        {
+            int depth = 0;
+            while (true)
+            {
+                switch (json[index])
+                {
+                    case '"':
+                        index = StringEnd(json, index);
+                        continue;
+                    case '{' or '[':
+                        depth++;
+                        break;
+                    case ',' when depth == 0:
+                        return index;
+                    case '}' or ']':
+                        if (depth-- == 0)
+                            return index;
+                        break;
+                }
+                index++;
+            }
+        }
+
+        private static int StringEnd(string json, int quote)
+        {
+            int index = quote + 1;
+            while (json[index] != '"')
+                index += json[index] == '\\' ? 2 : 1;
+            return index + 1;
         }
 
         internal static NeoJsonProjectDataSource Source(string corpusJson)
