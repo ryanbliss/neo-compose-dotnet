@@ -23,7 +23,7 @@ namespace NeoCompose.Tests
     {
         private static readonly int[] FanOutReceiverCounts = { 100, 1_000 };
         private const int FanOutSamples = 5;
-        private const int FanOutWrites = 20;
+        private const int FanOutWrites = 100;
 
         [Test]
         [Explicit("Getter fan-out measurement; run serially by name.")]
