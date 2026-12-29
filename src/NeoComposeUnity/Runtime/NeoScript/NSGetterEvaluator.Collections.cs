@@ -484,6 +484,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static void CaptureRuntimeList(object?[] list, Context? ctx = null)
         {
+            // Every empty array of the process is this one, so it's never a list of its own.
+            if (ReferenceEquals(list, Array.Empty<object?>()))
+                return;
             RuntimeListIdentity identity = runtimeLists.GetValue(list, array => new RuntimeListIdentity(array));
             identity.captured = true;
             if (ctx is not null && ctx.CollectionRowReference(list) is { } reference)

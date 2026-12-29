@@ -6154,6 +6154,36 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void AddingToTheSharedEmptyArrayLeavesOtherEmptyListsEmpty()
+        {
+            FunctionArgumentTypeInfo argument = Argument("items", MemberKind.List);
+            argument.entryTypeInfo = IntType();
+            CollectionTypeInfo listType = ListType(IntType());
+            FunctionWithReturnType body = Action(IntType(), new[] { argument },
+                VariableDeclaration("held", Variable("__arg_0__"), listType),
+                new CollectionCallInstruction
+                {
+                    type = InstructionKind.CollectionCall,
+                    mutation = CollectionMutationKind.Add,
+                    target = new WriteTarget { pointer = Variable("held"), typeInfo = listType, writability = WritabilityKind.Local },
+                    args = new[] { Number(1) },
+                },
+                Return(new FunctionPointer
+                {
+                    type = PointerKind.Function,
+                    function = new CountFunction
+                    {
+                        type = FunctionKind.Count,
+                        info = new FunctionCollectionOptionalBoolInfo { collectionPointer = Variable("held") },
+                    },
+                }));
+            using NeoClient client = BuildClient(Array.Empty<JsonMember>(), ReceiverClass());
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            for (int run = 0; run < 2; run++)
+                Assert.That(NSGetterEvaluator.Evaluate(body, ctx, new object?[] { Array.Empty<object?>() }), Is.EqualTo(1d));
+        }
+
+        [Test]
         public void Invoke_ForEachDictionaryKeepsInsertionOrder()
         {
             PrimitiveTypeInfo stringType = StringType();

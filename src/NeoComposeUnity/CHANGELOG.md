@@ -4,6 +4,7 @@
 
 - Opening a second save from a loaded project is faster. Clients of one project share the list of static members and the owner of each initializer, which each client worked out again from the same export.
 - The owner of an initializer or an action in a member's default value stays correct when a value partition loads or unloads. A client that had looked up an owner before kept its old answer.
+- An entry that a script adds to an empty list no longer shows up in other empty lists. This happened when the list came from C# as an empty array that had not gone through a generated method, or from an empty query source.
 
 ## [0.110.5] - 2026-12-28
 

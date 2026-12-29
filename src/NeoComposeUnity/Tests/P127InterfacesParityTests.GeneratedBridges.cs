@@ -986,6 +986,15 @@ namespace NeoCompose.Tests
             yield return new TestCaseData("R24BSN", -1, "7", null,
                 (Func<NeoClient, object?>)(client => { return G.R24BSN.S(); }))
                 .SetName("GeneratedBridge_R24BSNClassStatic");
+            // X5 and X13 read an exact, ambiguous construction. They run first: once
+            // the editor's CLR has dispatched a variant call on the same class, such
+            // as X2's, it answers these with that call's body instead of throwing.
+            yield return new TestCaseData("R26DiamondSlots", 4, "ambiguous", null,
+                (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26D1> x = CreateParityValue(client, G.R26E<G.R26D1, G.R26D1>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
+                .SetName("GeneratedBridge_R26X5");
+            yield return new TestCaseData("R26DiamondSlots", 12, "ambiguous", null,
+                (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26D1> x = CreateParityValue(client, G.R26C<G.R26D1, G.R26D1>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
+                .SetName("GeneratedBridge_R26X13");
             yield return new TestCaseData("R26DiamondSlots", 0, "ambiguous", null,
                 (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26Ba> x = CreateParityValue(client, G.R26C<G.R26Ba, G.R26Ba>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
                 .SetName("GeneratedBridge_R26X1");
@@ -999,9 +1008,6 @@ namespace NeoCompose.Tests
             yield return new TestCaseData("R26DiamondSlots", 3, "AR26Ba", null,
                 (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26Ba> x = CreateParityValue(client, G.R26C<G.R26Ba, G.R26D1>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
                 .SetName("GeneratedBridge_R26X4");
-            yield return new TestCaseData("R26DiamondSlots", 4, "ambiguous", null,
-                (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26D1> x = CreateParityValue(client, G.R26E<G.R26D1, G.R26D1>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
-                .SetName("GeneratedBridge_R26X5");
             yield return new TestCaseData("R26DiamondSlots", 5, "AR26D1", "ambiguous",
                 (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26Ba> x = CreateParityValue(client, G.R26E<G.R26D1, G.R26D1>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
                 .SetName("GeneratedBridge_R26X6_Mono_2488")
@@ -1025,9 +1031,6 @@ namespace NeoCompose.Tests
             yield return new TestCaseData("R26DiamondSlots", 11, "AR26Ba", null,
                 (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26Ba> x = CreateParityValue(client, G.R26K<G.R26Ba>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
                 .SetName("GeneratedBridge_R26X12");
-            yield return new TestCaseData("R26DiamondSlots", 12, "ambiguous", null,
-                (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26D1> x = CreateParityValue(client, G.R26C<G.R26D1, G.R26D1>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
-                .SetName("GeneratedBridge_R26X13");
             yield return new TestCaseData("R26DiamondSlots", 13, "AR26Ba", null,
                 (Func<NeoClient, object?>)(client => { try { G.IR26J<G.R26Ba> x = CreateParityValue(client, G.R26E<G.R26Ba, G.R26D1>.CreateWritable); return x.V; } catch (System.Runtime.AmbiguousImplementationException) { return "ambiguous"; } }))
                 .SetName("GeneratedBridge_R26X14");
