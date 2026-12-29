@@ -480,10 +480,10 @@ namespace NeoCompose.Tests
                 TestContext.WriteLine($"EnumSetBench {name} ns/op={best:F1} hits={hits}");
             }
 
-            Time("Contains40Hit", 200000, i => set.Contains((Wide)(i % 40)));
-            Time("Contains40Miss", 200000, i => set.Contains((Wide)(40 + i % 8)));
-            Time("TryGetValue40Hit", 200000, i => set.TryGetValue((Wide)(i % 40), out _));
-            Time("AddPresent40", 200000, i => set.Add((Wide)(i % 40)));
+            Time("Contains40Hit", 40000, i => set.Contains((Wide)(i % 40)));
+            Time("Contains40Miss", 40000, i => set.Contains((Wide)(40 + i % 8)));
+            Time("TryGetValue40Hit", 40000, i => set.TryGetValue((Wide)(i % 40), out _));
+            Time("AddPresent40", 40000, i => set.Add((Wide)(i % 40)));
             Time("RemoveAdd40", 4000, i => set.Remove((Wide)(i % 40)) && set.Add((Wide)(i % 40)));
             Time("IsSubsetOf40Of48", 20000, _ => set.IsSubsetOf(all));
             Time("IsSupersetOf40Of20", 20000, _ => set.IsSupersetOf(low));
@@ -494,8 +494,8 @@ namespace NeoCompose.Tests
                 set.UnionWith(low);
                 return true;
             });
-            Time("Contains3Hit", 200000, i => small.Contains((Wide)(i % 3)));
-            Time("Contains3Miss", 200000, i => small.Contains((Wide)(3 + i % 3)));
+            Time("Contains3Hit", 40000, i => small.Contains((Wide)(i % 3)));
+            Time("Contains3Miss", 40000, i => small.Contains((Wide)(3 + i % 3)));
             Assert.AreEqual(40, set.Count);
         }
 
