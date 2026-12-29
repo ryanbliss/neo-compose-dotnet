@@ -831,6 +831,7 @@ namespace NeoCompose.Runtime
 
         internal bool HasCollections => collections.Count != 0;
         internal bool HasReleases => releases is { Count: > 0 };
+        internal bool HasAdoptions => plan.HasAdoptions;
         internal bool HasAttachments => pendingAttachments is { Count: > 0 };
 
         /// <summary>Whether the grid's built layer indexes read a pending collection.</summary>
@@ -2130,6 +2131,13 @@ namespace NeoCompose.Runtime
                     throw;
                 }
             }
+        }
+
+        /// <summary>Commits a held move, which reads of the rows the object owns don't show.</summary>
+        private void CommitScriptAdoptions()
+        {
+            if (CommittableScriptWrites is { HasAdoptions: true })
+                CommitScriptRows();
         }
 
         /// <summary>

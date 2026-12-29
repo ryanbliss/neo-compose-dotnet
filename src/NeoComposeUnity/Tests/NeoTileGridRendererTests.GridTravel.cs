@@ -34,7 +34,7 @@ namespace NeoCompose.Tests
                 id = "item-class",
                 projectId = "project-a",
                 name = "Item",
-                schema = new Dictionary<string, string> { ["Count"] = "count-member" },
+                schema = new Dictionary<string, string> { ["Count"] = "count-member", ["Seen"] = "seen-member" },
             };
             data.members["bag-member"] = new ListMember
             {
@@ -58,6 +58,14 @@ namespace NeoCompose.Tests
                 projectId = "project-a",
                 name = "Count",
                 kind = MemberKind.Int,
+            };
+            data.members["seen-member"] = new IntMember
+            {
+                id = "seen-member",
+                projectId = "project-a",
+                name = "Seen",
+                kind = MemberKind.Int,
+                Storage = NeoMemberStorage.Session,
             };
             var partitions = new Dictionary<string, JToken>();
             foreach (string grid in TravelGrids)
@@ -329,6 +337,66 @@ namespace NeoCompose.Tests
             var rows = (JObject)JObject.Parse(client.SerializeSaveData())["values"]!;
             foreach (string id in TravellerRows(3).Select(row => row.id))
                 Assert.AreEqual(CaveKey, (string?)rows[id]?["mapKey"], id);
+        }
+
+        /// <summary>A worker serializes a captured save while the game goes on, so what it captured can't change.</summary>
+        [Test]
+        public void GridTravel_LeavesACapturedSaveAsItWas()
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            var count = (NeoMemberIntWritable)NeoMember.CreateWritable(
+                client, client.members["count-member"], "count-1", NeoValueOwnership.Save);
+            var capture = client.CaptureSave();
+
+            TravelTo(client, traveller, "home", "cave");
+            client.UnloadValuePartition(HomeKey);
+
+            var rows = (JObject)capture.Serialize()["values"]!;
+            foreach (string id in TravellerRows(3).Select(row => row.id))
+                Assert.AreEqual(HomeKey, (string?)rows[id]?["mapKey"], id);
+            // The member reads the row that replaced the captured one.
+            count.Set(7);
+            Assert.AreEqual(CaveKey, client.saveValues["count-1"].mapKey);
+            count.Set(1);
+            AssertTravelled(client, "cave", 3);
+        }
+
+        [Test]
+        public void GridTravel_CopiesTheObjectInItsNewGrid([Values("traveller", "item-1")] string source, [Values] bool inScript)
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            string? copy = null;
+            void Copy() => copy = client.CloneValueReference(source);
+            TravelTo(client, traveller, "home", "cave", inScript: inScript ? Copy : null);
+            if (!inScript)
+                Copy();
+
+            CollectionAssert.AreEqual(new[] { CaveKey }, client.sessionValues.Values.Select(row => row.mapKey).Distinct());
+            client.UnloadValuePartition(HomeKey);
+            Assert.IsNotNull(client.ResolveValueRow(copy!));
+        }
+
+        /// <summary>A Session field of a saved row is in no save, but it keeps its partition loaded.</summary>
+        [Test]
+        public void GridTravel_TakesTheSessionFieldsAlong([Values] bool beforeTravel)
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 3);
+            var item = (NeoMemberClassWritable)NeoMember.CreateWritable(
+                client, client.members["item-member"], "item-1", NeoValueOwnership.Save);
+            if (beforeTravel)
+                item.SetSerializedValue("Seen", NeoValueWritePayload.FromValue(5));
+            TravelTo(client, traveller, "home", "cave");
+            if (!beforeTravel)
+                item.SetSerializedValue("Seen", NeoValueWritePayload.FromValue(5));
+
+            client.UnloadValuePartition(HomeKey);
+
+            Assert.AreEqual(CaveKey, client.sessionValues.Values.Single().mapKey);
+            Assert.AreEqual(5, ((NumberMemberValue)item.Get<NeoMemberIntWritable>("Seen").value!).value);
+            AssertTravelled(client, "cave", 3);
         }
 
         /// <summary>A save can land while a script still holds its writes, which commit after it.</summary>

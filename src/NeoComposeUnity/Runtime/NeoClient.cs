@@ -4139,17 +4139,43 @@ namespace NeoCompose.Runtime
                 // An object that reached another moved one already stamped it.
                 if (!visited.ContainsKey(root.Key) && HoldsSaved(root.Key))
                     CollectAdoptedPartitions(plan, PersistedOwnership, root.Key, root.Value, PersistedData.values[root.Key].mapKey, visited, stamps, inPlace: true);
+            if (stamps.Count == 0)
+                return;
             foreach (MemberValue stamped in stamps)
                 plan.Set(PersistedOwnership, stamped, silent: true, explicitPartition: true);
-            if (stamps.Count != 0)
-                plan.Commit();
+            plan.Commit();
+            // A silent write leaves members on the rows it replaced.
+            foreach (MemberValue stamped in stamps)
+                foreach (NeoMember member in IndexedNodes(stamped.id))
+                    if (!member.isDisposed && member.ownership == PersistedOwnership)
+                        member.RefreshCommittedValue();
+        }
+
+        // Captures that a worker may still be serializing. They share the
+        // save's rows, so a row can't change in place while one is open.
+        private int openSaveCaptures;
+
+        /// <summary>
+        /// The partition a row's slot puts it in. Its own stamp can lag behind
+        /// that until <see cref="FlushAdoptedPartitions"/>.
+        /// </summary>
+        private string? PlacedMapKey(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, HashSet<string>? seen = null)
+        {
+            seen ??= new HashSet<string>(System.StringComparer.Ordinal);
+            return seen.Add(valueId)
+                && TryFindOwnedParent(ownership, valueId, out string? parentId, out NeoValueOwnership parentOwnership)
+                && !IsBindingOwner(parentId)
+                && TryInferMemberForValueId(valueId, out Member? member)
+                    ? ResolveCreatedValueMapKey(member, PlacedMapKey(plan, parentOwnership, parentId, seen), parentId)
+                    : plan.Resolve(ownership, valueId)?.mapKey;
         }
 
         /// <summary>
         /// Stamps every row stored at an id without replacing it. False when
-        /// only the project holds one, which the save must copy to move.
+        /// the save needs a copy to stamp instead: only the project holds the
+        /// row, or an open capture shares it.
         /// </summary>
-        private bool TryStampInPlace(string valueId, string? mapKey)
+        private bool TryStampInPlace(NeoValueOwnership ownership, string valueId, string? mapKey)
         {
             bool stored = false;
             if (rowIndex.TryGetValue(valueId, out var slot) && slot.row is { } constructed)
@@ -4158,12 +4184,17 @@ namespace NeoCompose.Runtime
                 stored = true;
             }
             if (sessionData.values.TryGetValue(valueId, out MemberValue? session))
+            {
                 session.mapKey = mapKey;
-            if (PersistedData.values.TryGetValue(valueId, out MemberValue? saved))
+                stored |= ownership == NeoValueOwnership.Session;
+            }
+            if (ownership == PersistedOwnership && PersistedData.values.TryGetValue(valueId, out MemberValue? saved))
             {
                 stored = true;
                 if (saved.mapKey != mapKey)
                 {
+                    if (System.Threading.Volatile.Read(ref openSaveCaptures) != 0)
+                        return false;
                     saved.mapKey = mapKey;
                     if (!suppressLiveAutoCommit && loader is NeoSaveSynchronizer synchronizer)
                         synchronizer.MarkDirtyValue(valueId, null);
@@ -4180,15 +4211,20 @@ namespace NeoCompose.Runtime
             if (visited.TryGetValue(valueId, out string? stampedKey) && stampedKey == mapKey)
                 return;
             visited[valueId] = mapKey;
-            MemberValue? row = inPlace && TryStampInPlace(valueId, mapKey)
+            MemberValue? row = inPlace && TryStampInPlace(ownership, valueId, mapKey)
                 ? plan.Resolve(ownership, valueId)
                 : StageAdoptedPartition(plan, ownership, valueId, mapKey, stamps, containerId);
             if (row is null)
                 return;
             foreach (var child in EnumerateOwnedChildLinks(row, member))
             {
-                if (child.member is not null && AdoptsPartitionChild(plan, ownership, child.valueId, child.member))
-                    CollectAdoptedPartitions(plan, ownership, child.valueId, child.member,
+                if (child.member is null)
+                    continue;
+                // What a saved row holds only for this session moves with it.
+                bool session = inPlace && ChildOwnership(child.member, ownership) == NeoValueOwnership.Session
+                    && sessionData.values.ContainsKey(child.valueId);
+                if (session || AdoptsPartitionChild(plan, ownership, child.valueId, child.member))
+                    CollectAdoptedPartitions(plan, session ? NeoValueOwnership.Session : ownership, child.valueId, child.member,
                         ResolveCreatedValueMapKey(child.member, mapKey, valueId), visited, stamps, inPlace: inPlace);
             }
             if (member is ListMember list && IsUnorderedList(list)
@@ -4202,6 +4238,8 @@ namespace NeoCompose.Runtime
                         CollectAdoptedPartitions(plan, ownership, id, entry,
                             ResolveCreatedValueMapKey(entry, mapKey, valueId), visited, stamps, inPlace: inPlace);
             }
+            if (!virtualValueIdsByRoot.ContainsKey(valueId) && !nestedReplayRootsByOwner.ContainsKey(valueId))
+                return;
             var known = new Dictionary<string, string?> { [valueId] = mapKey };
             if (inPlace)
                 RestampExpansion(valueId, valueId, known);
@@ -4747,6 +4785,7 @@ namespace NeoCompose.Runtime
                     throw;
                 }
             }
+            CommitScriptAdoptions();
             var plan = new NeoWritePlan(this);
             string result = PrepareFreshClone(plan, targetOwnership, sourceOwnership, sourceValueId, sourceMember, intent, clonedValueIds);
             if (detached)
@@ -4827,6 +4866,7 @@ namespace NeoCompose.Runtime
         // in its write payload so a rejected setter never publishes a partial copy.
         internal NeoValuePayload CopyCollectionPayload(NeoMember source, NeoValueOwnership ownership)
         {
+            CommitScriptAdoptions();
             var plan = new NeoWritePlan(this);
             string id = PrepareFreshClone(plan, ownership, source.ownership, source.value!.id, source.member);
             MemberValue root = plan.Resolve(ownership, id)!;
@@ -4856,6 +4896,8 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, Member?>? kept = null)
         {
             using var copies = new ClonedValueOccurrence { Kept = kept };
+            if (sourceOwnership == PersistedOwnership && (adoptedRoots.Count != 0 || plan.HasAdoptions))
+                copies.MovedOwner = (null, PlacedMapKey(plan, sourceOwnership, sourceValueId));
             // Identity-seeded defaults must evaluate under the new identity,
             // matching what save/reload reconstructs without storing defaults.
             bool identitySensitive = identitySensitiveExpansionRoots.Contains(sourceValueId)
@@ -4983,6 +5025,7 @@ namespace NeoCompose.Runtime
                 throw new System.InvalidOperationException(
                     $"Cannot clone value graph rooted at '{sourceValueId}': an owned-value cycle reaches '{sourceValueId}'.");
             }
+            var movedOwner = copies.MovedOwner;
             try
             {
                 if ((plan.HeldBy?.PendingRow(sourceOwnership, sourceValueId) ?? plan.Resolve(sourceOwnership, sourceValueId)) is not { } sourceRow)
@@ -4996,7 +5039,14 @@ namespace NeoCompose.Runtime
                 string freshId = ClonedGraphId(sourceOwnership, sourceRow, sourceMember, copies);
                 MemberValue clone = FreshCopy(sourceRow, freshId, clonedContainerId);
                 copies.Values.Add((sourceOwnership, sourceValueId), (clone.id, sourceMember));
-                clone.mapKey = copies.CopiedMapKey(sourceRow.mapKey);
+                string? sourceMapKey = sourceRow.mapKey;
+                if (movedOwner is { } owner)
+                {
+                    sourceMapKey = owner.id is null || sourceMember is null ? owner.mapKey
+                        : ResolveCreatedValueMapKey(sourceMember, owner.mapKey, owner.id);
+                    copies.MovedOwner = (sourceValueId, sourceMapKey);
+                }
+                clone.mapKey = copies.CopiedMapKey(sourceMapKey);
                 // P127 §12.1: a copied row reads its type from the copy of the
                 // row its source named, which the walk above it already made.
                 if (clone.typeSource is { ValueId: { } origin } sourced
@@ -5199,6 +5249,7 @@ namespace NeoCompose.Runtime
             }
             finally
             {
+                copies.MovedOwner = movedOwner;
                 path.Remove(sourceValueId);
             }
         }
@@ -12352,7 +12403,7 @@ namespace NeoCompose.Runtime
         /// ownership is slot-owned, so it resolves once per class here rather
         /// than once per row field on the worker.
         /// </summary>
-        private SaveCapture CaptureSave(bool captureListenerEndpoints = false,
+        internal SaveCapture CaptureSave(bool captureListenerEndpoints = false,
             IReadOnlyDictionary<string, HashSet<string>>? listenerOwners = null,
             NeoSaveSynchronizer.DirtyRecords? dirty = null)
         {
@@ -12413,7 +12464,7 @@ namespace NeoCompose.Runtime
                 foreach (string id in NeoCollections.Snapshot(endpoints.Keys))
                     if (!DurableEndpoint(id))
                         endpoints.Remove(id);
-            return new SaveCapture(snapshot, sessionKeysByClass, endpoints);
+            return new SaveCapture(this, snapshot, sessionKeysByClass, endpoints);
 
             bool DurableEndpoint(string id) => reachable is null
                 || ListenerOwnerScope(PersistedOwnership, id) != PersistedOwnership
@@ -12436,12 +12487,14 @@ namespace NeoCompose.Runtime
             return keys?.ToArray() ?? System.Array.Empty<string>();
         }
 
-        private sealed class SaveCapture
+        internal sealed class SaveCapture
         {
+            private readonly NeoClient client;
             private readonly ProjectSaveData save;
             private readonly Dictionary<string, string[]> sessionKeysByClass;
 
             public SaveCapture(
+                NeoClient client,
                 ProjectSaveData save,
                 Dictionary<string, string[]> sessionKeysByClass,
                 IReadOnlyDictionary<string, GameSaveListenerEndpointLocator>? listenerEndpoints)
@@ -12449,6 +12502,8 @@ namespace NeoCompose.Runtime
                 ListenerEndpoints = listenerEndpoints;
                 this.save = save;
                 this.sessionKeysByClass = sessionKeysByClass;
+                this.client = client;
+                System.Threading.Interlocked.Increment(ref client.openSaveCaptures);
             }
 
             public IReadOnlyDictionary<string, MemberValue> Values => save.values;
@@ -12457,8 +12512,23 @@ namespace NeoCompose.Runtime
                 get;
             }
 
-            /// <summary>The save JSON without session-owned field links. Thread-safe.</summary>
+            /// <summary>
+            /// The save JSON without session-owned field links. Thread-safe.
+            /// Closes the capture, so call it once.
+            /// </summary>
             public JObject Serialize()
+            {
+                try
+                {
+                    return SerializeRows();
+                }
+                finally
+                {
+                    System.Threading.Interlocked.Decrement(ref client.openSaveCaptures);
+                }
+            }
+
+            private JObject SerializeRows()
             {
                 var snapshot = JObject.FromObject(save);
                 if (snapshot["values"] is not JObject values)
