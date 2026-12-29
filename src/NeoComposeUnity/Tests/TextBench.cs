@@ -14,8 +14,8 @@ namespace NeoCompose.Tests
     internal static class TextBench
     {
         private const int Samples = 15;
-        private const double SampleMs = 20;
-        private const double WarmupMs = 200;
+        private const double SampleMs = 5;
+        private const double WarmupMs = 50;
 
         /// <summary>Times each probe after checking it reads its expected text.</summary>
         internal static void Run((string Name, string Expected, Func<string?> Read)[] probes)

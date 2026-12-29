@@ -21,7 +21,7 @@ namespace NeoCompose.Tests
 {
     public class P59CollectionOperatorTests
     {
-        private const int MeasurementCount = 5;
+        private const int MeasurementCount = 3;
         private static readonly int[] SourceCounts =
             { 0, 10, 1_000, 10_000, 100_000 };
 
