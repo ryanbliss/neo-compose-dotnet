@@ -3,6 +3,7 @@
 ## [0.110.4] - 2026-12-28
 
 - Opening a second save from a loaded project is faster. Clients of one project share the list of static members and the owner of each initializer, which each client worked out again from the same export.
+- The owner of an initializer or an action in a member's default value stays correct when a value partition loads or unloads. A client that had looked up an owner before kept its old answer.
 
 ## [0.110.3] - 2026-12-28
 

@@ -991,8 +991,6 @@ namespace NeoCompose.Runtime
                 NormalizeClassSchemas();
                 data.clientSchemaPrepared = true;
             }
-            if (authoredIndexes.initializersEpoch != data.valuesEpoch)
-                authoredIndexes.initializers = null;
             ClassHierarchy = authoredIndexes.hierarchy ??= new NeoClassHierarchy(data);
             InternalRecordRelations = new NeoInternalRecordRelationGraph(data, ClassHierarchy);
             // User data holds no world partitions (§4.2).
@@ -3151,8 +3149,11 @@ namespace NeoCompose.Runtime
                 callableSignatures.Clear();
             }
             schemaOwnerClassIds = null;
-            authoredIndexes.staticMembers = null;
-            authoredIndexes.initializers = null;
+            lock (authoredIndexes)
+            {
+                authoredIndexes.staticMembers = null;
+                authoredIndexes.initializers = null;
+            }
             authoredValueInferenceIndex = null;
             authoredClassOwnedRoots = null;
             InvalidateGetterMemo();

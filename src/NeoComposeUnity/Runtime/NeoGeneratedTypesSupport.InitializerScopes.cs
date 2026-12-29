@@ -244,10 +244,12 @@ namespace NeoCompose.Runtime
             NeoAuthoredIndexes shared = client.AuthoredIndexes;
             lock (shared)
             {
-                if (shared.initializers is null)
+                // Any client can load or unload a partition of default rows.
+                int epoch = client.ProjectDataForRuntime.valuesEpoch;
+                if (shared.initializers is null || shared.initializersEpoch != epoch)
                 {
                     shared.initializers = BuildConstructorInitializerIndex(client);
-                    shared.initializersEpoch = client.ProjectDataForRuntime.valuesEpoch;
+                    shared.initializersEpoch = epoch;
                 }
                 return shared.initializers;
             }

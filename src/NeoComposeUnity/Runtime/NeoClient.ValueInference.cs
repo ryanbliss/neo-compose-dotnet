@@ -53,21 +53,25 @@ namespace NeoCompose.Runtime
         // reachability walks.
         private IReadOnlyList<Member> StaticMembers(NeoValueOwnership ownership)
         {
-            if (authoredIndexes.staticMembers is not { } groups)
-            {
-                groups = new Dictionary<NeoValueOwnership, List<Member>>();
-                foreach (var member in data.members.Values)
-                {
-                    if (member.Modifier != NeoMemberModifierKind.Static || NeoExtensionRuntime.Descriptor(member) is not null)
-                        continue;
-                    var scope = ResolveStaticOwnership(member);
-                    if (!groups.TryGetValue(scope, out var group))
-                        groups.Add(scope, group = new List<Member>());
-                    group.Add(member);
-                }
-                authoredIndexes.staticMembers = groups;
-            }
+            Dictionary<NeoValueOwnership, List<Member>> groups;
+            lock (authoredIndexes)
+                groups = authoredIndexes.staticMembers ??= GroupStaticMembers();
             return groups.TryGetValue(ownership, out var entries) ? entries : Array.Empty<Member>();
+        }
+
+        private Dictionary<NeoValueOwnership, List<Member>> GroupStaticMembers()
+        {
+            var groups = new Dictionary<NeoValueOwnership, List<Member>>();
+            foreach (var member in data.members.Values)
+            {
+                if (member.Modifier != NeoMemberModifierKind.Static || NeoExtensionRuntime.Descriptor(member) is not null)
+                    continue;
+                var scope = ResolveStaticOwnership(member);
+                if (!groups.TryGetValue(scope, out var group))
+                    groups.Add(scope, group = new List<Member>());
+                group.Add(member);
+            }
+            return groups;
         }
 
         /// <summary>Whether <see cref="InferMemberParents"/> reads only committed parent edges.</summary>

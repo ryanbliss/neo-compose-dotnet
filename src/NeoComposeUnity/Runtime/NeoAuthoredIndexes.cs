@@ -30,7 +30,10 @@ namespace NeoCompose.Runtime
         internal readonly Dictionary<string, Member> storedSlots = new(StringComparer.Ordinal);
         internal NeoClassHierarchy? hierarchy;
 
-        // Schema only: a client that edits the schema in place drops them.
+        // Built and dropped under a lock on this instance, because clients of
+        // one project can run on different threads. Neither changes once
+        // built, so readers hold no lock. A client that edits the schema in
+        // place drops both.
         internal Dictionary<NeoValueOwnership, List<Member>>? staticMembers;
         internal NeoGeneratedTypesSupport.ConstructorInitializerIndex? initializers;
 
