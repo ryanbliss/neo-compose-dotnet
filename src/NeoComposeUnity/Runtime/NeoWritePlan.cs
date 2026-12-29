@@ -330,6 +330,8 @@ namespace NeoCompose.Runtime
             afterCommit.Clear();
             afterNotifications.Clear();
             changedMembers = null;
+            HasSavedMoves = false;
+            AdoptedPartitions = null;
             Version = leafStages = 0;
             Installed = false;
             return true;
@@ -1725,6 +1727,7 @@ namespace NeoCompose.Runtime
             AttributeMutableWrites(plan);
             if (candidateReplay is not null)
             {
+                StageAdoptedPartitions(plan);
                 candidateReplay.Apply(plan);
                 return true;
             }

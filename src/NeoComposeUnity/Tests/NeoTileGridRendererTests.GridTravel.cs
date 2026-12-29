@@ -528,6 +528,38 @@ namespace NeoCompose.Tests
             AssertTravelled(client, "cave", 3);
         }
 
+        /// <summary>Small writes share one plan, which must forget where the last one moved an object.</summary>
+        [Test]
+        public void GridTravel_ForgetsAnEarlierMoveInAReusedPlan()
+        {
+            using var client = TravelClient();
+            var traveller = SpawnTraveller(client, 2);
+            TravelTo(client, traveller, "home", "cave");
+            foreach (MemberValue row in ItemRows(2))
+            {
+                row.mapKey = HomeKey;
+                client.SetWritableValue(NeoValueOwnership.Save, row);
+            }
+            NeoWritePlan first;
+            using (var immediate = new NeoWritePlan.Immediate(client))
+            {
+                first = immediate.Plan;
+                Bag(client).PrepareAddSerialized(first, NeoValueWritePayload.FromValueReference("item-2"));
+                first.Commit();
+            }
+            Assert.AreEqual(CaveKey, client.saveValues["count-2"].mapKey);
+            TravelTo(client, traveller, "cave", "home");
+
+            using (var immediate = new NeoWritePlan.Immediate(client))
+            {
+                Assert.AreSame(first, immediate.Plan);
+                immediate.Plan.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "count-0", value = 0 });
+                immediate.Plan.Commit();
+            }
+
+            AssertTravelled(client, "home", 3);
+        }
+
         /// <summary>A save can land while a script still holds its writes, which commit after it.</summary>
         [Test]
         public void GridTravel_KeepsItsStampsWhenASaveLandsInTheScript()
