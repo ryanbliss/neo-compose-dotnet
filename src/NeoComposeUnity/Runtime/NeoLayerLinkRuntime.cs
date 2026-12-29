@@ -141,6 +141,7 @@ namespace NeoCompose.Runtime
                 }
                 throw;
             }
+            ctx.client.CommitScriptMoves();
             return outcome;
         }
 
