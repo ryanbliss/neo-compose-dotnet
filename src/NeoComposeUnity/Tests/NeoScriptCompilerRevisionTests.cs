@@ -8,6 +8,7 @@ using System.IO;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
@@ -153,39 +154,53 @@ namespace NeoCompose.Tests
             List<string> stale)
         {
             int bodies = 0;
-            foreach (JObject body in CompiledBodies(NeoInterningJsonReader.Deserialize<JToken>(json)!))
+            foreach ((string bodyPath, object? stamp) in CompiledBodies(json))
             {
                 bodies++;
-                JToken? stamp = body["compilerRevision"];
-                if (stamp is not null
-                    && stamp.Type == JTokenType.Integer
-                    && stamp.Value<int>()
-                        == FunctionWithReturnType.CurrentCompilerRevision)
-                {
+                if (stamp is long revision && revision == FunctionWithReturnType.CurrentCompilerRevision)
                     continue;
-                }
-                stale.Add(
-                    $"{label}: {body.Path} = {stamp?.ToString() ?? "absent"}");
+                stale.Add($"{label}: {bodyPath} = {stamp ?? "absent"}");
             }
             swept.Add($"{label} ({bodies} bodies)");
         }
 
         /// <summary>
-        /// Every compiled-body-shaped object in the document: the wire shape
-        /// carries a parameter list and an instruction list.
+        /// The path and <c>compilerRevision</c> of every compiled-body-shaped
+        /// object in the document: the wire shape carries a parameter list and
+        /// an instruction list. Streams, because the fixtures total tens of
+        /// megabytes and building their trees is all this sweep would do.
         /// </summary>
-        private static IEnumerable<JObject> CompiledBodies(JToken token)
+        private static IEnumerable<(string path, object? stamp)> CompiledBodies(string json)
         {
-            if (token is not JContainer container)
-                yield break;
-            foreach (JToken descendant in container.DescendantsAndSelf())
+            var open = new Stack<(bool parameters, bool instructions, object? stamp)>();
+            using var reader = new JsonTextReader(new StringReader(json))
             {
-                if (descendant is not JObject obj)
-                    continue;
-                if (obj["parameters"] is JArray && obj["instructions"] is JArray)
+                DateParseHandling = DateParseHandling.None,
+                MaxDepth = NeoInterningJsonReader.MaxReadDepth,
+            };
+            string? property = null;
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonToken.PropertyName)
                 {
-                    yield return obj;
+                    property = (string)reader.Value!;
+                    continue;
                 }
+                if (property is "parameters" or "instructions" && reader.TokenType == JsonToken.StartArray)
+                {
+                    var body = open.Pop();
+                    open.Push((body.parameters || property == "parameters", body.instructions || property == "instructions", body.stamp));
+                }
+                else if (property == "compilerRevision")
+                {
+                    var body = open.Pop();
+                    open.Push((body.parameters, body.instructions, reader.Value));
+                }
+                property = null;
+                if (reader.TokenType == JsonToken.StartObject)
+                    open.Push(default);
+                else if (reader.TokenType == JsonToken.EndObject && open.Pop() is { parameters: true, instructions: true } closed)
+                    yield return (reader.Path, closed.stamp);
             }
         }
 

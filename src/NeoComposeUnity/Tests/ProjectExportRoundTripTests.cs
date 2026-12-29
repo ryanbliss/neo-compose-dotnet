@@ -959,9 +959,7 @@ namespace NeoCompose.Tests
 
         private static void CollectStaleSchema(string label, string json, List<string> swept, List<string> stale)
         {
-            if (NeoInterningJsonReader.Deserialize<JToken>(json) is not JObject root)
-                return;
-            if (root["metadata"]?["schemaVersion"] is not JToken version)
+            if (SchemaVersion(json) is not JToken version)
                 return;
             swept.Add(label);
             if (version.Type == JTokenType.Integer
@@ -970,6 +968,23 @@ namespace NeoCompose.Tests
                 return;
             }
             stale.Add($"{label}: schemaVersion {version}");
+        }
+
+        /// <summary>A document's <c>metadata.schemaVersion</c>, without building the records around it.</summary>
+        private static JToken? SchemaVersion(string json)
+        {
+            using var reader = new JsonTextReader(new StringReader(json));
+            if (!reader.Read() || reader.TokenType != JsonToken.StartObject)
+                return null;
+            while (reader.Read() && reader.TokenType == JsonToken.PropertyName)
+            {
+                bool metadata = (string)reader.Value! == "metadata";
+                reader.Read();
+                if (metadata)
+                    return (JToken.ReadFrom(reader) as JObject)?["schemaVersion"];
+                reader.Skip();
+            }
+            return null;
         }
 
         [Test]
