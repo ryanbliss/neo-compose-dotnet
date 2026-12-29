@@ -3153,19 +3153,24 @@ namespace NeoCompose.Runtime
         private void RestampMovedExpansions(NeoWritePlan plan)
         {
             foreach (var pair in plan.Rows)
-                if (pair.Value is ObjectMemberValue root && plan.HasExplicitPartition(pair.Key))
-                    Restamp(root.id, root.id, new Dictionary<string, string?> { [root.id] = root.mapKey });
+                if (plan.HasExplicitPartition(pair.Key) && pair.Value is ObjectMemberValue root
+                    && plan.AdoptedPartitions?.ContainsKey(root.id) != true)
+                    RestampExpansion(root.id, root.id, new Dictionary<string, string?> { [root.id] = root.mapKey });
+        }
 
-            void Restamp(string expansionId, string rootId, Dictionary<string, string?> known)
-            {
-                if (virtualValueIdsByRoot.TryGetValue(expansionId, out var ids))
-                    foreach (string id in ids)
-                        if (rowIndex[id].row is { } row)
-                            row.mapKey = ConstructedMapKey(id, rootId, known);
-                if (nestedReplayRootsByOwner.TryGetValue(expansionId, out var nested))
-                    foreach (string nestedId in nested)
-                        Restamp(nestedId, rootId, known);
-            }
+        private void RestampExpansion(string expansionId, string rootId, Dictionary<string, string?> known)
+        {
+            if (virtualValueIdsByRoot.TryGetValue(expansionId, out var ids))
+                foreach (string id in ids)
+                    if (rowIndex[id].row is { } row)
+                    {
+                        row.mapKey = ConstructedMapKey(id, rootId, known);
+                        if (sessionData.values.TryGetValue(id, out MemberValue? session))
+                            session.mapKey = row.mapKey;
+                    }
+            if (nestedReplayRootsByOwner.TryGetValue(expansionId, out var nested))
+                foreach (string nestedId in nested)
+                    RestampExpansion(nestedId, rootId, known);
         }
 
         private static VirtualExpansionNode? PartitionOf(VirtualExpansionNode node) =>

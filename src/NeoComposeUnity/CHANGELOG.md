@@ -1,9 +1,14 @@
 # Changelog
 
-## [0.110.5] - 2026-12-28
+## [0.110.6] - 2026-12-29
 
 - Opening a second save from a loaded project is faster. Clients of one project share the list of static members and the owner of each initializer, which each client worked out again from the same export.
 - The owner of an initializer or an action in a member's default value stays correct when a value partition loads or unloads. A client that had looked up an owner before kept its old answer.
+
+## [0.110.5] - 2026-12-28
+
+- Moving an object to another tile grid is faster, most of all when it owns a lot, such as an NPC with a full inventory who walks through a door. In a benchmark, an object that owns 400 saved values moves about 7 times faster (1.14 ms to 0.15 ms), and one that owns nothing takes slightly less time than before. If a save is being written at that moment, the larger object takes about 0.8 ms.
+- A value that a saved object holds only for the session, such as an NPC's current target, now moves to the new grid with the object. Before, unloading the old grid could fail with "the Session overlay still shadows row".
 
 ## [0.110.4] - 2026-12-28
 

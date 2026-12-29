@@ -2063,6 +2063,7 @@ namespace NeoCompose.Runtime
         /// down through every row under it. A committed row whose placement
         /// changes, such as one an import moved, is staged silently.
         /// </summary>
+        /// <param name="moved">Whether the row left another slot of the save, where every row under it was placed.</param>
         internal static void PlaceCreatedUnder(
             NeoClient client,
             NeoWritePlan plan,
@@ -2070,7 +2071,8 @@ namespace NeoCompose.Runtime
             MemberValueBase parent,
             Member parentMember,
             string childId,
-            bool placed = false)
+            bool placed = false,
+            bool moved = false)
         {
             MemberValue? child = plan.Resolve(childId);
             if (child is not (ObjectMemberValue or ArrayMemberValue))
@@ -2081,10 +2083,10 @@ namespace NeoCompose.Runtime
             if (position is null)
                 return;
 
-            // Moving an ownerless class keeps every descendant id. When the
-            // destination supplies no type arguments either, the subtree
-            // already has the placement its constructor or clone gave it.
-            if (plan.CheckedSessionMove?.id == childId && plan.PromotedRows is not null
+            // Moving a class keeps every descendant id. When its destination
+            // supplies no type arguments either, the subtree already has the
+            // placement its constructor, clone or previous slot gave it.
+            if ((moved || plan.CheckedSessionMove?.id == childId && plan.PromotedRows is not null)
                 && child is ObjectMemberValue
                 {
                     classId: string classId, typeSource: null,

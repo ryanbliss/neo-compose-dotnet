@@ -62,35 +62,24 @@ namespace NeoCompose.Runtime
                 // The operation hint is not proof: adoption and constructor replay
                 // may stage other writes. Only a new owned graph and an unchanged
                 // unordered membership row qualify for this path.
-                var owned = new HashSet<string>();
-                var pending = new Stack<(string id, Member? member)>();
-                pending.Push((root.id, null));
-                while (pending.Count != 0)
-                {
-                    var next = pending.Pop();
-                    if (!owned.Add(next.id) || plan.Resolve(next.id) is not MemberValue row || IsImmutableAsset(row))
-                        continue;
-                    foreach (var child in EnumerateOwnedChildLinks(row, next.member))
-                        pending.Push((child.valueId, child.member));
-                }
+                HashSet<string>? others = null;
                 foreach (var write in plan.Rows)
                 {
-                    if (owned.Contains(write.Key.id))
-                    {
-                        if (write.Key.id != insertion.instanceId && (write.Value?.containerId == insertion.listId
-                            || PreviousReplayRow(write.Key.id)?.containerId == insertion.listId))
-                            singleAdd = false;
+                    string id = write.Key.id;
+                    if (id == root.id || (id == insertion.listId || id == previousList)
+                        && TryGetCommittedValue(id, out MemberValue? before)
+                        && NeoSemanticJson.MemberRowsEqual(before, write.Value))
                         continue;
-                    }
-                    if (write.Key.id != insertion.listId && write.Key.id != PreviousReplayRow(root.id)?.containerId
-                        || !TryGetCommittedValue(write.Key.id, out MemberValue? before)
-                        || !NeoSemanticJson.MemberRowsEqual(before, write.Value))
-                        return false;
+                    (others ??= new()).Add(id);
+                    if (write.Value?.containerId == insertion.listId || PreviousReplayRow(id)?.containerId == insertion.listId)
+                        singleAdd = false;
                 }
                 if (candidateReplay is not null)
                     foreach (var id in candidateReplay.AffectedRoots)
-                        if (!owned.Contains(id) && !candidateReplay.RetainedRoots.Contains(id))
-                            return false;
+                        if (id != root.id && !candidateReplay.RetainedRoots.Contains(id))
+                            (others ??= new()).Add(id);
+                if (others is not null && !OwnsAll(plan, root, others))
+                    return false;
 
                 // Check this candidate's membership and target without
                 // resolving every other layer's lists and overrides.
@@ -137,6 +126,33 @@ namespace NeoCompose.Runtime
             return cache.PrepareObjectInsertion(plan, insertion.layerId, insertion.listId, singleAdd,
                 new NeoObjectPlacementRecord(root.id, origin, footprint, 0, root.classId!,
                     root.StoredFieldId("assetValueId"), ownership, link.LinkValueId), dependencies, tileDependencies, carried);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="root"/> owns every one of
+        /// <paramref name="ids"/>, which this empties. A move writes the
+        /// object's position and little else, so the walk usually ends with
+        /// its fields, however much the object carries.
+        /// </summary>
+        private bool OwnsAll(NeoWritePlan plan, MemberValue root, HashSet<string> ids)
+        {
+            var seen = new HashSet<string> { root.id };
+            var pending = new Queue<(string id, Member? member)>();
+            pending.Enqueue((root.id, null));
+            while (pending.TryDequeue(out var next))
+            {
+                if (plan.Resolve(next.id) is not MemberValue row || IsImmutableAsset(row))
+                    continue;
+                foreach (var child in EnumerateOwnedChildLinks(row, next.member))
+                {
+                    if (!seen.Add(child.valueId))
+                        continue;
+                    if (ids.Remove(child.valueId) && ids.Count == 0)
+                        return true;
+                    pending.Enqueue((child.valueId, child.member));
+                }
+            }
+            return false;
         }
     }
 

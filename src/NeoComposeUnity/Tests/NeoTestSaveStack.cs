@@ -250,7 +250,7 @@ namespace NeoCompose.Tests
         /// brand-new draft (no content to load, commits are no-ops). For unit tests
         /// that only need a client over an in-code schema.
         /// </summary>
-        private sealed class SchemaOnlyLoader : INeoSaveLoader
+        internal sealed class SchemaOnlyLoader : INeoSaveLoader
         {
             public SchemaOnlyLoader(ProjectData schema)
             {

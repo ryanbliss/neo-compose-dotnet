@@ -1461,7 +1461,8 @@ namespace NeoCompose.Runtime
             if (entryValue?.isValueReference == true)
             {
                 newValueId = ImportUnorderedEntry(plan, entryOwnership, containerRow, entryValue.valueId!, out bool sourceMoved);
-                NeoTypeSources.PlaceCreatedUnder(client, plan, containerValueId, containerRow, member, newValueId);
+                NeoTypeSources.PlaceCreatedUnder(client, plan, containerValueId, containerRow, member, newValueId,
+                    moved: newValueId == entryValue.valueId && client.HoldsSaved(newValueId));
                 if (sourceMoved)
                 {
                     RetargetMovedReferenceAfterCommit(plan, entryValue, newValueId, entryOwnership);
