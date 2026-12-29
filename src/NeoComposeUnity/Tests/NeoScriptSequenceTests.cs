@@ -20,13 +20,14 @@ namespace NeoCompose.Tests
         private NeoClient client = null!;
         private NSGetterEvaluator.Context context = null!;
         private JObject bodies = null!;
+        private static JObject? sharedBodies;
 
         [SetUp]
         public void Setup()
         {
             client = NeoTestSaveStack.LoadClient(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/synth-example.json"));
             context = new NSGetterEvaluator.Context(client, null, null);
-            bodies = (JObject)JObject.Parse(NeoScriptSequenceParityFixture.Json)["bodies"]!;
+            bodies = sharedBodies ??= (JObject)JObject.Parse(NeoScriptSequenceParityFixture.Json)["bodies"]!;
         }
 
         [TearDown]

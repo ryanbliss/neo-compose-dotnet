@@ -15,7 +15,27 @@ namespace NeoCompose.Tests
     public class P117AggregationTests
     {
         private const string Root = "Packages/com.ryanbliss.neocompose/Tests/";
-        private static JArray Cases() => (JArray)JObject.Parse(NeoScriptAggregationParityFixture.Json)["evaluateCases"]!;
+        private static JObject? fixture;
+        private static string? corpus;
+
+        private static JObject Fixture => fixture ??= JObject.Parse(NeoScriptAggregationParityFixture.Json);
+
+        private static JArray Cases() => (JArray)Fixture["evaluateCases"]!;
+
+        /// <summary>The synth example with the fixture's classes and enums.</summary>
+        private static string Corpus()
+        {
+            if (corpus is null)
+            {
+                JObject document = JObject.Parse(File.ReadAllText(Root + "synth-example.json"));
+                foreach (JObject schemaClass in (JArray)Fixture["classes"]!)
+                    document["classes"]![schemaClass["id"]!.Value<string>()!] = schemaClass;
+                foreach (JObject schemaEnum in (JArray)Fixture["enums"]!)
+                    document["enums"]![schemaEnum["id"]!.Value<string>()!] = schemaEnum;
+                corpus = document.ToString();
+            }
+            return corpus;
+        }
         public static IEnumerable<string> CaseNames()
         {
             foreach (JToken test in Cases())
@@ -29,13 +49,7 @@ namespace NeoCompose.Tests
                 if (candidate["name"]!.Value<string>() == name)
                     test = candidate;
             var getter = JsonConvert.DeserializeObject<FunctionWithReturnType>(test["getter"]!.ToString())!;
-            var document = JObject.Parse(File.ReadAllText(Root + "synth-example.json"));
-            JObject fixture = JObject.Parse(NeoScriptAggregationParityFixture.Json);
-            foreach (JObject schemaClass in (JArray)fixture["classes"]!)
-                document["classes"]![schemaClass["id"]!.Value<string>()!] = schemaClass;
-            foreach (JObject schemaEnum in (JArray)fixture["enums"]!)
-                document["enums"]![schemaEnum["id"]!.Value<string>()!] = schemaEnum;
-            using NeoClient client = NeoTestSaveStack.LoadClient(document.ToString());
+            using NeoClient client = NeoTestSaveStack.LoadClient(Corpus());
             var logs = new List<string>();
             var events = new List<NeoScriptDebugEvent>();
             var ctx = new NSGetterEvaluator.Context(client, null, null)

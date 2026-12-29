@@ -17,26 +17,31 @@ namespace NeoCompose.Tests
 {
     public class NeoScriptStructuredErrorsTests
     {
-        private static JObject Fixture() => JObject.Parse(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/structured-errors-parity-fixture.json"));
+        private static JObject Fixture() => NeoTestExport.ReadJson("Packages/com.ryanbliss.neocompose/Tests/structured-errors-parity-fixture.json");
         public static IEnumerable<string> Cases()
         {
             foreach (JToken test in (JArray)Fixture()["cases"]!)
                 yield return test["name"]!.Value<string>()!;
         }
 
-        internal static NeoClient Client()
+        private static string? corpus;
+
+        internal static NeoClient Client() => NeoTestSaveStack.LoadClient(corpus ??= Corpus());
+
+        /// <summary>The synth example with the fixture's classes, members and constructors.</summary>
+        private static string Corpus()
         {
             JObject fixture = Fixture();
-            JObject corpus = JObject.Parse(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/synth-example.json"));
+            JObject document = JObject.Parse(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/synth-example.json"));
             foreach (string table in new[] { "classes", "members", "constructors" })
             {
-                var target = (JObject?)corpus[table] ?? new JObject();
-                if (corpus[table] is null)
-                    corpus[table] = target;
+                var target = (JObject?)document[table] ?? new JObject();
+                if (document[table] is null)
+                    document[table] = target;
                 foreach (JToken row in (JArray)fixture[table]!)
                     target[row["id"]!.Value<string>()!] = row.DeepClone();
             }
-            return NeoTestSaveStack.LoadClient(corpus.ToString());
+            return document.ToString();
         }
 
         internal static NeoScriptException ThrowFixture(NeoClient client, bool generic)
