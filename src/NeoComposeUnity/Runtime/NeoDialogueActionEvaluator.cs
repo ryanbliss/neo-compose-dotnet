@@ -8101,6 +8101,7 @@ namespace NeoCompose.Runtime
             MemberValue next = MemberValueFactory.Create(member, value, id, existing.createdAt, NeoTimestamp.Now());
             next.classId = next.valueType is null ? existing.classId : null;
             next.sourceValueId = existing.sourceValueId;
+            next.mapKey = existing.mapKey;
             return next;
         }
 

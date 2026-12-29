@@ -24,7 +24,7 @@ namespace NeoCompose.Tests
     /// grid can be listed and named without one); overlay writes inherit the
     /// partition stamp; commits split the overlay by partition.
     /// </summary>
-    public class NeoValuePartitionTests
+    public partial class NeoValuePartitionTests
     {
         private const string GridClassId = "grid-class";
         private const string TileClassId = "tile-class";
@@ -1442,7 +1442,8 @@ namespace NeoCompose.Tests
             bool withUnrelatedPartition = false,
             bool withCave = false,
             List<string>? reads = null,
-            List<JObject>? townRows = null)
+            List<JObject>? townRows = null,
+            List<JObject>? caveRows = null)
         {
             var rootClass = new NeoSchemaClass
             {
@@ -1550,6 +1551,8 @@ namespace NeoCompose.Tests
                     ["cave-link"] = PartitionRow("cave-link", TileLayerLinkClassId, new JObject { ["Tiles"] = "cave-tiles" }),
                     ["cave-tiles"] = PartitionRow("cave-tiles", null, new JArray()),
                 };
+                foreach (JObject row in caveRows ?? new List<JObject>())
+                    cave[(string)row["id"]!] = row;
                 foreach (JProperty row in cave.Properties())
                     row.Value["mapKey"] = CavePartitionKey;
                 partitions[CavePartitionKey] = cave;

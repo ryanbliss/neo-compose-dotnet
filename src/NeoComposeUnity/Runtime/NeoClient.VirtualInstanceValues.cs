@@ -1058,9 +1058,10 @@ namespace NeoCompose.Runtime
             identitySensitiveExpansionRoots.Clear();
             nestedReplayBoundaries.Clear();
             nestedReplayRootsByOwner.Clear();
+            rootsAwaitingOwner.Clear();
             // A user client replays only User roots and reads only User rows;
             // a save client leaves User roots to its user client (P104 §4.3).
-            MemberValue[] allRows = SnapshotVirtualRows();
+            MemberValue[] allRows = SnapshotVirtualRows(IsUserClient);
             var parentByValueId = new Dictionary<string, string>(allRows.Length, StringComparer.Ordinal);
             foreach (var step in BuildParentByValueIdSteps(allRows, parentByValueId))
                 yield return step;
@@ -1070,13 +1071,13 @@ namespace NeoCompose.Runtime
             if (roots.Count != 0 && !IsUserClient)
                 rowIndex.EnsureCapacity(allRows.Length);
             partitionRowsAwaitingReplay = new List<MemberValue>();
-            foreach (var step in ReplayRoots(roots, failClosed))
+            foreach (var step in ReplayRoots(roots, parentByValueId, failClosed))
                 yield return step;
             // Grids those constructions loaded follow the roots that contain them.
             while (partitionRowsAwaitingReplay is { Count: > 0 } loadedRows)
             {
                 partitionRowsAwaitingReplay = new List<MemberValue>();
-                foreach (var step in ReplayRoots(OrderedPartitionRoots(loadedRows), failClosed))
+                foreach (var step in ReplayPartitionRoots(WithRootsAwaitingOwner(loadedRows), failClosed))
                     yield return step;
             }
             partitionRowsAwaitingReplay = null;
@@ -1101,7 +1102,8 @@ namespace NeoCompose.Runtime
         }
 
         private IEnumerable<byte> ReplayRoots(
-            List<(ObjectMemberValue root, bool variant, int depth)> roots, bool failClosed)
+            List<(ObjectMemberValue root, bool variant, int depth)> roots,
+            IReadOnlyDictionary<string, string> parentByValueId, bool failClosed)
         {
             var pendingRoots = new Dictionary<string, ObjectMemberValue>(StringComparer.Ordinal);
             var readyRoots = new Queue<ObjectMemberValue>(roots.Count);
@@ -1116,17 +1118,23 @@ namespace NeoCompose.Runtime
                 else
                     pendingRoots.Add(item.root.id, item.root);
             }
-            // Saved unordered entries can move beneath a constructor-created
-            // list. Its replay exposes the container, not the added entry.
-            var waitingByContainer = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-            foreach (ObjectMemberValue root in pendingRoots.Values)
+            // A saved row under a field its owner's constructor creates has no
+            // stored link to that owner. The owner's replay exposes the field,
+            // and with it every root stored below.
+            var storedChildren = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            var linked = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string rootId in pendingRoots.Keys)
             {
-                if (string.IsNullOrEmpty(root.containerId))
-                    continue;
-                if (!waitingByContainer.TryGetValue(root.containerId, out var waiting))
-                    waitingByContainer[root.containerId] = waiting = new List<string>();
-                waiting.Add(root.id);
+                string id = rootId;
+                while (linked.Add(id) && parentByValueId.TryGetValue(id, out string? parentId))
+                {
+                    if (!storedChildren.TryGetValue(parentId, out var children))
+                        storedChildren[parentId] = children = new List<string>();
+                    children.Add(id);
+                    id = parentId;
+                }
             }
+            var exposedIds = new Queue<string>();
             while (readyRoots.Count > 0)
             {
                 yield return 0;
@@ -1141,34 +1149,84 @@ namespace NeoCompose.Runtime
                 }
                 foreach (string classChildId in classChildIds)
                 {
-                    if (pendingRoots.Remove(classChildId, out ObjectMemberValue? nestedRoot))
-                        readyRoots.Enqueue(nestedRoot);
-                    if (waitingByContainer.Remove(classChildId, out var waiting))
-                        foreach (string entryId in waiting)
-                            if (pendingRoots.Remove(entryId, out ObjectMemberValue? entryRoot))
-                                readyRoots.Enqueue(entryRoot);
+                    exposedIds.Enqueue(classChildId);
+                    while (exposedIds.Count > 0)
+                    {
+                        string id = exposedIds.Dequeue();
+                        if (pendingRoots.Remove(id, out ObjectMemberValue? nestedRoot))
+                            readyRoots.Enqueue(nestedRoot);
+                        if (storedChildren.Remove(id, out var children))
+                            foreach (string childId in children)
+                                exposedIds.Enqueue(childId);
+                    }
                 }
             }
             // Unreferenced authored rows are not part of a runtime graph.
             // Exports can retain detached historical children; do not execute
-            // their constructors. Persisted save roots still fail closed.
+            // their constructors. Persisted save roots still fail closed,
+            // unless the object that owns them can still load.
+            var unresolvedOwners = new Dictionary<string, bool>(StringComparer.Ordinal);
             foreach (ObjectMemberValue root in pendingRoots.Values)
             {
                 yield return 0;
-                if (PersistedData.values.TryGetValue(root.id, out MemberValue? saved)
-                    && saved is ObjectMemberValue currentRoot
-                    && IsVirtualInstanceRoot(currentRoot))
-                {
+                if (!PersistedData.values.TryGetValue(root.id, out MemberValue? saved)
+                    || saved is not ObjectMemberValue currentRoot)
+                    continue;
+                if (OwnersCanLoad && HasUnresolvedOwner(root.id, parentByValueId, unresolvedOwners))
+                    rootsAwaitingOwner.Add(root.id);
+                else if (IsVirtualInstanceRoot(currentRoot))
                     ExpandVirtualInstanceRootOrReport(currentRoot, failClosed);
-                }
             }
         }
 
-        private MemberValue[] SnapshotVirtualRows()
+        // Saved roots a replay reached before the object that owns them. Each
+        // later partition load offers them again.
+        private readonly HashSet<string> rootsAwaitingOwner = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Whether a grid's rows have yet to replay, which can construct the
+        /// owner of a saved row. A user client loads no grids.
+        /// </summary>
+        private bool OwnersCanLoad =>
+            !IsUserClient && (!AllPartitionsLoaded || partitionRowsAwaitingReplay is { Count: > 0 });
+
+        /// <summary>
+        /// Whether a stored row hangs off a constructed field that no replayed
+        /// object has. Only the replay of the field's owner can tell whose it
+        /// is. <paramref name="known"/> keeps the answer for each row above it.
+        /// </summary>
+        private bool HasUnresolvedOwner(
+            string valueId, IReadOnlyDictionary<string, string> parentByValueId, Dictionary<string, bool> known)
+        {
+            var path = new List<string>();
+            string id = valueId;
+            bool unresolved;
+            while (!known.TryGetValue(id, out unresolved))
+            {
+                // Rows that store each other have no owner.
+                known[id] = false;
+                path.Add(id);
+                if (parentByValueId.TryGetValue(id, out string? parentId))
+                {
+                    id = parentId;
+                    continue;
+                }
+                unresolved = IsDerivedValueId(id)
+                    && !data.values.ContainsKey(id)
+                    && !TryCommittedPlacement(id, out _)
+                    && !TryFootprintRoot(id, out _);
+                break;
+            }
+            foreach (string pathId in path)
+                known[pathId] = unresolved;
+            return unresolved;
+        }
+
+        private MemberValue[] SnapshotVirtualRows(bool userOnly)
         {
             // A lone authored store is already unique by id. Keep the
             // grouping path for malformed rows whose ids differ from their keys.
-            if (!IsUserClient && PersistedData.values.Count == 0 && sessionData.values.Count == 0)
+            if (!userOnly && PersistedData.values.Count == 0 && sessionData.values.Count == 0)
             {
                 var authored = new MemberValue[data.values.Count];
                 int index = 0;
@@ -1181,7 +1239,7 @@ namespace NeoCompose.Runtime
                 if (index == authored.Length)
                     return authored;
             }
-            MemberValue[] rows = SnapshotStoredRows(IsUserClient);
+            MemberValue[] rows = SnapshotStoredRows(userOnly);
             // Keep each id's first position, but the last store's row. Like
             // GroupBy, retain a single null-id group for malformed input.
             var positions = new Dictionary<string, int>(rows.Length, StringComparer.Ordinal);
@@ -1711,21 +1769,38 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// The rows whose roots replay when a partition loads: its authored
         /// rows, and the save's rows in it, which waited for it. A save's copy
-        /// of an authored row stands for that row.
+        /// of an authored row stands for that row, in the partition the save
+        /// moved it to.
         /// </summary>
         private IReadOnlyCollection<MemberValue> PartitionReplayRows(
             string mapKey, IReadOnlyDictionary<string, MemberValue> authoredRows)
         {
             var rows = new Dictionary<string, MemberValue>(authoredRows, StringComparer.Ordinal);
             foreach (var saved in PersistedData.values)
-                if (saved.Value.mapKey == mapKey || rows.ContainsKey(saved.Key))
+                if (saved.Value.mapKey == mapKey || string.IsNullOrEmpty(saved.Value.mapKey) && rows.ContainsKey(saved.Key))
                     rows[saved.Key] = saved.Value;
+                else
+                    rows.Remove(saved.Key);
+            return rows.Values;
+        }
+
+        private IReadOnlyCollection<MemberValue> WithRootsAwaitingOwner(IReadOnlyCollection<MemberValue> loadedRows)
+        {
+            if (rootsAwaitingOwner.Count == 0)
+                return loadedRows;
+            var rows = new Dictionary<string, MemberValue>(loadedRows.Count + rootsAwaitingOwner.Count, StringComparer.Ordinal);
+            foreach (MemberValue row in loadedRows)
+                rows[row.id] = row;
+            foreach (string id in rootsAwaitingOwner)
+                if (PersistedData.values.TryGetValue(id, out MemberValue? saved)
+                    && saved is ObjectMemberValue root && !HasReplayedVirtualRoot(root))
+                    rows[id] = root;
             return rows.Values;
         }
 
         private void InitializeVirtualInstanceValuesForLoadedRows(IEnumerable<MemberValue> loadedRows)
         {
-            foreach (var step in ReplayRoots(OrderedPartitionRoots(loadedRows), failClosed: true))
+            foreach (var step in ReplayPartitionRoots(loadedRows, failClosed: true))
             {
             }
         }
@@ -1735,9 +1810,11 @@ namespace NeoCompose.Runtime
         // under a main-map parent has no parent inside the partition and
         // would sort to depth 0, replaying before the outer root whose
         // scope must lose to it.
-        private List<(ObjectMemberValue root, bool variant, int depth)> OrderedPartitionRoots(
-            IEnumerable<MemberValue> loadedRows) =>
-            OrderedReplayRoots(loadedRows, BuildParentByValueId(SnapshotStoredRows(userOnly: false)), filterByOwner: false);
+        private IEnumerable<byte> ReplayPartitionRoots(IEnumerable<MemberValue> loadedRows, bool failClosed)
+        {
+            var parentByValueId = BuildParentByValueId(SnapshotVirtualRows(userOnly: false));
+            return ReplayRoots(OrderedReplayRoots(loadedRows, parentByValueId, filterByOwner: false), parentByValueId, failClosed);
+        }
 
         private IReadOnlyCollection<string> ClearVirtualInstanceValuesForRows(
             IEnumerable<MemberValue> rows)
@@ -3050,6 +3127,47 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>
+        /// The partition of a row <paramref name="rootId"/>'s construction
+        /// places. <paramref name="known"/> starts with the root's own, and
+        /// keeps the answer for each row above this one.
+        /// </summary>
+        private string? ConstructedMapKey(string valueId, string rootId, Dictionary<string, string?> known)
+        {
+            if (known.TryGetValue(valueId, out string? mapKey))
+                return mapKey;
+            mapKey = TryCommittedPlacement(valueId, out VirtualClassPlacement placement) && placement.parentValueId != valueId
+                ? ResolveCreatedValueMapKey(
+                    placement.member,
+                    ConstructedMapKey(placement.parentValueId, rootId, known),
+                    placement.parentValueId)
+                : known[rootId];
+            known[valueId] = mapKey;
+            return mapKey;
+        }
+
+        /// <summary>
+        /// A moved object keeps its expansion, whose rows follow it into its
+        /// new partition. Later writes over them inherit that stamp.
+        /// </summary>
+        private void RestampMovedExpansions(NeoWritePlan plan)
+        {
+            foreach (var pair in plan.Rows)
+                if (pair.Value is ObjectMemberValue root && plan.HasExplicitPartition(pair.Key))
+                    Restamp(root.id, root.id, new Dictionary<string, string?> { [root.id] = root.mapKey });
+
+            void Restamp(string expansionId, string rootId, Dictionary<string, string?> known)
+            {
+                if (virtualValueIdsByRoot.TryGetValue(expansionId, out var ids))
+                    foreach (string id in ids)
+                        if (rowIndex[id].row is { } row)
+                            row.mapKey = ConstructedMapKey(id, rootId, known);
+                if (nestedReplayRootsByOwner.TryGetValue(expansionId, out var nested))
+                    foreach (string nestedId in nested)
+                        Restamp(nestedId, rootId, known);
+            }
+        }
+
         private static VirtualExpansionNode? PartitionOf(VirtualExpansionNode node) =>
             node.parent is not null && node.member.storageKey is not null ? node : node.parent?.partition;
 
@@ -4131,7 +4249,8 @@ namespace NeoCompose.Runtime
                             ReturnIdSet(pins);
                             pins = null;
                         }
-                        else if (slot.indexed || saveData.values.ContainsKey(valueId) || sessionData.values.ContainsKey(valueId))
+                        else if (slot.indexed || saveData.values.ContainsKey(valueId) || sessionData.values.ContainsKey(valueId)
+                            || sessionEntriesByContainer.ContainsKey(valueId))
                             pins.Add(valueId);
                     }
                 }
@@ -4686,6 +4805,16 @@ namespace NeoCompose.Runtime
         {
             using var sha1 = SHA1.Create();
             return DerivedValueId(memberId, MemberValueNamespaceBytes, null, sha1);
+        }
+
+        /// <summary>Whether an id has the UUIDv5 form of every derived id. Fresh rows have UUIDv4 ids.</summary>
+        private static bool IsDerivedValueId(string valueId)
+        {
+            int start = valueId.StartsWith("system_", StringComparison.Ordinal) ? 7 : 0;
+            return valueId.Length == start + 36
+                && valueId[start + 14] == '5'
+                && valueId[start + 19] is '8' or '9' or 'a' or 'b'
+                && Guid.TryParseExact(valueId.AsSpan(start), "D", out _);
         }
 
         private static string DerivedValueId(string rootId, byte[] namespaceBytes, string? sourceIdentity, SHA1? sha1)
