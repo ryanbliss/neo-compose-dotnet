@@ -21,7 +21,9 @@ namespace NeoCompose.Tests
         public static IEnumerable<string> Refuses() => Fixture()["refuses"]!.Children<JProperty>().Select(property => property.Name);
         private static NeoClient Client()
         {
-            var data = NeoTestExport.ReadShared(Path.Combine(PackageRoot, "extension-parity-export.json"));
+            // Its own copy: ordering a query by a primitive key writes the
+            // key's `ordering` into the compiled body.
+            var data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "extension-parity-export.json")));
             return NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false,
                 localization: NeoTestExport.Localization(data, Path.Combine(PackageRoot, "extension-parity-export.locale.json")));
         }

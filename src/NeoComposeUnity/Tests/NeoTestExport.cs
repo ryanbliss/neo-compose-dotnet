@@ -152,6 +152,16 @@ namespace NeoCompose.Tests
         /// that edits the schema or its members takes its own copy with
         /// <see cref="Read"/>.
         /// </summary>
+        /// <remarks>
+        /// Running a compiled body fills the runtime's own caches on it, as it
+        /// does when a game's clients share a project. The next client can't
+        /// tell: each cache follows from the body alone, or is checked against
+        /// the asking client before use, or is a buffer emptied before reuse.
+        /// A case that leaves anything more takes its own copy. Known ones are
+        /// the <c>ordering</c> of a query over a primitive key, the comparer or
+        /// culture a stored row was read as, and a stored boxed collection the
+        /// case changes.
+        /// </remarks>
         internal static ProjectData ReadShared(string path) =>
             ReadShared(Path.GetFullPath(path), () => Read(File.ReadAllText(path)));
 

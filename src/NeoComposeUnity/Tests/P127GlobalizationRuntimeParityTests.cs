@@ -62,7 +62,10 @@ namespace NeoCompose.Tests
             Assert.That(Directory.Exists(Root + "P127GlobalizationParity/Generated"), Is.True,
                 "Vendor the generated artifact alongside its export.");
             Assert.That(File.Exists(Root + "P127GlobalizationParity/NeoGeneratedFiles.json"), Is.True);
-            using var initial = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
+            // A stored culture's row keeps the culture it was read as. The Sto
+            // cases read those rows.
+            ProjectData schema = name!.StartsWith("Sto", StringComparison.Ordinal) ? NeoTestExport.Read(File.ReadAllText(Export)) : NeoTestExport.ReadShared(Export);
+            using var initial = NeoTestSaveStack.ClientFromSchema(schema, assumeCurrentSchema: false);
             using var reloaded = persists ? NeoTestSaveStack.WriteAndReload(initial, name!) : null;
             NeoClient client = reloaded ?? initial;
             var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");

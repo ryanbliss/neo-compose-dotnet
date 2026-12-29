@@ -58,7 +58,7 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(Returns))]
         public void ProbeReturns(string probe)
         {
-            using NeoClient client = Client();
+            using NeoClient client = ProbeClient(probe);
             NSFunctionMember function = Probe(client, probe);
             object? value = NeoMemberNSFunction.GetOrCreateStatic(client, function.id).InvokeStatic(Array.Empty<object?>());
             JToken actual = value is null ? JValue.CreateNull() : JToken.FromObject(value);
@@ -78,7 +78,7 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(Persists))]
         public void ProbePersists(string probe)
         {
-            using NeoClient initial = Client();
+            using NeoClient initial = ProbeClient(probe);
             using NeoClient reloaded = NeoTestSaveStack.WriteAndReload(initial, probe);
             object? value = InvokeProbe(reloaded, probe);
             JToken actual = value is null ? JValue.CreateNull() : JToken.FromObject(value);
@@ -917,6 +917,12 @@ namespace NeoCompose.Tests
                 client.ReturnDirectFunctionContext(ctx, null);
             }
         }
+
+        // The Om_CA_Dict cases add a key to a stored boxed dictionary. Its row keeps
+        // the changed dictionary, so the next client of the same schema would read it.
+        private static NeoClient ProbeClient(string probe) => probe.StartsWith("Om_CA_Dict", StringComparison.Ordinal)
+            ? Open(NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.json"))))
+            : Client();
 
         private static NeoClient Client()
         {
