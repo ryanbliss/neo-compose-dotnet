@@ -650,10 +650,13 @@ namespace NeoCompose.Runtime
         /// <summary>The partition of each row that moves with a saved object, once the commit has found them.</summary>
         internal Dictionary<string, string?>? AdoptedPartitions;
 
-        /// <summary>Whether this plan, and not its commit, has stamped what a moved object owns.</summary>
+        /// <summary>
+        /// Whether this plan stages new stamps on rows below a moved object, so
+        /// their committed partitions no longer say where they are.
+        /// </summary>
         internal bool StagedMoveStamps
         {
-            get; private set;
+            get; set;
         }
 
         /// <summary>Notes that the rows of every moved object are staged with their stamps.</summary>

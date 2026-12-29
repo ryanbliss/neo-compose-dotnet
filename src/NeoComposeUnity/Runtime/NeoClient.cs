@@ -4085,7 +4085,14 @@ namespace NeoCompose.Runtime
                     plan.MoveSaved(ownership, valueId, member);
             }
             else
+            {
                 CollectAdoptedPartitions(plan, ownership, valueId, member, mapKey, new(System.StringComparer.Ordinal), stamps, containerId);
+                // An object that only the project or this plan holds can own saved ones.
+                if (ownership == PersistedOwnership && !plan.StagedMoveStamps)
+                    foreach (string id in stamps.Keys)
+                        if (plan.StagedMoveStamps = HoldsSaved(id))
+                            break;
+            }
             StageStamps(plan, ownership, stamps);
         }
 

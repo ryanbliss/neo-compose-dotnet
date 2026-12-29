@@ -550,6 +550,30 @@ namespace NeoCompose.Tests
             Assert.AreEqual(withOwner ? CaveKey : HomeKey, client.saveValues["count-0"].mapKey);
         }
 
+        /// <summary>The save holds the item, but only the project holds the bag that takes it to the other grid.</summary>
+        [Test]
+        public void GridTravel_ReturnsInOnePlanFromAnAuthoredOwner()
+        {
+            using var client = TravelClient(authoredItems: 3);
+            LoadTravelGrids(client);
+            foreach (MemberValue row in ItemRows(1))
+            {
+                row.mapKey = HomeKey;
+                client.SetWritableValue(NeoValueOwnership.Save, row);
+            }
+            var plan = new NeoWritePlan(client);
+            client.RestampAdoptedGraph(plan, NeoValueOwnership.Save, "bag", client.members["bag-member"], CaveKey);
+            var bag = (ArrayMemberValue)client.CloneRowForWrite(plan.Resolve("bag")!);
+            bag.value = new[] { "item-0", "item-2" };
+            plan.Set(NeoValueOwnership.Save, bag);
+            client.RestampAdoptedGraph(plan, NeoValueOwnership.Save, "item-1", client.members["item-member"], HomeKey);
+            plan.Commit();
+
+            Assert.AreEqual(HomeKey, client.saveValues["item-1"].mapKey);
+            Assert.AreEqual(HomeKey, client.saveValues["count-1"].mapKey);
+            Assert.AreEqual(CaveKey, client.saveValues["count-0"].mapKey);
+        }
+
         /// <summary>A stamp is no change to announce, but a write that it joins still is.</summary>
         [Test]
         public void GridTravel_AnnouncesOnlyWhatTheScriptWrote()
