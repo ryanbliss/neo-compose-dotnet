@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.110.2] - 2026-12-28
+
+- A list keeps an index write when it grows afterward. `list[0] = 9; list.Add(3);` on a local list could put the old entry back.
+- A script can change a new list, set or dictionary that a getter returns, as in `bag.Copy.Add(1)`. It failed with "its value ownership could not be resolved". As in C#, the change is lost with the collection.
+- Dividing a `Vector2` or `Vector3` by zero in NeoScript gives infinities and NaN, as in C#. It threw a `NeoDivideByZeroError`. Integer vectors still throw.
+
 ## [0.110.1] - 2026-12-28
 
 - A save that holds an object placed in a tile grid loads again. In 0.110.0, if the object was created with a constructor, the load failed with "is not reachable through a Class member placement". Saved objects now wait for their grid's content to load.

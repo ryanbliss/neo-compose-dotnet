@@ -181,8 +181,7 @@ namespace NeoCompose.Runtime.NeoScript
                 }
             }
             // An int vector's divide throws NeoDivideByZeroError from NeoInt32.Divide.
-            if (op == VectorOperation.Divide && scalar == 0 && !integer)
-                throw new NeoRuntimeError(NeoErrorClass.NeoDivideByZeroError, "Division by zero");
+            // A float vector's gives infinities and NaN, as Unity's does.
             if (op == VectorOperation.Lerp)
                 scalar = scalar < 0 ? 0 : scalar > 1 ? 1 : scalar;
             VectorComponents difference = default;

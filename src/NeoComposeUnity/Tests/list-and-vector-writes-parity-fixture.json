@@ -1,0 +1,41 @@
+{
+  "source": [
+    "class Item { public int V = 0; }",
+    "class Items { public List<Item> Values = []; public Dictionary<string, Item> Map = {}; }",
+    "class Bag { public List<(Item, int)> Rows = []; public (Item, (Item, int)) Deep = (new Item(), (new Item(), 0)); }",
+    "class Holder { public Vector3 V = new Vector3(0f, 0f, 0f); public static Items Stored = new Items(); }",
+    "class Probe {",
+    "  static void Set(List<int> list) { list[0] = 9; }",
+    "  public static int IndexThenAdd() { List<int> l = []; l.Add(1); l.Add(2); l[0] = 9; l.Add(3); return l[0]; }",
+    "  public static int IndexThenAddTwice() { List<int> l = []; for (int i = 0; i < 9; i++) { l.Add(i); l[i] += 10; } l.Add(5); return l[0] + l[8]; }",
+    "  public static int AliasIndexThenAdd() { List<int> l = []; l.Add(1); l.Add(2); l.Add(3); var m = l; m[0] = 9; l.Add(4); return l[0] * 10 + m.Count; }",
+    "  public static int ParameterIndexThenAdd() { List<int> l = []; l.Add(1); l.Add(2); l.Add(3); Set(l); l.Add(4); return l[0]; }",
+    "  public static string TextIndexThenAdd() { List<string> l = []; l.Add(\"a\"); l.Add(\"b\"); l.Add(\"c\"); l[1] = \"z\"; l.Add(\"d\"); return string.Join(\"\", l); }",
+    "  public static string TwiceInList() { var c = new Items(); var x = new Item(); try { c.Values = [x, x]; return \"kept\"; } catch (string error) { return \"refused\"; } }",
+    "  public static string TwiceInMap() { var c = new Items(); var x = new Item(); try { c.Map = { \"a\": x, \"b\": x }; return \"kept\"; } catch (string error) { return \"refused\"; } }",
+    "  public static string TwiceInTuples() { var b = new Bag(); var x = new Item(); try { b.Rows = [(x, 1), (x, 2)]; return \"kept\"; } catch (string error) { return \"refused\"; } }",
+    "  public static string TwiceInNestedTuple() { var b = new Bag(); var x = new Item(); try { b.Deep = (x, (x, 1)); return \"kept\"; } catch (string error) { return \"refused\"; } }",
+    "  public static string TwiceByAdd() { var x = new Item(); try { Holder.Stored.Values.Add(x); Holder.Stored.Values.Add(x); return \"kept\"; } catch (string error) { return \"refused\"; } }",
+    "  public static int RefusedListIsUnchanged() { var c = new Items(); c.Values.Add(new Item()); var x = new Item(); try { c.Values = [x, x]; } catch (string error) { } return c.Values.Count; }",
+    "  public static bool VectorDivide() { var v = new Vector3(1f, 0f, -1f) / 0f; return v.x == 1f / 0f && v.y != v.y && v.z == -1f / 0f; }",
+    "  public static bool StoredVectorDivide() { var h = new Holder(); h.V = new Vector3(1f, 0f, -1f) / 0f; return h.V.x == 1f / 0f && h.V.y != h.V.y && h.V.z == -1f / 0f; }",
+    "  public static string IntVectorDivide() { try { var v = new Vector2Int(1, 2) / 0; return \"kept\"; } catch (string error) { return \"refused\"; } }",
+    "}"
+  ],
+  "returns": {
+    "IndexThenAdd": 9,
+    "IndexThenAddTwice": 28,
+    "AliasIndexThenAdd": 94,
+    "ParameterIndexThenAdd": 9,
+    "TextIndexThenAdd": "azcd",
+    "TwiceInList": "refused",
+    "TwiceInMap": "refused",
+    "TwiceInTuples": "refused",
+    "TwiceInNestedTuple": "refused",
+    "TwiceByAdd": "refused",
+    "RefusedListIsUnchanged": 1,
+    "VectorDivide": true,
+    "StoredVectorDivide": true,
+    "IntVectorDivide": "refused"
+  }
+}

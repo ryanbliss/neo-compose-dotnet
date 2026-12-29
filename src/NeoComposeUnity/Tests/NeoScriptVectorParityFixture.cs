@@ -532,7 +532,10 @@ namespace NeoCompose.Tests
           }
         }
       },
-      ""expectedError"": ""Division by zero""
+      ""expected"": {
+        ""x"": ""Infinity"",
+        ""y"": ""-Infinity""
+      }
     },
     {
       ""name"": ""Vector2Int add"",
@@ -1607,7 +1610,11 @@ namespace NeoCompose.Tests
           }
         }
       },
-      ""expectedError"": ""Division by zero""
+      ""expected"": {
+        ""x"": ""Infinity"",
+        ""y"": ""-Infinity"",
+        ""z"": ""Infinity""
+      }
     },
     {
       ""name"": ""Vector3Int add"",
