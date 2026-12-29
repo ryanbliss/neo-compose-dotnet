@@ -18,8 +18,8 @@ namespace NeoCompose.Tests
 {
     public class P57CallbackPerformanceTests
     {
-        private const int EntryCount = 10_000;
-        private const int MeasurementCount = 20;
+        private const int EntryCount = 100;
+        private const int MeasurementCount = 400;
 
         [TestCase(2d)]
         [TestCase(0d)]
@@ -99,6 +99,10 @@ namespace NeoCompose.Tests
                 var preparedSamples = new Measurement[MeasurementCount];
                 for (int sample = 0; sample < MeasurementCount; sample++)
                 {
+                    // Both windows fit in an empty nursery. Otherwise a GC
+                    // caused by one strategy is charged to the other. Their
+                    // garbage is all young, so the full heap can stay.
+                    GC.Collect(0);
                     if (sample % 2 == 0)
                     {
                         baselineSamples[sample] = MeasureBaseline(
@@ -168,11 +172,6 @@ namespace NeoCompose.Tests
             var parent = new NeoScriptScope();
             NeoScriptExecutionOptions options =
                 NeoScriptExecutionOptions.ForImmediate(client);
-            // Start paired windows with the same heap state. Otherwise a GC
-            // caused by the preceding window is charged to the next strategy.
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
             long beforeBytes = GC.GetAllocatedBytesForCurrentThread();
             var stopwatch = Stopwatch.StartNew();
             for (int index = 0; index < EntryCount; index++)
@@ -202,11 +201,6 @@ namespace NeoCompose.Tests
             NeoScriptScope scope = parent.CreateChild();
             NeoScriptExecutionOptions options =
                 NeoScriptExecutionOptions.ForImmediate(client);
-            // Start paired windows with the same heap state. Otherwise a GC
-            // caused by the preceding window is charged to the next strategy.
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
             long beforeBytes = GC.GetAllocatedBytesForCurrentThread();
             var stopwatch = Stopwatch.StartNew();
             NeoScriptExecutor.EnterCallback(callback, ctx);
