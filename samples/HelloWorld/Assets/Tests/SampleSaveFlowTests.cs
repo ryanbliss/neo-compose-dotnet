@@ -73,7 +73,7 @@ namespace HelloWorld.Assets.Tests
             Assert.IsEmpty(store.Saves);
 
             var synchronizer = store.CreateNew("My Game");
-            store.RefreshSavesAsync().GetAwaiter().GetResult();
+            await store.RefreshSavesAsync();
             Assert.IsEmpty(store.Saves, "A new draft persists nothing until the first commit.");
 
             var neo = await HelloWorldNeo.Load(synchronizer);
@@ -84,7 +84,7 @@ namespace HelloWorld.Assets.Tests
             neo.Dispose();
 
             // Returning to the menu refreshes the list — the saved game now appears.
-            store.RefreshSavesAsync().GetAwaiter().GetResult();
+            await store.RefreshSavesAsync();
             Assert.AreEqual(1, store.Saves.Count);
             Assert.AreEqual(synchronizer.CustomId, store.Saves[0].customId);
 
@@ -115,8 +115,8 @@ namespace HelloWorld.Assets.Tests
             var neo = await HelloWorldNeo.Load(synchronizer);
             await neo.CommitAsync();
             neo.Dispose();
-            store.RefreshSavesAsync().GetAwaiter().GetResult();
-            store.ArchiveAsync(synchronizer.CustomId).GetAwaiter().GetResult();
+            await store.RefreshSavesAsync();
+            await store.ArchiveAsync(synchronizer.CustomId);
 
             Assert.IsTrue(
                 store.Saves.Single(s => s.customId == synchronizer.CustomId).IsArchived,

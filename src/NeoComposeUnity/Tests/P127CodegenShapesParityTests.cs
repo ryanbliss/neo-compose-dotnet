@@ -20,7 +20,7 @@ namespace NeoCompose.Tests
 
         public static IEnumerable<TestCaseData> Cases()
         {
-            foreach (var test in JObject.Parse(File.ReadAllText(Fixture))["returns"]!.Children<JProperty>())
+            foreach (var test in NeoTestExport.ReadJson(Fixture)["returns"]!.Children<JProperty>())
                 foreach (bool generated in new[] { false, true })
                     yield return new TestCaseData(test.Name, test.Value, generated)
                         .SetName("Shapes_" + test.Name + (generated ? "_Generated" : "_Evaluator"));
@@ -30,7 +30,7 @@ namespace NeoCompose.Tests
         public void DeliveryContainsAllCasesAndItsRequiredExport()
         {
             Assert.That(File.Exists(Export), Is.True, "The shared export is required; missing delivery must fail.");
-            var fixture = JObject.Parse(File.ReadAllText(Fixture));
+            var fixture = NeoTestExport.ReadJson(Fixture);
             Assert.That(fixture["returns"]!.Children().Count(), Is.EqualTo(55));
             Assert.That(fixture["csharpBridges"]!.Children().Count(), Is.EqualTo(39));
         }
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests
         public void SharedCasesMatchInEvaluatorAndGeneratedCSharp(string name, JToken expected, bool generated)
         {
             Assert.That(File.Exists(Export), Is.True, "The shared export is required.");
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             object? actual;
             if (generated)
@@ -117,7 +117,7 @@ namespace NeoCompose.Tests
         [Test]
         public void RecordEqualitySupportsClrHashSets()
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             var a = new G.ShapePoint(1, 2);
             var b = new G.ShapePoint(1, 2);
@@ -132,7 +132,7 @@ namespace NeoCompose.Tests
         [Test]
         public void CollectionInterfacesRoundTripThroughGeneratedCalls()
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             IReadOnlyList<int> ids = G.Probe.ReadIds();
             Assert.That(ids, Is.EqualTo(new[] { 1, 2 }));
@@ -172,7 +172,7 @@ namespace NeoCompose.Tests
         [Test]
         public void CollectionInterfaceCallsHoldNoSchemaSitesPerCall()
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
             NeoMemberNSFunction collectionEquality = NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema["CollectionEquality"]);
@@ -199,7 +199,7 @@ namespace NeoCompose.Tests
 
         public static IEnumerable<TestCaseData> Bridges()
         {
-            foreach (var entry in JObject.Parse(File.ReadAllText(Fixture))["csharpBridges"]!)
+            foreach (var entry in NeoTestExport.ReadJson(Fixture)["csharpBridges"]!)
                 yield return new TestCaseData(entry["name"]!.Value<string>(),
                     entry["receiver"]!.Value<string>(), entry["interface"]!.Value<string>(),
                     entry["call"]!.Value<string>(), entry["returns"]!)
@@ -210,7 +210,7 @@ namespace NeoCompose.Tests
         public void EverySharedBridgeCallsTheGeneratedClrInterface(string name, string receiver, string contract,
             string call, JToken expected)
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             object actual = (receiver, contract, call) switch
             {
@@ -297,7 +297,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GameCSharpUsesTheGeneratedShapesDirectly()
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             Assert.That(G.Probe.TryIt(out int value), Is.True);
             Assert.That(value, Is.EqualTo(1));

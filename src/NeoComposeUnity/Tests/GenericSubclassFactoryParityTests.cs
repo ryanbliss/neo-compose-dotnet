@@ -27,7 +27,7 @@ namespace NeoCompose.Tests
 
         public static IEnumerable<TestCaseData> Cases()
         {
-            foreach (JProperty test in JObject.Parse(File.ReadAllText(Fixture))["returns"]!.Children<JProperty>())
+            foreach (JProperty test in NeoTestExport.ReadJson(Fixture)["returns"]!.Children<JProperty>())
                 yield return new TestCaseData(test.Name, test.Value).SetName("GenericSubclassFactory_" + test.Name);
         }
 

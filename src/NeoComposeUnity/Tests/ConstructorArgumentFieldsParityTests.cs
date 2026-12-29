@@ -82,7 +82,7 @@ namespace NeoCompose.Tests
             NeoTestSaveStack.ClientFromSchema(schema, assumeCurrentSchema: false, loadedSaveContent: saved);
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "constructor-argument-fields-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "constructor-argument-fields-parity-fixture.json"));
 
         private static object? Invoke(NeoClient client, string name)
         {

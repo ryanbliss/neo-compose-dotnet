@@ -284,7 +284,7 @@ namespace NeoCompose.Tests
 
         private static NeoClient Client()
         {
-            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "interface-parity-export.json")));
+            ProjectData data = NeoTestExport.ReadShared(Path.Combine(PackageRoot, "interface-parity-export.json"));
             return NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
         }
 
@@ -297,7 +297,7 @@ namespace NeoCompose.Tests
         private static JToken Case(string table, string probe) => Fixture()[table]![probe]!;
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "interface-members-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "interface-members-parity-fixture.json"));
 
         private static object? InvokeProbe(NeoClient client, string name)
         {

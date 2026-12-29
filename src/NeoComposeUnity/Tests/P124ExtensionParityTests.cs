@@ -9,8 +9,6 @@ using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
-using Newtonsoft.Json;
-using System.Threading.Tasks;
 using NUnit.Framework;
 
 namespace NeoCompose.Tests
@@ -18,25 +16,18 @@ namespace NeoCompose.Tests
     public class P124ExtensionParityTests
     {
         private const string PackageRoot = "Packages/com.ryanbliss.neocompose/Tests";
-        private static JObject Fixture() => JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "extension-members-parity-fixture.json")));
+        private static JObject Fixture() => NeoTestExport.ReadJson(Path.Combine(PackageRoot, "extension-members-parity-fixture.json"));
         public static IEnumerable<string> Returns() => Fixture()["returns"]!.Children<JProperty>().Concat(Fixture()["deferredReturns"]!.Children<JProperty>()).Select(property => property.Name);
         public static IEnumerable<string> Refuses() => Fixture()["refuses"]!.Children<JProperty>().Select(property => property.Name);
         private static NeoClient Client()
         {
+            // Its own copy: ordering a query by a primitive key writes the
+            // key's `ordering` into the compiled body.
             var data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "extension-parity-export.json")));
             return NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false,
-                localization: NeoLocalization.LoadMain(data.localization, new LocaleSource()));
+                localization: NeoTestExport.Localization(data, Path.Combine(PackageRoot, "extension-parity-export.locale.json")));
         }
-        private sealed class LocaleSource : INeoLocalizationLocaleFileSource
-        {
-            public bool TryLoadResourcesLocale(ProjectLocalizationExport localization, string locale, out ProjectLocalizationLocaleFile? file)
-            {
-                file = JsonConvert.DeserializeObject<ProjectLocalizationLocaleFile>(File.ReadAllText(Path.Combine(PackageRoot, "extension-parity-export.locale.json")));
-                return true;
-            }
-            public Task<ProjectLocalizationLocaleFile?> LoadStreamingAssetsLocaleAsync(ProjectLocalizationExport localization, string locale, string streamingAssetsRelativePath)
-                => Task.FromResult<ProjectLocalizationLocaleFile?>(null);
-        }
+
         private static object? Invoke(NeoClient client, string name)
         {
             Member member = client.members.Values.Single(member => member is NSFunctionMember && member.name == name);

@@ -86,6 +86,6 @@ namespace NeoCompose.Tests
                 assumeCurrentSchema: false);
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "color-constructor-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "color-constructor-parity-fixture.json"));
     }
 }

@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -263,7 +262,7 @@ namespace NeoCompose.Tests
 
         private static NeoClient Client()
         {
-            ProjectData data = NeoTestExport.Read(File.ReadAllText(PackageRoot + "/unstored-result-fields-export.json"));
+            ProjectData data = NeoTestExport.ReadShared(PackageRoot + "/unstored-result-fields-export.json");
             return NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
         }
 

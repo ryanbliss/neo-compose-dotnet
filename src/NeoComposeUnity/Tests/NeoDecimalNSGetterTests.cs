@@ -125,6 +125,10 @@ namespace NeoCompose.Tests
             foreach (double number in new[] { 7d, -0d, 2.5, 1e15, 999999999999999d })
             {
                 string text = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                // Only a float has a negative zero, and it stores as a symbol.
+                Pointer literal = number == 0
+                    ? Literal(MemberKind.Float, NeoStoredFloat.Encode(number))
+                    : NumberLiteral(number);
                 Assert.AreEqual(
                     "n=" + text,
                     EvaluateReturn(
@@ -132,7 +136,7 @@ namespace NeoCompose.Tests
                             ArithmeticOpKind.Addition,
                             isDecimal: null,
                             StringLiteral("n="),
-                            NumberLiteral(number)),
+                            literal),
                         MemberKind.String));
                 Assert.AreEqual(
                     text + "|" + text,
@@ -140,9 +144,9 @@ namespace NeoCompose.Tests
                         Arithmetic(
                             ArithmeticOpKind.Addition,
                             isDecimal: null,
-                            NumberLiteral(number),
+                            literal,
                             StringLiteral("|"),
-                            NumberLiteral(number)),
+                            literal),
                         MemberKind.String));
             }
         }

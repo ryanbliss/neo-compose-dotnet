@@ -111,7 +111,7 @@ namespace NeoCompose.Runtime
             var parents = RentIdSet();
             try
             {
-                foreach (var member in ValueInferenceIndex.StaticMembers(this, PersistedOwnership))
+                foreach (var member in StaticMembers(PersistedOwnership))
                     if (TryResolveStaticBinding(member, PersistedOwnership, out string? id))
                         staticRoots.Add(id);
                 foreach (var row in PersistedData.values.Values)

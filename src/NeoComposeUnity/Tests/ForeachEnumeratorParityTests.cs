@@ -45,6 +45,6 @@ namespace NeoCompose.Tests
         }
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "foreach-enumerator-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "foreach-enumerator-parity-fixture.json"));
     }
 }

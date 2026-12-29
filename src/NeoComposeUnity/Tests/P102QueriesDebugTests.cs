@@ -15,7 +15,25 @@ namespace NeoCompose.Tests
     public class P102QueriesDebugTests
     {
         private const string Root = "Packages/com.ryanbliss.neocompose/Tests/";
-        private static JArray Cases() => (JArray)JObject.Parse(NeoScriptQueriesDebugParityFixture.Json)["evaluateCases"]!;
+        private static JObject? fixture;
+        private static string? corpus;
+
+        private static JObject Fixture => fixture ??= JObject.Parse(NeoScriptQueriesDebugParityFixture.Json);
+
+        private static JArray Cases() => (JArray)Fixture["evaluateCases"]!;
+
+        /// <summary>The synth example with the fixture's classes.</summary>
+        private static string Corpus()
+        {
+            if (corpus is null)
+            {
+                JObject document = JObject.Parse(File.ReadAllText(Root + "synth-example.json"));
+                foreach (JObject schemaClass in (JArray)Fixture["classes"]!)
+                    document["classes"]![schemaClass["id"]!.Value<string>()!] = schemaClass;
+                corpus = document.ToString();
+            }
+            return corpus;
+        }
         public static IEnumerable<string> CaseNames()
         {
             foreach (JToken test in Cases())
@@ -29,10 +47,7 @@ namespace NeoCompose.Tests
                 if (candidate["name"]!.Value<string>() == name)
                     test = candidate;
             var getter = JsonConvert.DeserializeObject<FunctionWithReturnType>(test["getter"]!.ToString())!;
-            var document = JObject.Parse(File.ReadAllText(Root + "synth-example.json"));
-            foreach (JObject schemaClass in (JArray)JObject.Parse(NeoScriptQueriesDebugParityFixture.Json)["classes"]!)
-                document["classes"]![schemaClass["id"]!.Value<string>()!] = schemaClass;
-            NeoClient client = NeoTestSaveStack.LoadClient(document.ToString());
+            NeoClient client = NeoTestSaveStack.LoadClient(Corpus());
             var logs = new List<string>();
             var events = new List<NeoScriptDebugEvent>();
             var ctx = new NSGetterEvaluator.Context(client, null, null) { DebugSink = value => { logs.Add(value.Message); events.Add(value); } };
@@ -100,10 +115,7 @@ namespace NeoCompose.Tests
         {
             JObject test = (JObject)Cases()[0];
             var getter = JsonConvert.DeserializeObject<FunctionWithReturnType>(test["getter"]!.ToString())!;
-            var document = JObject.Parse(File.ReadAllText(Root + "synth-example.json"));
-            foreach (JObject schemaClass in (JArray)JObject.Parse(NeoScriptQueriesDebugParityFixture.Json)["classes"]!)
-                document["classes"]![schemaClass["id"]!.Value<string>()!] = schemaClass;
-            NeoClient client = NeoTestSaveStack.LoadClient(document.ToString());
+            NeoClient client = NeoTestSaveStack.LoadClient(Corpus());
             var ctx = new NSGetterEvaluator.Context(client, null, null) { DebugSink = _ => throw new InvalidOperationException("sink") };
             Assert.AreEqual(true, NSGetterEvaluator.Evaluate(getter, ctx));
             ctx.DebugSink = null;

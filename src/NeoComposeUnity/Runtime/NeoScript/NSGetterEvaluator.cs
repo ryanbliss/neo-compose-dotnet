@@ -10414,7 +10414,12 @@ namespace NeoCompose.Runtime.NeoScript
             if (captureList && type?.type == MemberKind.List && value is object?[] list
                 && ctx is not null && ctx.client.PendingScriptWrites?.HasCurrentCollectionAttachment(list, ctx) != true
                 && FindRowReference(list, ctx) is null)
+            {
+                // A script can add to what it binds, so it gets a list of its own.
+                if (IsHostEmptyArray(list))
+                    value = list = NewCollectionEntries(0);
                 CaptureRuntimeList(list);
+            }
             if (TupleTypeInfo.From(type) is { } tupleType && value is not null)
             {
                 if (ctx is not null)

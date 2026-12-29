@@ -26,7 +26,7 @@ namespace NeoCompose.Tests
         public void SharedSourceFixtureIsVendored()
         {
             Assert.That(File.Exists(Fixture), Is.True, "Vendor Compose's B5 source fixture.");
-            Assert.That(JObject.Parse(File.ReadAllText(Fixture))["returns"], Is.Not.Empty);
+            Assert.That(NeoTestExport.ReadJson(Fixture)["returns"], Is.Not.Empty);
         }
 
         [Test]
@@ -37,10 +37,10 @@ namespace NeoCompose.Tests
             Assert.That(NeoTestExport.ReadShared(Export).classes.Values.Any(type => type.name == "Probe"), Is.True);
         }
 
-        public static IEnumerable<TestCaseData> Cases() => JObject.Parse(File.ReadAllText(Fixture))["returns"]!
+        public static IEnumerable<TestCaseData> Cases() => NeoTestExport.ReadJson(Fixture)["returns"]!
             .Children<JProperty>().Select(test => new TestCaseData(test.Name, test.Value).SetName("B5_" + test.Name));
 
-        public static IEnumerable<TestCaseData> Refusals() => JObject.Parse(File.ReadAllText(Fixture))["refuses"]!
+        public static IEnumerable<TestCaseData> Refusals() => NeoTestExport.ReadJson(Fixture)["refuses"]!
             .Children<JProperty>().Select(test => new TestCaseData(test.Name, test.Value.Value<string>()).SetName("B5_" + test.Name));
 
         [TestCaseSource(nameof(Cases))]

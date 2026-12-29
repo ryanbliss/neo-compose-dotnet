@@ -4,7 +4,6 @@
 #nullable enable
 
 using System.Collections.Generic;
-using System.IO;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
@@ -26,7 +25,7 @@ namespace NeoCompose.Tests
 
         public static IEnumerable<TestCaseData> Cases()
         {
-            foreach (JProperty test in JObject.Parse(File.ReadAllText(Fixture))["returns"]!.Children<JProperty>())
+            foreach (JProperty test in NeoTestExport.ReadJson(Fixture)["returns"]!.Children<JProperty>())
                 yield return new TestCaseData(test.Name, test.Value).SetName("GenericBoundIndex_" + test.Name);
         }
 
@@ -85,12 +84,12 @@ namespace NeoCompose.Tests
             using NeoClient client = Client();
             using var project = new G.TestProjectNeo(client);
             var error = Assert.Catch<NSGetterRuntimeError>(G.Probe.AddHeldEnumKey)!;
-            string expected = (string)JObject.Parse(File.ReadAllText(Fixture))["refuses"]!["AddHeldEnumKey"]!;
+            string expected = (string)NeoTestExport.ReadJson(Fixture)["refuses"]!["AddHeldEnumKey"]!;
             StringAssert.Contains(expected, error.Message);
             Assert.AreEqual(1, G.Probe.ByKind[G.StatusEffectKind.Burn]);
         }
 
         private static NeoClient Client() =>
-            NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
     }
 }

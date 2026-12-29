@@ -31,7 +31,7 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(Returns))]
         public void ProbeReturns(string probe)
         {
-            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "operator-chain-parity-export.json")));
+            ProjectData data = NeoTestExport.ReadShared(Path.Combine(PackageRoot, "operator-chain-parity-export.json"));
             using NeoClient client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
             Member function = client.members.Values.Single(member =>
                 member is NSFunctionMember && member.name == probe);
@@ -43,6 +43,6 @@ namespace NeoCompose.Tests
         }
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "operator-chain-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "operator-chain-parity-fixture.json"));
     }
 }

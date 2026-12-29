@@ -9,7 +9,6 @@ using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using G = NeoCompose.Tests.P127GlobalizationParity;
 using O = NeoCompose.Tests.P127OperatorsParity;
@@ -22,11 +21,10 @@ namespace NeoCompose.Tests
 {
     public sealed class P127GeneratedIntegrationTests
     {
-        private static NeoClient Client(string family) => ClientFromExport(File.ReadAllText(ExportPath(family)));
+        private static NeoClient Client(string family) =>
+            NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(ExportPath(family)), assumeCurrentSchema: false);
 
         private static string ExportPath(string family) => "Packages/com.ryanbliss.neocompose/Tests/p127-" + family + "-parity-export.json";
-
-        private static NeoClient ClientFromExport(string json) => NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(json), assumeCurrentSchema: false);
 
         [Test]
         public void GeneratedOperatorsOutAndComparerBridgesRunTheirAuthoredBodies()
@@ -164,10 +162,9 @@ namespace NeoCompose.Tests
             // With no authored row, the first write creates the node, so it
             // reaches both NeoStaticBinding.EnsureWritable and
             // NeoMember.RequireMutableStaticValue.
-            var export = JObject.Parse(File.ReadAllText(ExportPath("types")));
-            var shared = ((JObject)export["members"]!).Properties().Single(p => (string?)p.Value["name"] == "Shared").Value;
-            shared["valueId"] = JValue.CreateNull();
-            using var client = ClientFromExport(export.ToString());
+            var schema = NeoTestExport.Read(File.ReadAllText(ExportPath("types")));
+            schema.members.Values.Single(member => member.name == "Shared").valueId = null;
+            using var client = NeoTestSaveStack.ClientFromSchema(schema, assumeCurrentSchema: false);
             using var project = new T.TestProjectNeo(client);
             T.RoStore.Shared.Add(9);
             T.RoStore.Shared.Add(10);

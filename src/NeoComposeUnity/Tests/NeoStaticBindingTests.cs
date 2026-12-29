@@ -29,6 +29,80 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ClientsOfOneProjectShareStaticMembersUntilTheSchemaChanges()
+        {
+            string[] added = { "static-added-authored" };
+            using var first = BuildClient();
+            ProjectData data = first.ProjectDataForRuntime;
+            Assert.IsTrue(first.CanProveUnreachable(NeoValueOwnership.Session, added));
+            var shared = first.AuthoredIndexes.staticMembers;
+
+            using var second = NeoTestSaveStack.ClientFromSchema(data);
+            Assert.IsTrue(second.CanProveUnreachable(NeoValueOwnership.Session, added));
+            Assert.AreSame(shared, second.AuthoredIndexes.staticMembers);
+
+            data.members["static-added"] = new IntMember
+            {
+                id = "static-added",
+                name = "Added",
+                kind = MemberKind.Int,
+                Modifier = NeoMemberModifierKind.Static,
+                Storage = NeoMemberStorage.Session,
+                valueId = added[0],
+            };
+            data.classes["rules-class"].schema["Added"] = "static-added";
+            first.InvalidateSchemaResolutionCaches();
+            Assert.IsFalse(first.CanProveUnreachable(NeoValueOwnership.Session, added));
+        }
+
+        [Test]
+        public void ClientFindsTheOwnerOfADefaultRowAnotherClientLoads()
+        {
+            using var loading = BuildClientWithActionPartition();
+            using var reading = NeoTestSaveStack.ClientFromSchema(loading.ProjectDataForRuntime);
+            MemberValue row = loading.ProjectDataForRuntime.valuePartitions.Load("actions").Rows["profile-tag-default"];
+            Assert.IsNull(NeoGeneratedTypesSupport.InitializerActionOwnerMember(reading, row));
+
+            loading.LoadValuePartition("actions");
+            Assert.AreEqual("profile-tags", NeoGeneratedTypesSupport.InitializerActionOwnerMember(reading, row));
+        }
+
+        [Test]
+        public void ClientForgetsTheOwnerOfADefaultRowAnotherClientUnloads()
+        {
+            using var loading = BuildClientWithActionPartition();
+            using var reading = NeoTestSaveStack.ClientFromSchema(loading.ProjectDataForRuntime);
+            MemberValue row = loading.ProjectDataForRuntime.valuePartitions.Load("actions").Rows["profile-tag-default"];
+            loading.LoadValuePartition("actions");
+            // Drops any index built before the load, so this test covers the unload alone.
+            loading.InvalidateSchemaResolutionCaches();
+            Assert.AreEqual("profile-tags", NeoGeneratedTypesSupport.InitializerActionOwnerMember(reading, row));
+
+            loading.UnloadValuePartition("actions");
+            Assert.IsNull(NeoGeneratedTypesSupport.InitializerActionOwnerMember(reading, row));
+        }
+
+        /// <summary>The default entry of the instance list <c>Tags</c> is an action row in a named partition.</summary>
+        private static NeoClient BuildClientWithActionPartition() => BuildClient(data =>
+        {
+            data.members["profile-tag-entry"] = new ActionMember
+            {
+                id = "profile-tag-entry",
+                projectId = "static-project",
+                name = "Tag",
+                kind = MemberKind.NSAction,
+                Requirement = NeoMemberRequirementKind.Optional,
+                argumentTypes = Array.Empty<FunctionArgumentTypeInfo>(),
+                Modifier = NeoMemberModifierKind.Virtual,
+            };
+            data.values.Remove("profile-tag-default");
+            data.valuePartitions = NeoTestExport.Partitions(new Dictionary<string, JToken>
+            {
+                ["actions"] = JObject.Parse("{'profile-tag-default':{'id':'profile-tag-default','value':{'listeners':[]}}}"),
+            });
+        });
+
+        [Test]
         public void SessionScalar_ReadsAuthoredThenWritesSameStableValueId()
         {
             NeoClient client = BuildClient();

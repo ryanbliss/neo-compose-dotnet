@@ -959,9 +959,7 @@ namespace NeoCompose.Tests
 
         private static void CollectStaleSchema(string label, string json, List<string> swept, List<string> stale)
         {
-            if (NeoInterningJsonReader.Deserialize<JToken>(json) is not JObject root)
-                return;
-            if (root["metadata"]?["schemaVersion"] is not JToken version)
+            if (SchemaVersion(json) is not JToken version)
                 return;
             swept.Add(label);
             if (version.Type == JTokenType.Integer
@@ -970,6 +968,48 @@ namespace NeoCompose.Tests
                 return;
             }
             stale.Add($"{label}: schemaVersion {version}");
+        }
+
+        /// <summary>A document's <c>metadata.schemaVersion</c>, without building the records around it.</summary>
+        private static JToken? SchemaVersion(string json)
+        {
+            JToken? version = null;
+            using JsonTextReader reader = NeoTestExport.Reader(json);
+            if (reader.Read() && reader.TokenType == JsonToken.StartObject)
+            {
+                foreach (string name in NeoTestExport.MemberNames(reader))
+                {
+                    if (name == "metadata")
+                        version = (JToken.ReadFrom(reader) as JObject)?["schemaVersion"];
+                    else
+                        reader.Skip();
+                }
+            }
+            else
+            {
+                reader.Skip();
+            }
+            NeoTestExport.RequireEnd(reader);
+            return version;
+        }
+
+        [Test]
+        public void SchemaVersion_ReadsEveryDocumentTheSdkReads()
+        {
+            string Nested(int depth) => $"{{\"a\":{new string('[', depth)}{new string(']', depth)},\"metadata\":{{\"schemaVersion\":7}}}}";
+            int deepest = NeoInterningJsonReader.MaxReadDepth - 1;
+
+            Assert.AreEqual(7, (int?)NeoInterningJsonReader.Deserialize<JObject>(Nested(deepest))!["metadata"]!["schemaVersion"]);
+            Assert.AreEqual(7, (int?)SchemaVersion(Nested(deepest)));
+            Assert.AreEqual(7, (int?)SchemaVersion("{\"meta\\u0064ata\":{\"schemaVersion\":7}}"));
+            Assert.IsNull(SchemaVersion("[1, 2]"));
+            foreach (string refused in new[] { Nested(deepest + 1), Nested(1) + " extra", "[1, 2] extra" })
+            {
+                Assert.Throws<JsonReaderException>(() => NeoInterningJsonReader.Deserialize<JToken>(refused), refused);
+                Assert.Throws<JsonReaderException>(() => SchemaVersion(refused), refused);
+            }
+            // The SDK's tree reader accepts a document that stops early.
+            Assert.Throws<JsonReaderException>(() => SchemaVersion(Nested(1).Remove(Nested(1).Length - 1)));
         }
 
         [Test]

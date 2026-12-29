@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -167,6 +166,6 @@ namespace NeoCompose.Tests
                 name == "FrozenCoin" ? NeoValueOwnership.Asset : NeoValueOwnership.Session).GetRequiredNode<NeoMemberClass>();
 
         private static NeoClient Client() =>
-            NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
     }
 }

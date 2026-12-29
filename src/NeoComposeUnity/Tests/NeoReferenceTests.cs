@@ -37,7 +37,7 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(Returns))]
         public void ProbeReturns(string probe)
         {
-            using NeoClient client = Client(Data());
+            using NeoClient client = Client(Shared());
 
             Assert.AreEqual(Case("returns", probe).ToObject<object>(), InvokeProbe(client, probe));
         }
@@ -100,7 +100,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ListenersFollowTheTargetAcrossARebind()
         {
-            using NeoClient client = Client(Data());
+            using NeoClient client = Client(Shared());
             InvokeProbe(client, "Listen");
 
             InvokeProbe(client, "WriteCount");
@@ -164,7 +164,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ReferenceToAnEmptySpriteReadsNull()
         {
-            using NeoClient client = Client(Data());
+            using NeoClient client = Client(Shared());
             var empty = new Dictionary<string, object?> { ["fileId"] = "", ["sliceIndex"] = 0 };
 
             Assert.IsNull(NeoGeneratedTypesSupport.ReadReferenceValue<UnityEngine.Sprite>(client, empty));
@@ -173,7 +173,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ReferenceToAProjectedSpriteReadsThatSprite()
         {
-            using NeoClient client = Client(Data());
+            using NeoClient client = Client(Shared());
             var texture = new UnityEngine.Texture2D(1, 1);
             var sprite = UnityEngine.Sprite.Create(texture, new UnityEngine.Rect(0, 0, 1, 1), UnityEngine.Vector2.zero);
             try
@@ -190,7 +190,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceReadsWritesAndRebinds()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
 
             Assert.AreEqual(3, g.A.Value);
@@ -207,7 +207,7 @@ namespace NeoCompose.Tests
         [Test]
         public void MemoizedReferenceReadFollowsItsTarget()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
 
             Assert.AreEqual(3, g.A.Value);
@@ -221,7 +221,7 @@ namespace NeoCompose.Tests
         [Test]
         public void ReferenceReadReusesItsInstanceUntilTheSelectionChanges()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
 
             NeoReference<int> first = g.A;
@@ -236,7 +236,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceRefusesAReadonlyTarget()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
 
             NeoReference<int> fixedSlot = g.ReferenceTo(Parity.Gauge.Fields.Fixed);
@@ -249,7 +249,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceRefusesAnAssetTarget()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             int stockN = Parity.Probe.Stock.N;
             NeoReference<int> stock = ((Parity.Tally)Parity.Probe.Stock).ReferenceTo(Parity.Tally.Fields.N);
 
@@ -261,7 +261,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedRebindPastTheTargetsLifetimeThrows()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             NeoReference<int> sessionSlot = new Parity.Tally().ReferenceTo(Parity.Tally.Fields.N);
 
             Assert.Catch<NSGetterRuntimeError>(() => Parity.Probe.SavedPin = sessionSlot);
@@ -270,7 +270,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedReferenceCollectionsSelectTheirTargets()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             NeoReference<int> count = g.ReferenceTo(Parity.Gauge.Fields.Count);
 
@@ -288,7 +288,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedCollectionReferenceWritesThroughTryWritable()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
 
             g.ScoresRef = g.Scores;
@@ -300,7 +300,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedVariantReferenceWritesItsSlot()
         {
-            using var app = new Parity.TestProjectNeo(Client(Data()));
+            using var app = new Parity.TestProjectNeo(Client(Shared()));
             Parity.Gauge g = Parity.Probe.G;
             InvokeProbe(app.Client, "KindThrough");
 
@@ -345,10 +345,13 @@ namespace NeoCompose.Tests
             return NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
         }
 
-        private static ProjectData Data()
-        {
-            return NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "reference-parity-export.json")));
-        }
+        private const string Export = PackageRoot + "/reference-parity-export.json";
+
+        /// <summary>The export for a test that only reads its schema.</summary>
+        private static ProjectData Shared() => NeoTestExport.ReadShared(Export);
+
+        /// <summary>The export for a test that edits its schema.</summary>
+        private static ProjectData Data() => NeoTestExport.Read(File.ReadAllText(Export));
 
         private static IEnumerable<string> CaseNames(string table)
         {
@@ -359,7 +362,7 @@ namespace NeoCompose.Tests
         private static JToken Case(string table, string probe) => Fixture()[table]![probe]!;
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "reference-parity-fixture.json")));
+            NeoTestExport.ReadJson(Path.Combine(PackageRoot, "reference-parity-fixture.json"));
 
         private static object? InvokeProbe(NeoClient client, string name)
         {

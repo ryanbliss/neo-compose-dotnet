@@ -482,8 +482,19 @@ namespace NeoCompose.Runtime.NeoScript
             NoteCollectionAlias();
         }
 
+        /// <summary>
+        /// Whether <paramref name="list"/> is an empty array from C#. The process
+        /// shares one per element type, so it never becomes a script's own list. A
+        /// script's empty list is a new <c>object[]</c>.
+        /// </summary>
+        private static bool IsHostEmptyArray(object?[] list) =>
+            list.Length == 0
+            && (ReferenceEquals(list, Array.Empty<object?>()) || list.GetType() != typeof(object[]));
+
         internal static void CaptureRuntimeList(object?[] list, Context? ctx = null)
         {
+            if (IsHostEmptyArray(list))
+                return;
             RuntimeListIdentity identity = runtimeLists.GetValue(list, array => new RuntimeListIdentity(array));
             identity.captured = true;
             if (ctx is not null && ctx.CollectionRowReference(list) is { } reference)

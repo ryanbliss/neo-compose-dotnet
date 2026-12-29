@@ -413,7 +413,7 @@ namespace NeoCompose.Tests
             var id = entry.Value;
             entry.Remove();
             members[key] = id;
-            Assert.Throws<JsonSerializationException>(() => NeoTestExport.Read(export.ToString()));
+            Assert.Throws<JsonSerializationException>(() => NeoTestExport.Read(export.ToString(Formatting.None)));
         }
 
         [Test]
@@ -427,7 +427,7 @@ namespace NeoCompose.Tests
             var id = entry.Value;
             entry.Remove();
             members["M#inherited-slot-root"] = id;
-            Assert.DoesNotThrow(() => NeoTestExport.Read(export.ToString()));
+            Assert.DoesNotThrow(() => NeoTestExport.Read(export.ToString(Formatting.None)));
         }
 
         [Test]
@@ -474,7 +474,7 @@ namespace NeoCompose.Tests
             var declaration = first.Value;
             first.Remove();
             members["M#wrong"] = declaration;
-            Assert.That(Assert.Throws<JsonSerializationException>(() => NeoTestExport.Read(export.ToString()))!.Message,
+            Assert.That(Assert.Throws<JsonSerializationException>(() => NeoTestExport.Read(export.ToString(Formatting.None)))!.Message,
                 Does.Contain("under key \"M#wrong\""));
         }
     }

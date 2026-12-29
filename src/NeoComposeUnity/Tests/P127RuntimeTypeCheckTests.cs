@@ -134,9 +134,13 @@ namespace NeoCompose.Tests
         [TestCase("IEnumerable<CastCat>", "IEnumerable<CastPet>")]
         public void SequenceVarianceNeedsNoInterfaceRows(string element, string expected)
         {
-            ProjectData data = NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/p127-types-parity-export.json"));
-            data.interfaces.Remove(NeoSequenceContract.Enumerable);
-            data.interfaces.Remove(NeoSequenceContract.Enumerator);
+            ProjectData data = NeoTestExport.ReadShared("p127-types-without-sequence-interfaces", () =>
+            {
+                ProjectData edited = NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/p127-types-parity-export.json"));
+                edited.interfaces.Remove(NeoSequenceContract.Enumerable);
+                edited.interfaces.Remove(NeoSequenceContract.Enumerator);
+                return edited;
+            });
             client.Dispose();
             client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
             ctx = new NSGetterEvaluator.Context(client, null, null);

@@ -2078,6 +2078,7 @@ namespace NeoCompose.Runtime
         // through to the Asset default.
         // The authored indexes are shared by every client of `data` (P104 §4.2).
         private NeoAuthoredIndexes authoredIndexes = null!;
+        internal NeoAuthoredIndexes AuthoredIndexes => authoredIndexes;
         private Dictionary<string, NeoValueOwnership> authoredOwnership => authoredIndexes.ownership;
         private Dictionary<string, NeoValueOwnership> authoredStorageRoots => authoredIndexes.storageRoots;
         // Set once the constructor's pass has run. A partition load/unload
@@ -3148,6 +3149,11 @@ namespace NeoCompose.Runtime
                 callableSignatures.Clear();
             }
             schemaOwnerClassIds = null;
+            lock (authoredIndexes)
+            {
+                authoredIndexes.staticMembers = null;
+                authoredIndexes.initializers = null;
+            }
             authoredValueInferenceIndex = null;
             authoredClassOwnedRoots = null;
             InvalidateGetterMemo();
@@ -13067,7 +13073,7 @@ namespace NeoCompose.Runtime
             var defaults = GetWritableStore(ownership).staticBindings.Count == 0 && !(candidateReadPlan?.Bindings.Count > 0)
                 ? ValueInferenceIndex.StaticDefaults(this, ownership) : null;
             if (defaults is null)
-                foreach (var member in ValueInferenceIndex.StaticMembers(this, ownership))
+                foreach (var member in StaticMembers(ownership))
                     if (TryResolveStaticBinding(member, ownership, out string? target))
                         staticRoots.Add(target);
             foreach (var root in ConstructionRoots(ownership))
@@ -13261,7 +13267,7 @@ namespace NeoCompose.Runtime
             // selected Save/Session binding layer so a rebound graph remains
             // live while an overwritten or tombstoned target becomes eligible
             // for ordinary orphan collection.
-            foreach (Member staticMember in ValueInferenceIndex.StaticMembers(this, ownership))
+            foreach (Member staticMember in StaticMembers(ownership))
             {
                 if (TryResolveStaticBinding(staticMember, ownership, out string? staticValueId))
                 {

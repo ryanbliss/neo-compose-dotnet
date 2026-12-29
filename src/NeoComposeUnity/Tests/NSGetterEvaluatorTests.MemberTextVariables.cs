@@ -1559,7 +1559,7 @@ namespace NeoCompose.Tests
         }
 
         private static JObject ErrorFixture() =>
-            JObject.Parse(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/structured-errors-parity-fixture.json"));
+            NeoTestExport.ReadJson("Packages/com.ryanbliss.neocompose/Tests/structured-errors-parity-fixture.json");
 
         private static NeoClient MemberTemplateClient(out ClassMember assets, bool withErrorClasses = false, Action<ProjectData>? configure = null)
         {

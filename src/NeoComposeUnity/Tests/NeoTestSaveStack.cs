@@ -60,7 +60,7 @@ namespace NeoCompose.Tests
             NeoSaveOptions? options = null,
             INeoLocalSaveStore? localStore = null)
         {
-            return Create(NeoTestExport.Source(projectJson), options, localStore);
+            return Create(new NeoTestExport.CorpusSource(projectJson), options, localStore);
         }
 
         public static NeoTestSaveStack Create(
@@ -198,7 +198,7 @@ namespace NeoCompose.Tests
                 saveOptions: options);
             try
             {
-                client.ValidateSchemaContracts();
+                NeoTestExport.ValidateSchema(client, schema);
                 return client;
             }
             catch

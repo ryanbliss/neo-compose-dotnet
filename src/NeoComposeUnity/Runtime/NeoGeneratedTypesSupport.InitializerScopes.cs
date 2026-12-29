@@ -12,7 +12,8 @@ namespace NeoCompose.Runtime
     {
         internal static void InvalidateConstructorSchemaCaches(NeoClient client) => ConstructorSchemaCaches.Remove(client);
 
-        private sealed class ConstructorInitializerIndex
+        /// <summary>Which declaration owns each initializer. Derived only from the export.</summary>
+        internal sealed class ConstructorInitializerIndex
         {
             internal readonly Dictionary<InitializerBody, string> membersByInitializer = new();
             internal readonly Dictionary<string, string> membersByActionValue = new(StringComparer.Ordinal);
@@ -125,10 +126,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         private static string? ResolveInitializerOwner(NeoClient client, InitializerBody init, Member member, IList<NeoSchemaClass>? chain)
         {
-            ConstructorSchemaCache cache = ConstructorSchemaCaches.GetOrCreateValue(client);
-            ConstructorInitializerIndex index;
-            lock (cache.gate)
-                index = cache.initializerIndex ??= BuildConstructorInitializerIndex(client);
+            ConstructorInitializerIndex index = InitializerIndex(client);
             string? memberId = index.membersByInitializer.TryGetValue(init, out string? lexical) ? lexical : member.id;
             // Most initializers resolve at their own member, so the cycle
             // guard is only built once the walk moves to a second member.
@@ -164,10 +162,7 @@ namespace NeoCompose.Runtime
 
         private static IReadOnlyList<string> DeclaringClassIds(NeoClient client, string memberId)
         {
-            ConstructorSchemaCache cache = ConstructorSchemaCaches.GetOrCreateValue(client);
-            ConstructorInitializerIndex index;
-            lock (cache.gate)
-                index = cache.initializerIndex ??= BuildConstructorInitializerIndex(client);
+            ConstructorInitializerIndex index = InitializerIndex(client);
             return index.declaringClasses.TryGetValue(memberId, out List<string>? owners) ? owners : Array.Empty<string>();
         }
 
@@ -227,10 +222,7 @@ namespace NeoCompose.Runtime
 
         internal static string? InitializerActionOwnerMember(NeoClient client, MemberValue row)
         {
-            ConstructorSchemaCache cache = ConstructorSchemaCaches.GetOrCreateValue(client);
-            ConstructorInitializerIndex index;
-            lock (cache.gate)
-                index = cache.initializerIndex ??= BuildConstructorInitializerIndex(client);
+            ConstructorInitializerIndex index = InitializerIndex(client);
             string? lexicalMember = null;
             var visited = new HashSet<string>(StringComparer.Ordinal);
             while (visited.Add(row.id))
@@ -245,6 +237,22 @@ namespace NeoCompose.Runtime
                 || member.Modifier == NeoMemberModifierKind.Static)
                 return null;
             return lexicalMember;
+        }
+
+        private static ConstructorInitializerIndex InitializerIndex(NeoClient client)
+        {
+            NeoAuthoredIndexes shared = client.AuthoredIndexes;
+            lock (shared)
+            {
+                // Any client can load or unload a partition of default rows.
+                int epoch = client.ProjectDataForRuntime.valuesEpoch;
+                if (shared.initializers is null || shared.initializersEpoch != epoch)
+                {
+                    shared.initializers = BuildConstructorInitializerIndex(client);
+                    shared.initializersEpoch = epoch;
+                }
+                return shared.initializers;
+            }
         }
 
         private static ConstructorInitializerIndex BuildConstructorInitializerIndex(NeoClient client)

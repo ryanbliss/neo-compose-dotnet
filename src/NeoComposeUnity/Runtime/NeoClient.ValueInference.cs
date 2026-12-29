@@ -48,6 +48,32 @@ namespace NeoCompose.Runtime
         private AuthoredValueInferenceIndex ValueInferenceIndex =>
             authoredValueInferenceIndex ??= new AuthoredValueInferenceIndex(data);
 
+        // Ownership belongs to the loaded schema, so clients of one export
+        // share the groups. Only the target of each binding can change between
+        // reachability walks.
+        private IReadOnlyList<Member> StaticMembers(NeoValueOwnership ownership)
+        {
+            Dictionary<NeoValueOwnership, List<Member>> groups;
+            lock (authoredIndexes)
+                groups = authoredIndexes.staticMembers ??= GroupStaticMembers();
+            return groups.TryGetValue(ownership, out var entries) ? entries : Array.Empty<Member>();
+        }
+
+        private Dictionary<NeoValueOwnership, List<Member>> GroupStaticMembers()
+        {
+            var groups = new Dictionary<NeoValueOwnership, List<Member>>();
+            foreach (var member in data.members.Values)
+            {
+                if (member.Modifier != NeoMemberModifierKind.Static || NeoExtensionRuntime.Descriptor(member) is not null)
+                    continue;
+                var scope = ResolveStaticOwnership(member);
+                if (!groups.TryGetValue(scope, out var group))
+                    groups.Add(scope, group = new List<Member>());
+                group.Add(member);
+            }
+            return groups;
+        }
+
         /// <summary>Whether <see cref="InferMemberParents"/> reads only committed parent edges.</summary>
         internal bool InfersCommittedParents => candidateReplay is null && candidateReadPlan is null;
 
@@ -399,7 +425,6 @@ namespace NeoCompose.Runtime
             private readonly ProjectData data;
             private Dictionary<string, HashSet<string>>? schemaKeysByMember;
             private Dictionary<string, List<ObjectMemberValue>>? objectRowsByField;
-            private Dictionary<NeoValueOwnership, List<Member>>? staticMembers;
             private readonly Dictionary<NeoValueOwnership, HashSet<string>> staticDefaults = new();
 
             internal HashSet<string> StaticDefaults(NeoClient client, NeoValueOwnership ownership)
@@ -407,31 +432,10 @@ namespace NeoCompose.Runtime
                 if (staticDefaults.TryGetValue(ownership, out var roots))
                     return roots;
                 roots = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var member in StaticMembers(client, ownership))
+                foreach (var member in client.StaticMembers(ownership))
                     if (member.valueId is string id)
                         roots.Add(id);
                 return staticDefaults[ownership] = roots;
-            }
-
-            // Ownership belongs to the loaded schema. Only the target of each
-            // binding can change between reachability walks.
-            internal IReadOnlyList<Member> StaticMembers(NeoClient client, NeoValueOwnership ownership)
-            {
-                if (staticMembers is null)
-                {
-                    var groups = new Dictionary<NeoValueOwnership, List<Member>>();
-                    foreach (var member in data.members.Values)
-                    {
-                        if (member.Modifier != NeoMemberModifierKind.Static || NeoExtensionRuntime.Descriptor(member) is not null)
-                            continue;
-                        var scope = client.ResolveStaticOwnership(member);
-                        if (!groups.TryGetValue(scope, out var group))
-                            groups.Add(scope, group = new List<Member>());
-                        group.Add(member);
-                    }
-                    staticMembers = groups;
-                }
-                return staticMembers.TryGetValue(ownership, out var entries) ? entries : Array.Empty<Member>();
             }
 
             internal readonly Dictionary<string, Member> Members = new(StringComparer.Ordinal);

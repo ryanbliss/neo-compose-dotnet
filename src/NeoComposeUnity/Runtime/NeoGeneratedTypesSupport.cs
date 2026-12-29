@@ -446,7 +446,6 @@ namespace NeoCompose.Runtime
         private sealed class ConstructorSchemaCache
         {
             internal readonly object gate = new();
-            internal ConstructorInitializerIndex? initializerIndex;
             internal readonly Dictionary<ConstructorRecord, bool> baseReadsThis = new();
             // By compiled initializer: whether it reads a constructor parameter.
             internal readonly Dictionary<FunctionWithReturnType, bool> initializerReadsParameter = new();

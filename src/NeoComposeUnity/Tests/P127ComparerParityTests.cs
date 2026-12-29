@@ -31,7 +31,7 @@ namespace NeoCompose.Tests
                     yield return new TestCaseData(family, null, null, false).SetName("B6_" + family + "_MissingFixture");
                     continue;
                 }
-                JObject fixture = JObject.Parse(File.ReadAllText(Fixture(family)));
+                JObject fixture = NeoTestExport.ReadJson(Fixture(family));
                 int count = 0;
                 foreach (string section in new[] { "returns", "refuses" })
                     foreach (var test in fixture[section]!.Children<JProperty>())
@@ -51,7 +51,11 @@ namespace NeoCompose.Tests
             Assert.That(File.Exists(Export(family)), Is.True, "Vendor Compose's final B6 compiled export.");
             Assert.That(name, Is.Not.Null, "The shared fixture must contain runtime cases.");
             Assert.That(Directory.Exists(Root + "P127" + char.ToUpperInvariant(family[0]) + family.Substring(1) + "Parity/Generated"), Is.True, "Vendor the generated artifact alongside its export.");
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export(family)), assumeCurrentSchema: false);
+            // A stored comparer's row keeps the comparer it was read as, which
+            // calls the client that read it. The Ib and Sc cases read those rows.
+            bool readsStoredComparers = family == "equality" && (name!.StartsWith("Ib", StringComparison.Ordinal) || name.StartsWith("Sc", StringComparison.Ordinal));
+            ProjectData schema = readsStoredComparers ? NeoTestExport.Read(File.ReadAllText(Export(family))) : NeoTestExport.ReadShared(Export(family));
+            using var client = NeoTestSaveStack.ClientFromSchema(schema, assumeCurrentSchema: false);
             var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
             object? Invoke() => NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name!]).InvokeStatic(Array.Empty<object?>());
             if (refusal)
