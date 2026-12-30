@@ -1237,6 +1237,17 @@ namespace NeoCompose.Runtime
                 CellsToSetOrRefresh);
         }
 
+        // A winner-only recolor or a clear of disjoint ranges already
+        // produces unique coordinates. Do not deduplicate them a second time.
+        internal NeoTileLayerChangedArgs(string layerId, List<Vector2Int> cells, bool cleared = false)
+        {
+            LayerId = layerId;
+            CellsToClear = cleared ? cells : Array.Empty<Vector2Int>();
+            CellsToSetOrRefresh = cleared ? Array.Empty<Vector2Int>() : cells;
+            ChangedCells = cells;
+            SourceKind = NeoTileGridChangeSourceKind.Direct;
+        }
+
         public string LayerId
         {
             get;

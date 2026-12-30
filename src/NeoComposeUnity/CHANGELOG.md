@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.114.0] - 2026-12-30
+
+- Use `layer.ConvertAll<TFrom, TTo>()` to change matching tiles across a layer or pass a pattern and cell to change a brush footprint. Unity batches rendering and updates subscribers for changed cells.
+- Plain terrain tiles take their identity from the layer link and local cell. A replacement at that cell has the same ID, even after a rectangle splits.
+- Requires a schema 49 export and System 0.2.0. Pull the migrated project with Neo CLI 0.137.0, regenerate the Unity export and start a fresh local save.
+
 ## [0.113.0] - 2026-12-30
 
 - Tile grid bindings now match member names exactly. A class can declare both `Health` and `health` without one hiding the other.

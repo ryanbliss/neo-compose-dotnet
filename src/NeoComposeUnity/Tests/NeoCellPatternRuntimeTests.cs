@@ -30,6 +30,23 @@ namespace NeoCompose.Tests
         internal const string NoneOptionId = "system_5c30e23b-1767-5e15-b633-40ae182157a7";
         internal const string CenterOptionId = "system_456431b5-aa5b-5ea0-9f72-0e16f7114e09";
 
+        [Test]
+        public void OnlyFixedSystemPatternsCanShareGridQueryOffsets()
+        {
+            var box = StaticCall("box", BoxId, Int(1), Int(2), Excluding(NoneOptionId));
+            var pattern = new CallFunctionPointer
+            {
+                type = PointerKind.CallFunction,
+                receiver = CallReceiver.Instance(box),
+                memberId = NeoCellPatternRuntime.WithoutCenterId,
+                args = Array.Empty<Pointer>()
+            };
+            Assert.IsTrue(NeoCellPatternRuntime.IsLiteralPattern(pattern));
+            box.args[0] = new VariablePointer { type = PointerKind.Variable, variableId = "width" };
+            Assert.IsFalse(NeoCellPatternRuntime.IsLiteralPattern(pattern));
+            Assert.IsFalse(NeoCellPatternRuntime.IsLiteralPattern(StaticCall("custom", "user-factory", Int(1))));
+        }
+
         internal static NeoClient Client(Action<ProjectData>? configure = null)
         {
             ProjectData data = NeoGenericTestFixture.BuildProjectData();

@@ -8453,7 +8453,7 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private static bool RequiresRuntimeConstructorArgument(
+        internal static bool RequiresRuntimeConstructorArgument(
             Member member)
         {
             return member.Requirement == NeoMemberRequirementKind.Required && !HasExplicitDefaultValue(member);

@@ -124,6 +124,41 @@ namespace NeoCompose.Runtime
                 string collectionKey = tile ? "Tiles" : "Objects";
                 var collection = link.WritableBackingNode
                     .Get<NeoMemberList>(collectionKey);
+                if (tile && LayerLinkPlacementOrigin(link).gridId is { } world)
+                {
+                    var store = collection.ownership == NeoValueOwnership.Asset ? tileOverlayOwnership : collection.ownership;
+                    if (store is NeoValueOwnership.Session or NeoValueOwnership.Save)
+                    {
+                        var owner = store == NeoValueOwnership.Session ? NeoTileGridPrimitive.ResolveForSession(this, world) : NeoTileGridPrimitive.ResolveForSave(this, world);
+                        if (owner.LookupCache.TileRanges(layerId)?.At(cell) is { } ranges)
+                        {
+                            foreach (var range in ranges)
+                            {
+                                var d = cell - range.Anchor.Cell;
+                                if (range.Anchor.SourceTileLayerLinkId != linkId || (uint)d.x >= (uint)range.Width || (uint)d.y >= (uint)range.Height)
+                                    continue;
+                                if (entry.ValueId is not string entryIdForRange || ResolveValueRow(entryIdForRange) is not ObjectMemberValue incoming)
+                                    return NeoPlacementOutcome.Error("tile-instance-invalid", "Expected a constructed tile.");
+                                if (incoming.value != null)
+                                    foreach (var field in incoming.value.Keys)
+                                        if (field != "Cell")
+                                            return NeoPlacementOutcome.Error("tile-instance-member", "Only Cell can be stored on a tile.");
+                                var transfer = CheckPlacementOwnership(store.Value, entry);
+                                var write = preparedPlan ?? new NeoWritePlan(this);
+                                StageTileCell(write, store.Value, range, cell, entry.ClassId!, placed: true);
+                                if (entryIdForRange != range.Id(cell))
+                                    StageOwnedRemoval(write, transfer.store, entryIdForRange, collection.EntryMember);
+                                AttachTileAfterCommit(write, entry, collection, transfer.store, store.Value, range, cell, aliasContext);
+                                ValidatePlacementCandidate(write);
+                                if (owner.Lifecycle != null)
+                                    owner.BeforeLinkPlacement(linkId, layerId, cell, entry.RequireView(), true);
+                                if (preparedPlan == null)
+                                    write.Commit();
+                                return NeoPlacementOutcome.Success();
+                            }
+                        }
+                    }
+                }
                 if (collection.ownership == NeoValueOwnership.Asset && tile && tileOverlayOwnership is NeoValueOwnership.Save or NeoValueOwnership.Session)
                     return TryPlaceConstructedTileOverlay(link, collection, entry.RequireView(), cell, layerId, tileOverlayOwnership.Value, aliasContext);
                 if (collection.ownership == NeoValueOwnership.Asset)
@@ -205,6 +240,8 @@ namespace NeoCompose.Runtime
                     grid.BeforeLinkPlacement(linkId, layerId, cell, entry.View!, tile);
                 if (entry.Local is null)
                     RetargetPlacementAliases(plan, aliasContext);
+                if (tile && grid != null)
+                    AttachNewTile(plan, entry, list, list.ownership, linkId, cell, new Vector2Int((int)localX, (int)localY), aliasContext);
                 if (preparedPlan is null)
                     plan.Commit();
                 return NeoPlacementOutcome.Success();
@@ -326,8 +363,38 @@ namespace NeoCompose.Runtime
             ValidatePlacementCandidate(plan);
             grid.BeforeLinkPlacement(link.valueId!, layerId, cell, entry, true);
             RetargetPlacementAliases(plan, aliasContext);
+            AttachNewTile(plan, entry, collection, ownership, link.valueId!, cell, local, aliasContext);
             plan.Commit();
             return NeoPlacementOutcome.Success();
+        }
+
+        private void AttachNewTile(NeoWritePlan plan, NeoPlacementEntry entry, NeoMemberList list, NeoValueOwnership ownership, string linkId, Vector2Int cell, Vector2Int local, NeoScript.NSGetterEvaluator.Context? context)
+        {
+            var id = entry.ValueId!;
+            if (!plan.TryGetWritable(ownership, id, out var writable) || writable is not ObjectMemberValue row)
+                return;
+            var next = (ObjectMemberValue)CloneRowForWrite(row);
+            next.tileSize = new[] { 1, 1 };
+            plan.Set(ownership, next);
+            var anchor = new NeoTilePlacementRecord(id, id, cell, next.classId!, ownership, 0, linkId, null, next.updatedAt.EpochMilliseconds, next.StoredFieldId("Cell"));
+            AttachTileAfterCommit(plan, entry, list, ownership, ownership, new NeoTileRange(anchor, next, local), cell, context);
+        }
+
+        private void AttachTileAfterCommit(NeoWritePlan plan, NeoPlacementEntry entry, NeoMemberList list, NeoValueOwnership source, NeoValueOwnership target, NeoTileRange range, Vector2Int cell, NeoScript.NSGetterEvaluator.Context? context)
+        {
+            string id = entry.ValueId!;
+            plan.AfterCommit(() =>
+            {
+                if (ResolveValueRow(range.Row.id) is not ObjectMemberValue { tileSize: not null } row || row.IsRemoved)
+                    return;
+                var current = new NeoTileRange(range.Anchor, row, range.Local);
+                var view = TileView(current, cell);
+                if (view.AssetClassId.Length == 0)
+                    return;
+                if (context != null)
+                    NeoScript.NSGetterEvaluator.RetargetCachedRowAfterShadow(context, entry.View, source, id, target, view.PlacementValueId);
+                NeoValueWritePayload.RetargetMovedView(this, entry.View, list.EntryMember, view.PlacementValueId, target);
+            });
         }
 
         // The caller can hold a private or retired evaluation cache. Shared
@@ -362,9 +429,9 @@ namespace NeoCompose.Runtime
         }
 
         internal (string? gridId, (double x, double y) offset) WorldPlacementOffset(string valueId) =>
-            LocateGrid(valueId, geometry: true);
+            LocateGrid(TryTileAddress(valueId, out var tile) ? tile.range.Row.id : valueId, geometry: true);
 
-        internal string? OwningGrid(string valueId) => LocateGrid(valueId, geometry: false).gridId;
+        internal string? OwningGrid(string valueId) => LocateGrid(TryTileAddress(valueId, out var tile) ? tile.range.Row.id : valueId, geometry: false).gridId;
 
         // Spatial reads subscribe to the resolved placement and cell. The
         // search for its grid is not itself a read of the owning fields.

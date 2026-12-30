@@ -24,6 +24,16 @@ namespace NeoCompose.Tests
             }
         }
 
+        // Exercise the physical ownership path retained for pre-migration
+        // standalone entries. Public TrySet now binds to a cell address.
+        private static void PlaceStandalone(NeoClient client, TestTileLayerLink link, Vector2Int cell, TestTile tile)
+        {
+            var list = link.WritableBackingNode.Get<NeoMemberListWritable>("Tiles");
+            var plan = new NeoWritePlan(client);
+            client.PrepareConstructedPlacement(plan, list, tile, (cell.x, cell.y), true, client.CheckPlacementOwnership(list.ownership, tile));
+            plan.Commit();
+        }
+
         [TestCase(false, false)]
         [TestCase(false, true)]
         [TestCase(true, false)]
@@ -41,7 +51,7 @@ namespace NeoCompose.Tests
             {
                 var tile = new TestTile(client, NeoGeneratedTypesSupport.CreateWritableClassValue(client,
                     TileClassId, Array.Empty<NeoGeneratedConstructorValue>()), false);
-                Assert.That(link.TrySet(new Vector2Int(x, 90), tile).Ok, Is.True);
+                PlaceStandalone(client, link, new Vector2Int(x, 90), tile);
                 return tile.valueId!;
             }
             void Remove(string id)
@@ -70,7 +80,7 @@ namespace NeoCompose.Tests
             string third = Place(82);
             var moved = new TestTile(client, NeoGeneratedTypesSupport.CreateWritableClassValue(client,
                 TileClassId, Array.Empty<NeoGeneratedConstructorValue>()), false);
-            Assert.That(link.TrySet(new Vector2Int(83, 90), moved).Ok, Is.True);
+            PlaceStandalone(client, link, new Vector2Int(83, 90), moved);
             string movedId = moved.valueId!;
             var destination = new Vector2Int(84, 90);
             int reclaimed = 0;
@@ -95,7 +105,7 @@ namespace NeoCompose.Tests
                 client.RunTransaction(() => Remove(first));
                 Remove(second);
                 Remove(movedId);
-                Assert.That(link.TrySet(destination, moved).Ok, Is.True);
+                PlaceStandalone(client, link, destination, moved);
                 Assert.That(grid.LookupCache.TileCandidatesAt(BackgroundLayerClassId, new Vector2Int(80, 90))
                     .Any(candidate => candidate.PlacementValueId == first), Is.False);
                 Assert.That(reclaimed, Is.Zero);
@@ -146,7 +156,7 @@ namespace NeoCompose.Tests
                 TileClassId, Array.Empty<NeoGeneratedConstructorValue>()), false);
             var cell = new Vector2Int(80, 90);
             var tile = NewTile();
-            Assert.That(link.TrySet(cell, tile).Ok, Is.True);
+            PlaceStandalone(client, link, cell, tile);
             string id = tile.valueId!;
             var context = client.CreateGetterContext(NeoValueOwnership.Save);
             NeoValueNode? held = null;

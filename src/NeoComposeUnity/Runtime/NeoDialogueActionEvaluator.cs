@@ -4705,10 +4705,7 @@ namespace NeoCompose.Runtime
             object?[] args = NSGetterEvaluator.RentArguments(pointer);
             try
             {
-                for (int i = 0; i < pointer.args.Length; i++)
-                {
-                    args[i] = NSGetterEvaluator.EvaluatePointer(pointer.args[i], scope, ctx);
-                }
+                NSGetterEvaluator.EvaluateArguments(pointer, args, scope, ctx, target);
                 if (target is null)
                 {
                     object? fallback = NSGetterEvaluator.EvaluateMissingMemberFallback(

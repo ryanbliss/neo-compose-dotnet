@@ -13,6 +13,7 @@ namespace NeoCompose.Runtime.Json
     public static class NeoProjectExportContract
     {
         /// <summary>
+        /// 49 supports compact placement and coordinate rows in world partitions.
         /// 48 names a tile grid's partition by the grid's value id (P134). An
         /// older SDK would ask for the grid class's partition and load no
         /// content.
@@ -133,7 +134,7 @@ namespace NeoCompose.Runtime.Json
         /// the wrong configuration rather than an error. It must reject the
         /// export.
         /// </summary>
-        public const int CurrentSchemaVersion = 48;
+        public const int CurrentSchemaVersion = 49;
 
         /// <summary>
         /// The main partition's file, relative to <c>project.json</c>'s

@@ -150,6 +150,206 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void RangeCellsKeepIdentityAcrossRemovalReplacementAndSave()
+        {
+            var data = BuildGridGetterProjectData();
+            data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer", InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            var row = (ObjectMemberValue)data.values["class-backed-placement"];
+            row.tileSize = new[] { 20, 20 };
+            ((Vector2MemberValue)data.values["class-backed-placement-cell"]).value = new NeoVector2Value { x = -10, y = -10 };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            NeoTileGridPrimitive Grid(NeoClient c) => NeoTileGridPrimitive.ResolveForSave(c, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var grid = Grid(client);
+            var layer = BackgroundLayerClassId;
+            var cell = new Vector2Int(-1, 2);
+            var id = NeoClient.VirtualValueId("background-link", "cell:-1:2");
+            var allowed = new[] { TileClassId, OtherTileClassId };
+            Assert.AreEqual(id, grid.ResolveTile(layer, cell, TileClassId)!.InstanceId.Value);
+            var tile = (ObjectMemberValue)client.ResolveValueRow(id)!;
+            Assert.IsFalse(tile.HasMaterializedMap);
+            Assert.IsTrue(tile.HasField("Cell"));
+            var copy = tile.WithContainer("other");
+            var vector = (Vector2MemberValue)client.ResolveClassChildRow(copy, "Cell")!;
+            Assert.AreSame(vector, client.ResolveClassChildRow(tile, "Cell"));
+            Assert.AreEqual(NeoClient.VirtualValueId(id, "Cell"), vector.id);
+            Assert.AreEqual(-1, vector.value!.x);
+            Assert.AreEqual(2, vector.value.y);
+            Assert.IsTrue(grid.TryRemove(id).Ok);
+            Assert.IsNull(grid.ResolveTile(layer, cell, TileClassId));
+            Assert.IsNotNull(grid.ResolveTile(layer, cell + Vector2Int.right, TileClassId));
+            Assert.IsTrue(grid.TrySet(layer, cell, OtherTileClassId, allowed).Ok);
+            Assert.AreEqual(id, grid.ResolveTile(layer, cell, TileClassId)!.InstanceId.Value);
+            Assert.AreEqual(OtherTileClassId, grid.ResolveTile(layer, cell, TileClassId)!.Tile.classId);
+            var save = client.SerializeSaveData();
+            Assert.IsFalse(save.Contains(id));
+            using var loaded = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: save);
+            var restored = Grid(loaded);
+            Assert.AreEqual(OtherTileClassId, restored.LookupCache.TileInstanceRecord(layer, id)!.AssetClassId);
+            Assert.IsTrue(restored.TryConvertClass(id, TileClassId, allowed).Ok);
+            Assert.AreEqual(TileClassId, restored.ResolveTile(layer, cell, TileClassId)!.Tile.classId);
+            Assert.IsNull(restored.ResolveTile(layer, new Vector2Int(10, 9), TileClassId));
+        }
+
+        [TestCase(1)]
+        [TestCase(7)]
+        [TestCase(256)]
+        [TestCase(65536)]
+        public void MixedTileBlockRoundTripsPaletteIndices(int max)
+        {
+            var pixels = Enumerable.Range(0, 256).Select(i => i == 255 ? max : (i * 71) % (max + 1)).ToArray();
+            var block = new NeoTileState.Block { pixels = pixels };
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(block);
+            var copy = Newtonsoft.Json.JsonConvert.DeserializeObject<NeoTileState.Block>(json);
+            CollectionAssert.AreEqual(pixels, copy.pixels);
+            var legacy = Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                pixels
+            });
+            CollectionAssert.AreEqual(pixels, Newtonsoft.Json.JsonConvert.DeserializeObject<NeoTileState.Block>(legacy).pixels);
+            if (max == 1)
+                Assert.Less(json.Length, 100);
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void RangeBatchUpdatesOnlyTheConvertedSprites(bool includeSingle, bool smart)
+        {
+            var data = BuildGridGetterProjectData();
+            ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link" };
+            data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer", InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            ((ObjectMemberValue)data.values["class-backed-placement"]).tileSize = new[] { 4, 3 };
+            if (includeSingle)
+            {
+                data.values["solo"] = new ObjectMemberValue { id = "solo", classId = TileClassId, containerId = "background-link-tiles", value = new Dictionary<string, string> { { "Cell", "solo-cell" } } };
+                data.values["solo-cell"] = new Vector2MemberValue { id = "solo-cell", value = new NeoVector2Value { x = 9, y = 9 } };
+                ((ArrayMemberValue)data.values["background-link-tiles"]).value = new[] { "class-backed-placement", "solo" };
+            }
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var dry = CreateTestSprite("dry");
+            var wet = CreateTestSprite("wet");
+            var connected = CreateTestSprite("connected");
+            var go = new GameObject("Range renderer");
+            try
+            {
+                var factories = BuildClassBackedReadOnlyFactories();
+                factories[TileClassId] = (c, n) => new TestTile(c, n) { Sprite = dry, SmartTile = smart ? SmartTileWithSelfNeighbor(connected, NeoSmartTileOptionIds.ConditionThis) : null };
+                factories[OtherTileClassId] = (c, n) => new TestTile(c, n) { Sprite = wet };
+                var grid = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", factories, BuildClassBackedWritableFactories());
+                var layer = grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId });
+                go.AddComponent<NeoTileGridRenderer>().Render(new TestTileGridContent(grid, new[] { layer }));
+                var map = go.GetComponentInChildren<UnityEngine.Tilemaps.Tilemap>();
+                void Check(Sprite expected)
+                {
+                    if (includeSingle)
+                        Assert.AreSame(expected, map.GetSprite(new Vector3Int(9, 9, 0)));
+                    for (int x = 1; x <= 6; x++)
+                        for (int y = 2; y <= 6; y++)
+                        {
+                            var sprite = smart && expected == dry && x < 5 ? connected : expected;
+                            Assert.AreSame(x >= 2 && x < 6 && y >= 3 && y < 6 ? sprite : null, map.GetSprite(new Vector3Int(x, y, 0)));
+                        }
+                }
+                Check(dry);
+                if (smart)
+                {
+                    var mask = Enumerable.Range(0, 9).Select(i => new Vector2Int(3 + i % 3, 3 + i / 3)).ToArray();
+                    Assert.AreEqual(9, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, BackgroundLayerClassId, grid, offsets: mask));
+                    Assert.AreSame(dry, map.GetSprite(new Vector3Int(2, 3, 0)));
+                    Assert.AreEqual(9, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), OtherTileClassId, TileClassId, BackgroundLayerClassId, grid, whole: true));
+                    Check(dry);
+                }
+                Assert.AreEqual(includeSingle ? 13 : 12, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, BackgroundLayerClassId, grid, whole: true));
+                Check(wet);
+                Assert.AreEqual(includeSingle ? 13 : 12, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), OtherTileClassId, TileClassId, BackgroundLayerClassId, grid, whole: true));
+                Check(dry);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                DestroyTestSprite(dry);
+                DestroyTestSprite(wet);
+                DestroyTestSprite(connected);
+            }
+        }
+
+        [Test]
+        public void RangeSaveFollowsLocalCellsAfterSplitAndIgnoresSessionWrites()
+        {
+            var data = BuildGridGetterProjectData();
+            ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link" };
+            data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer", InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            var row = (ObjectMemberValue)data.values["class-backed-placement"];
+            row.tileSize = new[] { 4, 1 };
+            data.classes[TileLayerLinkClassId].allowedStorage = NeoMemberStorage.Immutable;
+            data.members["tile-layer-link-tiles-member"].DeclaredStorage = null;
+            ((Vector2MemberValue)data.values["class-backed-placement-cell"]).value = new NeoVector2Value { x = 0, y = 0 };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            NeoTileGridPrimitive Grid(NeoClient c) => NeoTileGridPrimitive.ResolveForSave(c, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var grid = Grid(client);
+            NeoTileProjection At(NeoTileGridPrimitive g, int x) => g.ResolveTile(BackgroundLayerClassId, new Vector2Int(x, 0), TileClassId)!;
+            var first = At(grid, 0).InstanceId;
+            var last = At(grid, 3).InstanceId;
+            client.ConvertTile(NeoValueOwnership.Session, first.Value, OtherTileClassId);
+            client.ConvertTile(NeoValueOwnership.Save, last.Value, OtherTileClassId);
+            Assert.AreEqual(OtherTileClassId, At(grid, 0).Tile.classId);
+            Assert.AreEqual(OtherTileClassId, At(grid, 3).Tile.classId);
+            var save = client.SerializeSaveData();
+            var session = NeoTileGridPrimitive.ResolveForSession(client, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            Assert.IsTrue(session.TryReset(first).Ok);
+            Assert.AreEqual(TileClassId, At(grid, 0).Tile.classId);
+            Assert.AreEqual(OtherTileClassId, At(grid, 3).Tile.classId);
+            var temp = new Vector2Int(22, 0);
+            var temporary = session.TrySet(BackgroundLayerClassId, temp, TileClassId, new[] { TileClassId });
+            Assert.IsTrue(temporary.Ok, temporary.Message);
+            var tempId = At(grid, 22).InstanceId;
+            const string missing = "tile-grid-placement-row-missing";
+            Assert.AreEqual(missing, grid.TrySet(BackgroundLayerClassId, temp, OtherTileClassId, new[] { OtherTileClassId }).ErrorCode);
+            Assert.AreEqual(missing, grid.TryConvertClass(tempId, OtherTileClassId, new[] { OtherTileClassId }).ErrorCode);
+            Assert.AreEqual(missing, grid.TryRemove(tempId).ErrorCode);
+            var linkNode = (NeoMemberClass)NeoMember.CreateWritable(client,
+                new ClassMember { id = "test-tile-link-member", kind = MemberKind.Class, DeclaredClassId = TileLayerLinkClassId },
+                "background-link", NeoValueOwnership.Save);
+            var link = new TestTileLayerLink(client, linkNode, false);
+            var tileNode = NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>());
+            Assert.AreEqual(missing, client.TryPlaceLayerEntry(link, temp, new TestTile(client, tileNode, false), true, NeoValueOwnership.Save).ErrorCode);
+            Assert.AreEqual(3, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, BackgroundLayerClassId, grid, whole: true));
+            Assert.AreEqual(TileClassId, At(grid, 22).Tile.classId);
+            Assert.AreEqual(0, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, BackgroundLayerClassId, grid, center: temp, offsets: new[] { Vector2Int.zero }));
+            client.ScriptGridQueries.RegisterContent(new TestTileGridContent(grid,
+                new[] { grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId }) },
+                Array.Empty<IReadOnlyNeoObjectLayerRuntime>()));
+            var query = new NeoLayerQuery(client, new NeoWorldLayerRuntime.LayerView(grid, BackgroundLayerClassId), true, false, null);
+            query.Clear();
+            var cleared = client.SerializeSaveData();
+            row.tileSize = new[] { 2, 1 };
+            data.values["split"] = new ObjectMemberValue { id = "split", classId = row.classId, containerId = row.containerId, mapKey = row.mapKey, tileSize = new[] { 2, 1 }, value = new() { { "Cell", "split-cell" } } };
+            data.values["split-cell"] = new Vector2MemberValue { id = "split-cell", mapKey = row.mapKey, value = new NeoVector2Value { x = 2, y = 0 } };
+            using var loaded = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: save);
+            using var empty = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: cleared);
+            Assert.IsNull(Grid(empty).ResolveTile(BackgroundLayerClassId, new Vector2Int(3, 0), TileClassId));
+            var restored = Grid(loaded);
+            Assert.AreEqual(TileClassId, At(restored, 0).Tile.classId);
+            Assert.AreEqual(TileClassId, At(restored, 2).Tile.classId);
+            Assert.AreEqual(OtherTileClassId, At(restored, 3).Tile.classId);
+            Assert.AreEqual(last, At(restored, 3).InstanceId);
+            Assert.IsTrue(restored.TryReset(last).Ok);
+            Assert.AreEqual(TileClassId, At(restored, 3).Tile.classId);
+            var newCell = new Vector2Int(12, 0);
+            Assert.IsTrue(restored.TrySet(BackgroundLayerClassId, newCell, TileClassId, new[] { TileClassId }).Ok);
+            Assert.IsTrue(restored.TryReset(At(restored, 12).InstanceId).Ok);
+            Assert.IsNull(restored.ResolveTile(BackgroundLayerClassId, newCell, TileClassId));
+        }
+
+        [Test]
         public void RemovingANewTileClearsTheLookupAndLiveTilemap()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
@@ -1801,6 +2001,126 @@ namespace NeoCompose.Tests
             {
                 client.EndGridChange();
             }
+        }
+
+        [Test]
+        public void ConvertAllPreservesIdentityAndInvalidatesOnlyChangedTileQueries()
+        {
+            var data = BuildGridGetterProjectData();
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            data.internalRecordRelations["wet-import"] = Relation("wet-import",
+                InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer",
+                InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = RegisterGridGetterContent(client);
+            var view = TestGridGetterView.Resolve(client, "shop-1");
+            var heard = new List<int>();
+            var other = new List<int>();
+            using var watcher = view.OnOtherTilesChanged((count, _) => heard.Add(count));
+            using var unaffected = view.OnTilesChanged((count, _) => other.Add(count));
+            var cell = new Vector2Int(2, 3);
+            string id = grid.GetTile(cell)!.valueId!;
+            var query = new NeoLayerQuery(client, new NeoWorldLayerRuntime.LayerView(grid.Primitive, BackgroundLayerClassId),
+                true, false, client.CreateGetterContext(NeoValueOwnership.Save));
+            TypeInfo[] types = {
+                new ClassTypeInfo { type = MemberKind.Class, classId = TileClassId, required = true },
+                new ClassTypeInfo { type = MemberKind.Class, classId = OtherTileClassId, required = true },
+            };
+            object pattern = NeoCellPatternRuntimeTests.Construct(client, new Vector2Int(-1, 2),
+                Vector2Int.up, new Vector2Int(-1, 2));
+            Assert.AreEqual(1, query.ConvertPattern(pattern, new Vector2Int(3, 1), types));
+            Assert.AreEqual(0, query.ConvertPattern(pattern, new Vector2Int(3, 1), types));
+            Assert.AreEqual(id, grid.GetTile(cell)!.valueId);
+            CollectionAssert.AreEqual(new[] { 1 }, heard);
+            Array.Reverse(types);
+            Assert.AreEqual(1, query.ConvertAll(types));
+            CollectionAssert.AreEqual(new[] { 1, 0 }, heard);
+            Assert.IsEmpty(other);
+            Array.Reverse(types);
+            int notifications = 0;
+            using var subscription = grid.Primitive.OnChanged(change =>
+            {
+                notifications++;
+                Assert.AreEqual(3, change.TileLayers.Single().ChangedCells.Distinct().Count());
+            });
+            Assert.AreEqual(3, query.ConvertAll(types));
+            Assert.AreEqual(0, query.ConvertAll(types));
+            Assert.AreEqual(1, notifications);
+            using var loaded = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: client.SerializeSaveData());
+            Assert.AreEqual(OtherTileClassId, loaded.ResolveValueRow(id)!.classId);
+            Assert.AreEqual(id, RegisterGridGetterContent(loaded).GetTile(cell)!.valueId);
+        }
+
+        private sealed class CountConversions : NeoTileGridLifecycle
+        {
+            public int Count;
+            public int RejectAt;
+            public bool Unexpected;
+            public Vector2Int RejectedCell;
+            public override void BeforeConvertTile(NeoTileConvertContext context)
+            {
+                if (++Count != RejectAt)
+                    return;
+                RejectedCell = context.Cell;
+                if (Unexpected)
+                    throw new InvalidOperationException("Hook failed");
+                throw new NeoPlacementValidationException("blocked", "This tile is blocked.");
+            }
+        }
+
+        [TestCase(0, false)]
+        [TestCase(1, false)]
+        [TestCase(2, false)]
+        [TestCase(2, true)]
+        public void ConvertAllOnGeneratedLayerHonorsPermissionsAndInvokesLifecycleForEachChange(int rejectAt, bool unexpected)
+        {
+            var data = BuildGridGetterProjectData();
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            data.internalRecordRelations["wet-import"] = Relation("wet-import",
+                InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer",
+                InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var allowed = new[] { TileClassId, OtherTileClassId };
+            var layer = grid.BindWritableTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, allowed);
+            var read = grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, allowed);
+            client.ScriptGridQueries.RegisterContent(new TestTileGridContent(grid, new[] { layer }));
+            var hooks = new CountConversions { RejectAt = rejectAt, Unexpected = unexpected };
+            grid.Lifecycle = hooks;
+            TypeInfo[] types = {
+                new ClassTypeInfo { type = MemberKind.Class, classId = TileClassId, required = true },
+                new ClassTypeInfo { type = MemberKind.Class, classId = OtherTileClassId, required = true },
+            };
+            Assert.Throws<InvalidOperationException>(() => client.ScriptGridQueries.LayerOperations(read, true, false).ConvertAll(types));
+            var query = client.ScriptGridQueries.LayerOperations(layer, true, false);
+            int events = 0;
+            var changed = new List<Vector2Int>();
+            using var subscription = layer.OnChanged(change =>
+            {
+                events++;
+                changed.AddRange(change.ChangedCells);
+            });
+            if (unexpected)
+            {
+                Assert.AreEqual("Hook failed", Assert.Throws<InvalidOperationException>(() => query.ConvertAll(types))!.Message);
+                Assert.AreEqual(0, events);
+                Assert.AreEqual(3, query.ConvertAll(types));
+                return;
+            }
+            int expected = rejectAt == 0 ? 3 : 2;
+            Assert.AreEqual(expected, query.ConvertAll(types));
+            Assert.AreEqual(3, hooks.Count);
+            Assert.AreEqual(1, events);
+            Assert.AreEqual(expected, changed.Distinct().Count());
+            if (rejectAt != 0)
+            {
+                CollectionAssert.DoesNotContain(changed, hooks.RejectedCell);
+                Assert.AreEqual(TileClassId, client.ResolveValueRow(layer.GetTile(hooks.RejectedCell)!.valueId!)!.classId);
+                Assert.AreEqual(1, query.ConvertAll(types));
+            }
+            Assert.AreEqual(0, query.ConvertAll(types));
         }
 
         private static INeoTileGridContent RegisterGridGetterContent(NeoClient client)
@@ -4744,7 +5064,8 @@ namespace NeoCompose.Tests
             Assert.IsTrue(placed.Ok, placed.Message);
             var created = layer.GetTileProjection(new Vector2Int(14, 15));
             Assert.NotNull(created);
-            var placement = (ObjectMemberValue)client.saveValues[created!.InstanceId.Value];
+            Assert.IsTrue(client.TryTileAddress(created!.InstanceId.Value, out var address));
+            var placement = (ObjectMemberValue)client.saveValues[address.range.Row.id];
             Assert.AreEqual("background-link-tiles", placement.containerId);
             Assert.AreNotEqual("blocked-path-tiles", placement.containerId);
         }
@@ -4762,7 +5083,8 @@ namespace NeoCompose.Tests
             var result = layer.Place<TestTile>(new Vector2Int(14, 15));
             Assert.IsTrue(result.Ok, result.Message);
             var tile = layer.GetTileProjection(new Vector2Int(14, 15));
-            Assert.AreEqual("background-link-tiles", client.saveValues[tile!.InstanceId.Value].containerId);
+            Assert.IsTrue(client.TryTileAddress(tile!.InstanceId.Value, out var address));
+            Assert.AreEqual("background-link-tiles", client.saveValues[address.range.Row.id].containerId);
             Assert.IsFalse(data.values.ContainsKey(tile.InstanceId.Value), "Tile overlays must not change authored values.");
         }
 
@@ -4790,7 +5112,8 @@ namespace NeoCompose.Tests
             var result = layer.Place<TestTile>(new Vector2Int(14, 15));
             Assert.IsTrue(result.Ok, result.Message);
             var tile = layer.GetTileProjection(new Vector2Int(14, 15));
-            Assert.AreEqual("blocked-path-tiles", client.saveValues[tile!.InstanceId.Value].containerId);
+            Assert.IsTrue(client.TryTileAddress(tile!.InstanceId.Value, out var address));
+            Assert.AreEqual("blocked-path-tiles", client.saveValues[address.range.Row.id].containerId);
         }
 
         [Test]
@@ -4835,10 +5158,109 @@ namespace NeoCompose.Tests
             Assert.AreEqual("shop-1", nested.SourceObjectInstanceId);
         }
 
-        [Test]
-        public void CarriedTilesFollowEnabledAndNestedPositionWrites()
+        private static ProjectData OverlappingTerrain(int groundSize, int floorSize)
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(BuildNestedCarriedLinkProjectData());
+            var data = BuildNestedCarriedLinkProjectData();
+            data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer", InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            ((ArrayMemberValue)data.values["shop-1-children"]).value = new[] { "shop-part" };
+            ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link", "objects-link" };
+            var ground = (ObjectMemberValue)data.values["class-backed-placement"];
+            ground.tileSize = new[] { groundSize, groundSize };
+            ground.tilePlacedAt = 1;
+            var top = (ObjectMemberValue)data.values["part-tile"];
+            top.tilePlacedAt = 2;
+            if (floorSize > 0)
+                top.tileSize = new[] { floorSize, floorSize };
+            return data;
+        }
+
+        [Test]
+        public void RenderedFloorConvertsWithoutChangingTheGroundBelow()
+        {
+            var data = OverlappingTerrain(20, 20);
+            ((Vector2MemberValue)data.values["class-backed-placement-cell"]).value = new NeoVector2Value { x = 14, y = 21 };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var factories = BuildClassBackedReadOnlyFactories();
+            var writable = BuildClassBackedWritableFactories();
+            var dry = CreateTestSprite("ground");
+            var wet = CreateTestSprite("floor");
+            var go = new GameObject("Floor");
+            try
+            {
+                factories[TileClassId] = (c, n) => new TestTile(c, n) { Sprite = dry };
+                factories[OtherTileClassId] = (c, n) => new TestTile(c, n) { Sprite = wet };
+                var grid = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", factories, writable);
+                var layer = grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId });
+                go.AddComponent<NeoTileGridRenderer>().Render(new TestTileGridContent(grid, new[] { layer }));
+                var map = go.GetComponentInChildren<UnityEngine.Tilemaps.Tilemap>();
+                Assert.AreEqual(400, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, BackgroundLayerClassId, grid, whole: true));
+                for (int i = 0; i < 400; i++)
+                    Assert.AreSame(wet, map.GetSprite(new Vector3Int(14 + i % 20, 21 + i / 20, 0)));
+                var part = NeoGeneratedTypesSupport.AsWritable(((NeoGeneratedClassValue)NeoGeneratedTypesSupport.ResolveClassValue(client, "shop-part", factories, writable)!).BackingNode);
+                NeoGeneratedTypesSupport.SetValue(part, "Position", NeoValueWritePayload.FromValue(new Vector3(23, 1, 0)));
+                for (int i = 0; i < 400; i++)
+                {
+                    Assert.AreSame(dry, map.GetSprite(new Vector3Int(14 + i % 20, 21 + i / 20, 0)));
+                    Assert.AreSame(wet, map.GetSprite(new Vector3Int(34 + i % 20, 21 + i / 20, 0)));
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                DestroyTestSprite(dry);
+                DestroyTestSprite(wet);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ConvertingOverlappingTerrainOnlyEditsWinnersAndMovementRevealsTheGround(bool rectangle)
+        {
+            var data = OverlappingTerrain(32, rectangle ? 2 : 0);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var factories = BuildClassBackedReadOnlyFactories();
+            var writable = BuildClassBackedWritableFactories();
+            var grid = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", factories, writable);
+            var layer = grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId });
+            var changes = new List<NeoTileLayerChangedArgs>();
+            using var sub = layer.OnChanged(changes.Add);
+            var cell = new Vector2Int(14, 21);
+            var before = layer.GetTile(cell)!.valueId;
+            int Rain() => client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, BackgroundLayerClassId, grid, whole: true);
+            int Brush(string from, string to) => client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), from, to, BackgroundLayerClassId, grid, center: cell, offsets: new[] { Vector2Int.zero });
+            Assert.AreEqual(1, Brush(TileClassId, OtherTileClassId));
+            Assert.AreEqual(OtherTileClassId, layer.GetTile(cell)!.classId);
+            Assert.AreEqual(1, Brush(OtherTileClassId, TileClassId));
+            changes.Clear();
+            Assert.AreEqual(1024, Rain());
+            Assert.AreEqual(1024, changes.Single().ChangedCells.Distinct().Count());
+            Assert.AreEqual(0, Rain());
+            // The first edit can create Save shadows. Subsequent class-only
+            // edits must reuse the index even with a carried winner.
+            var originalIndex = grid.LookupCache.TileRanges(BackgroundLayerClassId);
+            Assert.AreEqual(1024, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), OtherTileClassId, TileClassId, BackgroundLayerClassId, grid, whole: true));
+            Assert.AreEqual(1024, Rain());
+            Assert.AreSame(originalIndex, grid.LookupCache.TileRanges(BackgroundLayerClassId));
+            Assert.AreEqual(OtherTileClassId, layer.GetTile(cell)!.classId);
+            var part = NeoGeneratedTypesSupport.AsWritable(((NeoGeneratedClassValue)NeoGeneratedTypesSupport.ResolveClassValue(client, "shop-part", factories, writable)!).BackingNode);
+            NeoGeneratedTypesSupport.SetValue(part, "Position", NeoValueWritePayload.FromValue(new Vector3(5f, 1f, 0f)));
+            Assert.IsEmpty(changes.Last().CellsToClear);
+            Assert.AreEqual(TileClassId, layer.GetTile(cell)!.classId);
+            Assert.AreEqual(before, layer.GetTile(new Vector2Int(16, 21))!.valueId);
+            Assert.AreEqual(rectangle ? 4 : 1, Rain());
+            Assert.AreEqual(1024, layer.GetTiles().Count());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CarriedTilesFollowEnabledAndNestedPositionWrites(bool range)
+        {
+            var data = BuildNestedCarriedLinkProjectData();
+            if (range)
+                ((ObjectMemberValue)data.values["part-tile"]).tileSize = new[] { 1, 1 };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
             var factories = BuildClassBackedReadOnlyFactories();
             var writableFactories = BuildClassBackedWritableFactories();
             var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", factories, writableFactories);

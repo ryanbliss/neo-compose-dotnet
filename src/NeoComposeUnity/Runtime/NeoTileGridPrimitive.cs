@@ -826,6 +826,10 @@ namespace NeoCompose.Runtime
     /// </summary>
     internal sealed class NeoTilePlacementRecord
     {
+        internal NeoTileRange? ViewRange;
+        internal NeoClient? PendingCell;
+        internal NeoTileProjection? Projection;
+        internal long ProjectionRevision;
         public NeoTilePlacementRecord(
             string instanceId,
             string placementValueId,
@@ -888,7 +892,7 @@ namespace NeoCompose.Runtime
         }
         public string? CellValueId
         {
-            get;
+            get; internal set;
         }
         public bool IsObjectCarried => SourceObjectInstanceId is not null;
 
@@ -1086,6 +1090,12 @@ namespace NeoCompose.Runtime
                 this.readOnlyFactories,
                 this.writableFactories);
         }
+
+        internal NeoTileGridPrimitive ForTileLifecycle(NeoValueOwnership store) =>
+            this is NeoTileGridPrimitive writable && writable.WriteOwnership == store ? writable :
+            store == NeoValueOwnership.Session
+                ? NeoTileGridPrimitive.ResolveForSession(client, GridValueId, readOnlyFactories, writableFactories, classIdsByType)
+                : NeoTileGridPrimitive.ResolveForSave(client, GridValueId, readOnlyFactories, writableFactories, classIdsByType);
 
         public void RegisterScriptContent(INeoTileGridContent content) => client.ScriptGridQueries.RegisterContent(content, GridValueId);
 
@@ -1575,6 +1585,8 @@ namespace NeoCompose.Runtime
             string expectedTileFamilyClassId)
             where TTile : class, INeoValueReference
         {
+            if (LookupCache.TileRanges(layerId) is { } ranges && !ranges.Contested(cell))
+                return ResolveDisjointTile(ranges, layerId, cell, expectedTileFamilyClassId)?.Tile as TTile;
             var candidates = LookupCache.TileCandidatesAt(layerId, cell);
             for (int i = candidates.Count - 1; i >= 0; i--)
             {
@@ -1630,6 +1642,14 @@ namespace NeoCompose.Runtime
             string layerId,
             string expectedTileFamilyClassId = "")
         {
+            if (LookupCache.RangeCells(layerId) is { } positions)
+            {
+                var logical = new List<NeoTileProjection>(positions.Count);
+                foreach (var position in positions)
+                    if (ResolveTile(layerId, position, expectedTileFamilyClassId) is { } projection)
+                        logical.Add(projection);
+                return logical;
+            }
             var tiles = EnumerateTileProjections(layerId, out int cellCount, expectedTileFamilyClassId);
             var winners = new List<NeoTileProjection>(cellCount);
             winners.AddRange(tiles);
@@ -1640,6 +1660,23 @@ namespace NeoCompose.Runtime
         internal IEnumerable<NeoTileProjection> EnumerateTileProjections(
             string layerId, out int cellCount, string expectedTileFamilyClassId = "")
         {
+            if (LookupCache.TileRanges(layerId) is { Exclusive: true, Items.Count: 1 } single)
+            {
+                var range = single.Items[0];
+                cellCount = range.State.Count(range.Width, range.Height);
+                return RenderCells(range.Cells());
+            }
+            if (LookupCache.RangeCells(layerId) is { } positions)
+            {
+                cellCount = positions.Count;
+                return RenderCells(positions);
+            }
+            IEnumerable<NeoTileProjection> RenderCells(IEnumerable<Vector2Int> positions)
+            {
+                foreach (var p in positions)
+                    if (RenderProjection(layerId, p, expectedTileFamilyClassId) is { } projection)
+                        yield return projection;
+            }
             var cells = LookupCache.TileCandidatesInCellOrder(layerId);
             cellCount = cells.Count;
             return Enumerate();
@@ -1672,6 +1709,23 @@ namespace NeoCompose.Runtime
         internal IReadOnlyList<NeoGeneratedClassValue> GetTileValues(
             string layerId, string expectedTileFamilyClassId = "")
         {
+            if (LookupCache.TileRanges(layerId) is { Exclusive: true, Items.Count: 1 } ranges)
+            {
+                var range = ranges.Items[0];
+                var result = new List<NeoGeneratedClassValue>(range.State.Count(range.Width, range.Height));
+                foreach (var cell in range.Cells())
+                    if (ResolveTile(layerId, cell, expectedTileFamilyClassId) is { } item)
+                        result.Add(item.Tile);
+                return result;
+            }
+            if (LookupCache.RangeCells(layerId) is { } positions)
+            {
+                var result = new List<NeoGeneratedClassValue>(positions.Count);
+                foreach (var cell in positions)
+                    if (ResolveTile(layerId, cell, expectedTileFamilyClassId) is { } item)
+                        result.Add(item.Tile);
+                return result;
+            }
             var cells = LookupCache.TileCandidatesInCellOrder(layerId);
             var values = new List<NeoGeneratedClassValue>(cells.Count);
             foreach (var candidates in cells)
@@ -1697,10 +1751,36 @@ namespace NeoCompose.Runtime
             Vector2Int cell,
             string expectedTileFamilyClassId = "")
         {
+            if (LookupCache.TileRanges(layerId) is { } ranges && !ranges.Contested(cell))
+                return ResolveDisjointTile(ranges, layerId, cell, expectedTileFamilyClassId);
             return ResolveWinner(
                 layerId,
                 LookupCache.TileCandidatesAt(layerId, cell),
                 expectedTileFamilyClassId);
+        }
+
+        private NeoTileProjection? ResolveDisjointTile(NeoTileGridLookupCache.RangeIndex ranges, string layerId, Vector2Int cell, string expectedTileFamilyClassId)
+        {
+            var winner = ranges.SingleAt(cell, out var type);
+            if (winner == null)
+                return ranges.Exclusive ? null : ResolveWinner(layerId, LookupCache.TileCandidatesAt(layerId, cell), expectedTileFamilyClassId);
+            if (!client.ReadsUnobserved)
+                return ResolveRecord(layerId, client.TileView(winner, cell), expectedTileFamilyClassId);
+            ref var slot = ref winner.ViewSlot(cell);
+            if (slot is { Projection: { } projection } record && record.ProjectionRevision == client.NodeRevision &&
+                ReferenceEquals(record.ViewRange, winner) && record.AssetClassId == type &&
+                ClassExtendsClass(record.AssetClassId, expectedTileFamilyClassId))
+            {
+                return projection;
+            }
+            var current = client.TileView(winner, cell);
+            var result = ResolveRecord(layerId, current, expectedTileFamilyClassId);
+            if (result != null)
+            {
+                slot = current;
+                current.ProjectionRevision = client.NodeRevision;
+            }
+            return result;
         }
 
         internal NeoTileProjection? ResolveTileCached(
@@ -1737,7 +1817,9 @@ namespace NeoCompose.Runtime
                 expectedTileFamilyClassId);
             if (tile is null)
                 return null;
-            return new NeoTileProjection(
+            if (record.Projection is { } cached && ReferenceEquals(cached.Tile, tile))
+                return cached;
+            return record.Projection = new NeoTileProjection(
                 record.InstanceId,
                 layerId,
                 record.Cell,
@@ -2224,9 +2306,11 @@ namespace NeoCompose.Runtime
                 {
                     var record = ResolvePlacementRecord(
                         node.RootObjectId is null ? id : $"{node.RootObjectId}:{link.LinkValueId}:{id}",
-                        id, node.Cell, build.Records.Count, link.LinkValueId, node.RootObjectId,
+                        id, node.Cell, build.Records.Count + (build.Ranges?.Items.Count ?? 0), link.LinkValueId, node.RootObjectId,
                         CellKeyCandidates, build.DependencyIds, ownership);
-                    if (record is not null)
+                    if (record is not null && client.ResolveValueRow(id) is ObjectMemberValue { tileSize: not null } rectangle)
+                        (build.Ranges ??= new()).Add(new NeoTileRange(record, rectangle, record.Cell - node.Cell));
+                    else if (record is not null)
                         build.Records.Add(record);
                     else
                         build.SkippedEntries = true;
@@ -2336,7 +2420,7 @@ namespace NeoCompose.Runtime
                 order,
                 sourceTileLayerLinkId,
                 sourceObjectInstanceId,
-                placementRow.updatedAt.EpochMilliseconds,
+                placementRow.tilePlacedAt ?? placementRow.updatedAt.EpochMilliseconds,
                 cellValueId);
         }
 
@@ -2951,7 +3035,8 @@ namespace NeoCompose.Runtime
                     $"Grid '{GridValueId}' has no tile layer link targeting layer '{layerId}'; cannot place a tile.");
             }
 
-            string instanceId = Guid.NewGuid().ToString();
+            var local = LocalPlacementCell(targetLink, cell);
+            var instanceId = NeoTileRange.CellId(targetLink.LinkValueId, local);
             Lifecycle?.BeforeSetTile(new NeoTileSetContext(
                 this,
                 layerId,
@@ -2961,9 +3046,19 @@ namespace NeoCompose.Runtime
                 assetClassId,
                 null));
 
+            if (LookupCache.TileRanges(layerId)?.At(cell) is { } ranges)
+                foreach (var range in ranges)
+                    if (range.Anchor.SourceTileLayerLinkId == targetLink.LinkValueId && range.Local + cell - range.Anchor.Cell == local &&
+                       (uint)(cell.x - range.Anchor.Cell.x) < (uint)range.Width && (uint)(cell.y - range.Anchor.Cell.y) < (uint)range.Height)
+                    {
+                        var plan = new NeoWritePlan(client);
+                        client.StageTileCell(plan, writeOwnership, range, cell, assetClassId, placed: true);
+                        plan.Commit();
+                        return NeoPlacementOutcome.Success();
+                    }
             var createError = CreatePlacementRows(
                 targetLink,
-                instanceId,
+                Guid.NewGuid().ToString(),
                 cell,
                 assetClassId);
             if (createError is not null)
@@ -3006,21 +3101,26 @@ namespace NeoCompose.Runtime
                     $"Tile instance '{instanceId.Value}' was not found in grid '{GridValueId}'.");
             }
 
-            Lifecycle?.BeforeConvertTile(new NeoTileConvertContext(
-                this,
-                layerId,
-                record.Cell,
-                instanceId.Value,
-                generatedTarget,
-                assetClassId,
-                BuildTileInstanceJson(record, layerId)));
-
+            BeforeTileConversion(record, layerId, generatedTarget, assetClassId);
             var writeError = WritePlacementTileClass(
                 record,
                 assetClassId);
             if (writeError is not null)
                 return writeError;
             return NeoPlacementOutcome.Success();
+        }
+
+        internal void BeforeTileConversion(NeoTilePlacementRecord record, string layerId,
+            NeoGeneratedClassValue generatedTarget, string assetClassId)
+        {
+            Lifecycle?.BeforeConvertTile(new NeoTileConvertContext(
+                this,
+                layerId,
+                record.Cell,
+                record.InstanceId,
+                generatedTarget,
+                assetClassId,
+                BuildTileInstanceJson(record, layerId)));
         }
 
         public NeoPlacementOutcome TryReset(NeoTileInstanceId instanceId)
@@ -3045,6 +3145,11 @@ namespace NeoCompose.Runtime
                 // when they exist — resurface. A runtime-created placement has no
                 // authored rows to fall back to, so a reset removes it entirely.
                 var plan = new NeoWritePlan(client);
+                if (client.StageTileCell(plan, writeOwnership, record.PlacementValueId, null))
+                {
+                    plan.Commit();
+                    return NeoPlacementOutcome.Success();
+                }
                 if (client.HasWritableValue(writeOwnership, record.PlacementValueId))
                     plan.Remove(writeOwnership, record.PlacementValueId);
                 if (record.CellValueId is not null && client.HasWritableValue(writeOwnership, record.CellValueId))
@@ -3075,7 +3180,11 @@ namespace NeoCompose.Runtime
                     instanceId.Value,
                     BuildTileInstanceJson(record, layerId)));
 
-                RemoveMemberRow(record.PlacementValueId);
+                var plan = new NeoWritePlan(client);
+                if (client.StageTileCell(plan, writeOwnership, record.PlacementValueId, string.Empty))
+                    plan.Commit();
+                else
+                    RemoveMemberRow(record.PlacementValueId);
                 return NeoPlacementOutcome.Success();
             }
             catch (NeoPlacementValidationException error)
@@ -3327,6 +3436,7 @@ namespace NeoCompose.Runtime
             var placementRow = new ObjectMemberValue
             {
                 id = placementValueId,
+                tileSize = new[] { 1, 1 },
                 createdAt = now,
                 updatedAt = now,
                 classId = placementClassId,
@@ -3342,6 +3452,13 @@ namespace NeoCompose.Runtime
             NeoTilePlacementRecord record,
             string assetClassId)
         {
+            if (client.TryTileAddress(record.PlacementValueId, out var address))
+            {
+                if (client.WritableTileSource(writeOwnership, address.range) == null)
+                    return NeoPlacementOutcome.Error("tile-grid-placement-row-missing", "Cannot persist a Session-only tile.");
+                client.ConvertTile(writeOwnership, record.PlacementValueId, assetClassId);
+                return null;
+            }
             if (!client.TryGetWritableShadowSource(
                     writeOwnership,
                     record.PlacementValueId,

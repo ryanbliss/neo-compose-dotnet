@@ -176,6 +176,10 @@ namespace NeoCompose.Runtime.Json
 
         private protected MemberValueBase CopyRow()
         {
+            // A shallow copy shares the placement record. Open its pending
+            // child first so both rows receive the same field map.
+            if (this is ObjectMemberValue { tileView: { PendingCell: { } client } } tile)
+                client.OpenTileCell(tile, tile.tileView);
             var row = (MemberValueBase)MemberwiseClone();
             if (metadata is not null)
                 metadata.shared = true;
@@ -2178,6 +2182,13 @@ namespace NeoCompose.Runtime.Json
     /// <summary>Stored value for a Dictionary / Class member.</summary>
     public sealed class ObjectMemberValue : MemberValue<Dictionary<string, string>?>
     {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int[]? tileSize;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public double? tilePlacedAt;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        internal NeoTileState? tileState;
+        [JsonIgnore] internal NeoTilePlacementRecord? tileView;
+
         // A private placement can keep one edge inline. Its dictionary
         // belongs to the row and is built only if a map consumer asks for it.
         [JsonIgnore]
@@ -2185,6 +2196,8 @@ namespace NeoCompose.Runtime.Json
         {
             get
             {
+                if (tileView?.PendingCell is { } owner)
+                    owner.OpenTileCell(this, tileView);
                 if (base.value == null && inlineFields != null)
                 {
                     base.value = new();
@@ -2198,9 +2211,9 @@ namespace NeoCompose.Runtime.Json
             }
         }
 
-        [JsonIgnore] internal bool HasPayload => base.value != null || inlineFields != null;
+        [JsonIgnore] internal bool HasPayload => base.value != null || inlineFields != null || tileView?.PendingCell != null;
         [JsonIgnore] internal bool HasMaterializedMap => base.value != null;
-        [JsonIgnore] internal int StoredCount => base.value?.Count ?? (inlineFields?.childId == null ? 0 : 1);
+        [JsonIgnore] internal int StoredCount => base.value?.Count ?? (inlineFields?.childId == null && tileView?.PendingCell == null ? 0 : 1);
 
         // Ownership and indexing walk only children that already exist.
         // Enumeration must not give an unopened default a row or an id.
@@ -2238,10 +2251,12 @@ namespace NeoCompose.Runtime.Json
         }
 
         internal bool StoresChild(string id) =>
-            base.value?.ContainsValue(id) ?? (inlineFields?.childId == id);
+            (tileView != null ? Materialized : base.value)?.ContainsValue(id) ?? (inlineFields?.childId == id);
 
         internal bool HasField(string key)
         {
+            if (tileView?.PendingCell != null && key == "Cell")
+                return true;
             if (base.value?.ContainsKey(key) == true)
                 return true;
             if (inlineFields?.clone is { } clone)
@@ -2256,6 +2271,8 @@ namespace NeoCompose.Runtime.Json
 
         internal string? StoredFieldId(string key, bool expand = true)
         {
+            if (key == "Cell" && tileView?.PendingCell is { } owner)
+                owner.OpenTileCell(this, tileView);
             string? id = null;
             if (base.value != null)
                 base.value.TryGetValue(key, out id);

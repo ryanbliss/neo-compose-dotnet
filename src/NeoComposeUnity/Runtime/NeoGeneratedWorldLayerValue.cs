@@ -214,6 +214,7 @@ namespace NeoCompose.Runtime
         public NeoGeneratedClassValue? GetTile(Vector2Int cell) => Binding.Primitive.GetTile<NeoGeneratedClassValue>(LayerClassId, cell, string.Empty);
         public NeoGeneratedClassValue? ResolveTile(Vector2Int cell) => GetTile(cell);
 
+        internal NeoTileProjection? RenderProjection(Vector2Int cell) => Binding.Primitive.RenderProjection(LayerClassId, cell);
         internal NeoTileProjection? GetTileProjection(Vector2Int cell) =>
             Binding.Primitive.ResolveTileCached(LayerClassId, cell);
 

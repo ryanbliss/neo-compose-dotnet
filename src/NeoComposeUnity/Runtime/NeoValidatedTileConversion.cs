@@ -61,7 +61,7 @@ namespace NeoCompose.Runtime
 
     public partial class NeoClient
     {
-        private bool TryValidateDirectTileConversions(NeoWritePlan plan, WriteValidationScratch scratch)
+        private bool TryValidateDirectTileConversions(NeoWritePlan plan, WriteValidationScratch scratch, NeoTileRecolor? ranges = null)
         {
             if (plan.Bindings.Count != 0 || plan.Rows.Count == 0)
                 return false;
@@ -140,7 +140,7 @@ namespace NeoCompose.Runtime
             }
             foreach (var pair in plan.Rows)
             {
-                if (conversionRootKeys.Contains(pair.Key))
+                if (conversionRootKeys.Contains(pair.Key) || ranges?.Rows.ContainsKey(pair.Key.id) == true)
                     continue;
                 if (!allowedCells.Contains(pair.Key)
                     || pair.Value is not Vector2MemberValue { value: not null })
@@ -158,17 +158,22 @@ namespace NeoCompose.Runtime
             }
 
             var validated = new List<NeoValidatedTileConversion>(conversions.Count);
+            Dictionary<string, HashSet<string>>? membership = null;
             foreach (var conversion in conversions)
             {
                 if (!TryResolveDirectTileRoute(
                         plan,
                         conversion.next,
                         scratch,
+                        ranges,
+                        ref membership,
                         out string? gridValueId,
                         out NeoGridLayerLinkModel? link))
                 {
                     return false;
                 }
+                if (ranges != null && (ranges.GridId != gridValueId || ranges.LayerId != link!.LayerId))
+                    return false;
                 ValidateTileRow(conversion.next.id);
                 if (ResolveValueRow(gridValueId!)
                     is not ObjectMemberValue { classId: not null } grid)
@@ -209,6 +214,8 @@ namespace NeoCompose.Runtime
             NeoWritePlan plan,
             ObjectMemberValue placement,
             WriteValidationScratch scratch,
+            NeoTileRecolor? ranges,
+            ref Dictionary<string, HashSet<string>>? membership,
             out string? gridValueId,
             out NeoGridLayerLinkModel? link)
         {
@@ -251,12 +258,36 @@ namespace NeoCompose.Runtime
             NeoReadOnlyTileGridPrimitive? primitive = gridValueId is not null && scratch.primitives.TryGetValue(gridValueId, out var found)
                 ? found
                 : null;
-            link = primitive is not null && linkValueId is not null
-                && primitive.ResolveGridLink(linkValueId) is { IsTileLink: true } candidate
-                && candidate.ListValueId == placement.containerId
-                ? candidate
-                : null;
-            return gridValueId is not null && primitive is not null && link is not null;
+            link = null;
+            if (primitive == null || linkValueId == null)
+                return false;
+            link = primitive.ResolveGridLink(linkValueId);
+            if (link is { IsTileLink: true } && link.ListValueId == placement.containerId)
+                return true;
+            if (ranges == null)
+                return false;
+
+            // A carried tile's link is nested under an object. For a mixed
+            // recolor, verify its unique route and membership in the candidate
+            // graph, including rows which have only a forward containment edge.
+            if (!primitive.PlacementGraph.Nodes.TryGetValue(linkValueId, out var node) || !node.Enabled ||
+                node.Link is not { IsTileLink: true, ListValueId: { } listId } candidate ||
+                (placement.containerId != null && placement.containerId != listId))
+                return false;
+            if (placement.containerId == null)
+            {
+                membership ??= new();
+                if (!membership.TryGetValue(listId, out var entries))
+                {
+                    if (plan.Resolve(listId) is not ArrayMemberValue { value: { } ids })
+                        return false;
+                    membership[listId] = entries = new HashSet<string>(ids, StringComparer.Ordinal);
+                }
+                if (!entries.Contains(placement.id))
+                    return false;
+            }
+            link = candidate;
+            return true;
         }
 
         private static bool SameCellExceptPartition(

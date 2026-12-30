@@ -236,11 +236,13 @@ namespace NeoCompose.Runtime
                     }
                     if (hit.list is not null)
                     {
-                        var listCtx = client.CreateGetterContext(ownership);
+                        var listCtx = client.RentDirectFunctionContext(ownership);
                         if (NSGetterEvaluator.ResolveMemoizedCollection(hit.list, listCtx) is { } hitList)
                         {
                             client.ReplayGetterReads(hit);
-                            return NSGetterResult.Ok(NSGetterEvaluator.ResolveHostCollection(hitList, listCtx));
+                            var result = NSGetterEvaluator.ResolveHostCollection(hitList, listCtx);
+                            ReturnGetterContext(listCtx, result);
+                            return NSGetterResult.Ok(result);
                         }
                     }
                     else if (hit.row is null)
@@ -359,9 +361,12 @@ namespace NeoCompose.Runtime
             client.DrainDeferredEffects();
             if (failure is not null)
                 return NSGetterResult.Error(failure);
-            client.ReturnDirectFunctionContext(ctx, hostValue);
+            ReturnGetterContext(ctx, hostValue);
             return NSGetterResult.Ok(hostValue);
         }
+
+        private void ReturnGetterContext(NSGetterEvaluator.Context ctx, object? value) =>
+            client.ReturnDirectFunctionContext(ctx, NSGetterEvaluator.IsSharedRowList(value, ctx) ? null : value);
 
         private NeoClient.GetterMemoEntry? memoEntry;
         private string? memoRowId;

@@ -672,6 +672,15 @@ namespace NeoCompose.Runtime
 
         private void ValidateWritePlan(NeoWritePlan plan, WriteValidationScratch scratch)
         {
+            // Only a fully validated, geometry-preserving conversion qualifies.
+            var recolor = plan.Recolor;
+            if (recolor != null && !recolor.IsCurrent(plan))
+                recolor = null;
+            if (recolor is { StandaloneCount: 0 })
+                return;
+            // Mixed batches still validate the individual rows and their
+            // containment routes against the candidate placement graph.
+            plan.Recolor = null;
             if (plan.ObjectInsertion is null && TryValidateCachedObjectRemoval(plan))
                 return;
             var copied = CurrentCloneIds(plan);
@@ -783,8 +792,11 @@ namespace NeoCompose.Runtime
                     return;
                 if (plan.ObjectInsertion is not null && TryValidateObjectInsertion(plan, primitives))
                     return;
-                if (TryValidateDirectTileConversions(plan, scratch))
+                if (TryValidateDirectTileConversions(plan, scratch, recolor))
+                {
+                    plan.Recolor = recolor;
                     return;
+                }
                 foreach (string tileId in tiles)
                     ValidateTileRow(tileId);
 #if NEO_COMPOSE_PROFILING
@@ -991,8 +1003,24 @@ namespace NeoCompose.Runtime
                 var occupied = new HashSet<(string source, Vector2Int cell)>();
                 var build = primitive.BuildTileLayerRecords(layerId);
                 (plan.PreparedTileLayers ??= new())[(gridId, layerId)] = build;
+                if (build.Ranges is { } ranges)
+                    foreach (var range in ranges.Items)
+                    {
+                        ValidateTileRow(range.Row.id);
+                        foreach (var type in range.State.Palette)
+                            if (type.Length != 0)
+                                ValidateLayerClass(type, layerId, gridClass, true);
+                        if (!ranges.Exclusive)
+                            foreach (var cell in range.Cells())
+                                if (!occupied.Add((range.Anchor.SourceTileLayerLinkId, cell)))
+                                    throw PlacementError("tile-cell-occupied", $"Duplicate tile at {cell}.");
+                    }
                 foreach (NeoTilePlacementRecord tile in build.Records)
                 {
+                    if (build.Ranges is { Exclusive: true } index && index.At(tile.Cell) is { } overlaps)
+                        foreach (var range in overlaps)
+                            if (range.Anchor.SourceTileLayerLinkId == tile.SourceTileLayerLinkId && range.TypeAt(tile.Cell).Length != 0)
+                                throw PlacementError("tile-cell-occupied", $"Duplicate tile at {tile.Cell}.");
                     ValidateTileRow(tile.PlacementValueId);
                     ValidateLayerClass(tile.AssetClassId, layerId, gridClass, true);
                     if (!occupied.Add((tile.SourceTileLayerLinkId, tile.Cell)))
