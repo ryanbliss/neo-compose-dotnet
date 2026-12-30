@@ -9938,6 +9938,11 @@ namespace NeoCompose.Tests
                 get; set;
             }
             public NeoReadOnlyVector3 Position => WorldFieldsFromNode ? new(BackingNode.Get<NeoMemberVector3>("Position")) : new(Vector3.zero);
+            public bool RotationFromNode
+            {
+                get; set;
+            }
+            public NeoReadOnlyVector3 Rotation => RotationFromNode ? new(BackingNode.Get<NeoMemberVector3>("Rotation")) : NeoReadOnlyVector3.Zero;
             public NeoReadOnlyVector3 Size => new(Vector3.one);
             public bool Enabled => !WorldFieldsFromNode || BackingNode.Get<NeoMemberBool>("Enabled").value?.value != false;
         }
@@ -10387,6 +10392,15 @@ namespace NeoCompose.Tests
                 }
                 set => position = value;
             }
+
+            /// <summary>Reads the stored Rotation, as a generated getter does.</summary>
+            public bool RotationFromNode
+            {
+                get; set;
+            }
+            public NeoReadOnlyVector3 Rotation => RotationFromNode
+                ? new NeoReadOnlyVector3(BackingNode.Get<NeoMemberVector3>("Rotation"))
+                : NeoReadOnlyVector3.Zero;
             public NeoReadOnlyVector3 Size { get; set; } = new(Vector3.one);
 
             private bool enabled = true;
@@ -10466,6 +10480,7 @@ namespace NeoCompose.Tests
             public string? valueId => null;
             public string Name { get; set; } = "";
             public NeoReadOnlyVector3 Position { get; set; } = new(Vector3.zero);
+            public NeoReadOnlyVector3 Rotation { get; set; } = NeoReadOnlyVector3.Zero;
             public NeoReadOnlyVector3 Size { get; set; } = new(Vector3.one);
 
             public bool Enabled { get; set; } = true;

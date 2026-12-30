@@ -40,6 +40,14 @@ namespace NeoCompose.Runtime
             get;
         }
 
+        /// <summary>
+        /// Euler degrees, applied like a Transform's <c>localEulerAngles</c>:
+        /// positive Z turns the object counter-clockwise. The object turns
+        /// around its <see cref="Position"/>, and its children turn with it.
+        /// Zero for bindings generated before the member existed.
+        /// </summary>
+        NeoReadOnlyVector3 Rotation => NeoReadOnlyVector3.Zero;
+
         /// <summary>Footprint in cells.</summary>
         NeoReadOnlyVector3 Size
         {

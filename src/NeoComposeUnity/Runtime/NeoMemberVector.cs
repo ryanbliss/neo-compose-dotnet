@@ -582,6 +582,8 @@ namespace NeoCompose.Runtime
         }
         protected Vector3 detachedValue;
 
+        internal static readonly NeoReadOnlyVector3 Zero = new(0f, 0f, 0f);
+
         public NeoReadOnlyVector3(Vector3 value)
             : this(value.x, value.y, value.z) { }
 
