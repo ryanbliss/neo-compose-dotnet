@@ -21,14 +21,12 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out PlayerSpawnObject writable);
 
-
         /// <summary>
         /// The object's box collider, or null for none. Any world object can carry one: placed objects, nested children, and sprites alike.
         /// </summary>
         new IReadOnlyNeoCollider? Collider { get; }
 
         new string Name { get; }
-
 
         /// <summary>
         /// The cells this object occupies, as offsets from its placement cell. An empty list occupies nothing: the object blocks no placement and answers no cell query, but a placed object still has a Cell.
@@ -50,12 +48,12 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
-        public PlayerSpawnObject(string? Name = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoCollider? Collider = null, NeoVector3? Position = null, bool? Enabled = null, NeoVector3? Size = null)
-            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Name, Children, PlacementTiles, Collider, Position, Enabled, Size), false, NeoValueOwnership.Session)
+        public PlayerSpawnObject(string? Name = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoCollider? Collider = null, NeoVector3? Position = null, bool? Enabled = null, NeoVector3? Rotation = null, NeoVector3? Size = null)
+            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Name, Children, PlacementTiles, Collider, Position, Enabled, Rotation, Size), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(string? Name = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoCollider? Collider = null, NeoVector3? Position = null, bool? Enabled = null, NeoVector3? Size = null)
+        private static NeoMemberClassWritable CreateFactoryNode(string? Name = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoCollider? Collider = null, NeoVector3? Position = null, bool? Enabled = null, NeoVector3? Rotation = null, NeoVector3? Size = null)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -67,6 +65,7 @@ namespace HelloWorld.Assets.Scripts.Neo
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Collider", "e5f5125c-fe5c-46b4-9589-9c6ae6fcba19", Collider),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Position", "2b10e854-d60a-40a7-bc4c-8aede3e5049e", Position),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Enabled", "system_4858148e-1c42-449d-8a03-c1601da529bd", Enabled),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Rotation", "system_374be992-f9f8-464f-9f0e-257618fdc093", Rotation),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "system_e1d820d8-56b1-43ac-aa10-0a019f0dc38f", Size)
             );
         }
@@ -278,6 +277,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((PlayerSpawnObject)owner).Enabled);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((PlayerSpawnObject)owner).Rotation);
+
             public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((PlayerSpawnObject)owner).Size);
 
             public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((PlayerSpawnObject)owner).Cell);
@@ -286,7 +287,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((PlayerSpawnObject)owner).GridCell);
 
-            internal static readonly NeoFieldSet __fields = new(Name, Children, PlacementTiles, Collider, Position, Enabled, Size, Cell, Count, GridCell);
+            internal static readonly NeoFieldSet __fields = new(Name, Children, PlacementTiles, Collider, Position, Enabled, Rotation, Size, Cell, Count, GridCell);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

@@ -40,12 +40,12 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
-        public ExitPromptObject37f67d(NeoVector3? Position = null, NeoVector3? Size = null, string? Name = null, NeoDialogueReference? ExitPromptRelay = null, NeoDialogueReference? ExitPromptQuiet = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoCollider? Collider = null, bool? Enabled = null)
-            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Position, Size, Name, ExitPromptRelay, ExitPromptQuiet, Children, PlacementTiles, Collider, Enabled), false, NeoValueOwnership.Session)
+        public ExitPromptObject37f67d(NeoVector3? Position = null, NeoVector3? Size = null, string? Name = null, NeoDialogueReference? ExitPromptRelay = null, NeoDialogueReference? ExitPromptQuiet = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoCollider? Collider = null, bool? Enabled = null, NeoVector3? Rotation = null)
+            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Position, Size, Name, ExitPromptRelay, ExitPromptQuiet, Children, PlacementTiles, Collider, Enabled, Rotation), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(NeoVector3? Position = null, NeoVector3? Size = null, string? Name = null, NeoDialogueReference? ExitPromptRelay = null, NeoDialogueReference? ExitPromptQuiet = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoCollider? Collider = null, bool? Enabled = null)
+        private static NeoMemberClassWritable CreateFactoryNode(NeoVector3? Position = null, NeoVector3? Size = null, string? Name = null, NeoDialogueReference? ExitPromptRelay = null, NeoDialogueReference? ExitPromptQuiet = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoCollider? Collider = null, bool? Enabled = null, NeoVector3? Rotation = null)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -59,7 +59,8 @@ namespace HelloWorld.Assets.Scripts.Neo
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Children", "de93c887-ea29-49bd-bfea-a6255b8b9a54", Children),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("PlacementTiles", "571a0e0b-b36c-45f3-ae9a-5fde39045c11", PlacementTiles),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Collider", "system_a0083c92-72f7-405f-8863-ff86f995d36d", Collider),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Enabled", "system_4858148e-1c42-449d-8a03-c1601da529bd", Enabled)
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Enabled", "system_4858148e-1c42-449d-8a03-c1601da529bd", Enabled),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Rotation", "system_374be992-f9f8-464f-9f0e-257618fdc093", Rotation)
             );
         }
 
@@ -253,13 +254,15 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((ExitPromptObject37f67d)owner).Enabled);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((ExitPromptObject37f67d)owner).Rotation);
+
             public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((ExitPromptObject37f67d)owner).Cell);
 
             public static readonly NeoField<int> Count = new("Count", static owner => ((ExitPromptObject37f67d)owner).Count);
 
             public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((ExitPromptObject37f67d)owner).GridCell);
 
-            internal static readonly NeoFieldSet __fields = new(Position, Size, Name, ExitPromptRelay, ExitPromptQuiet, Children, PlacementTiles, Collider, Enabled, Cell, Count, GridCell);
+            internal static readonly NeoFieldSet __fields = new(Position, Size, Name, ExitPromptRelay, ExitPromptQuiet, Children, PlacementTiles, Collider, Enabled, Rotation, Cell, Count, GridCell);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

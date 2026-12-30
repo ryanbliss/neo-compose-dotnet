@@ -161,6 +161,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((ConsoleObject)owner).Position);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((ConsoleObject)owner).Rotation);
+
             public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((ConsoleObject)owner).Size);
 
             public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((ConsoleObject)owner).Cell);
@@ -173,7 +175,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles", static owner => ((ConsoleObject)owner).PlacementTiles);
 
-            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Size, Cell, Children, Count, GridCell, PlacementTiles);
+            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Rotation, Size, Cell, Children, Count, GridCell, PlacementTiles);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

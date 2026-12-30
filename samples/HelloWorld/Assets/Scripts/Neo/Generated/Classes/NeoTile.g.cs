@@ -23,7 +23,6 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         NeoReadOnlyVector2Int Cell { get; }
 
-
         /// <summary>
         /// The nearest tile grid that owns this tile, or null when no grid owns it or that grid is not a T. A tile in an object's tile layer answers with the object's grid.
         /// </summary>
@@ -35,7 +34,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// The nearest tile grid that owns this tile, or null when no grid owns it or that grid is not a T. A tile in an object's tile layer answers with the object's grid.
         /// </summary>
         IReadOnlyNeoTileGrid? GetArea();
-
 
         /// <summary>
         /// The grid layer containing this tile placement, or null if detached or the result is not a T.
@@ -49,7 +47,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// </summary>
         IReadOnlyNeoTileLayer? GetLayer();
 
-
         /// <summary>
         /// The link that owns this tile placement, or null if detached or the result is not a T.
         /// </summary>
@@ -61,7 +58,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// The link that owns this tile placement, or null if detached or the result is not a T.
         /// </summary>
         IReadOnlyNeoTileLayerLink? GetLayerLink();
-
 
         /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in pattern order. A repeated footprint can appear more than once.
@@ -75,7 +71,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// </summary>
         global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjects(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null);
 
-
         /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
@@ -87,7 +82,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// Objects of type T at the cells around this tile, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
         global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjects(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null);
-
 
         /// <summary>
         /// The first tile of type T found in pattern order around this tile, shifted by offset, or null. Each cell uses the grid layer precedence.
@@ -101,7 +95,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// </summary>
         IReadOnlyNeoTile? GetTile(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null);
 
-
         /// <summary>
         /// The tiles of type T at the cells around this tile, shifted by offset, in pattern order. Each cell uses the grid layer precedence and empty cells are skipped.
         /// </summary>
@@ -114,7 +107,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// </summary>
         global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile> GetTiles(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null);
 
-
         /// <summary>
         /// The cell in the owning grid, or null when this tile is not in a grid.
         /// </summary>
@@ -125,7 +117,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         new IReadOnlyNeoSmartTile? SmartTile { get; }
 
         NeoReadOnlySprite Sprite { get; }
-
 
         /// <summary>
         /// Converts this placement to the target's concrete tile class, preserving its identity and Cell. Use TryConvert&lt;T&gt;() when the target class is known statically.

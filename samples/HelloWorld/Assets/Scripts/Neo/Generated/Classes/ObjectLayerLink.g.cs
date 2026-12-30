@@ -36,12 +36,12 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
-        public ObjectLayerLink(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Objects = null)
-            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Collider, Enabled, Name, Position, Size, Objects), false, NeoValueOwnership.Session)
+        public ObjectLayerLink(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Rotation = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Objects = null)
+            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Collider, Enabled, Name, Position, Rotation, Size, Objects), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Objects = null)
+        private static NeoMemberClassWritable CreateFactoryNode(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Rotation = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Objects = null)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -51,6 +51,7 @@ namespace HelloWorld.Assets.Scripts.Neo
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Enabled", "system_4858148e-1c42-449d-8a03-c1601da529bd", Enabled),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Name", "system_b21bfd01-1234-4f49-ab6b-889f829cb148", Name),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Position", "system_7fc41bde-418a-4507-8c4b-9b75d7012125", Position),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Rotation", "system_374be992-f9f8-464f-9f0e-257618fdc093", Rotation),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "system_e1d820d8-56b1-43ac-aa10-0a019f0dc38f", Size),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Objects", "system_f8e217b1-da89-4819-9c8d-e9c9da2bdfb2", Objects)
             );
@@ -124,13 +125,15 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((ObjectLayerLink)owner).Position);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((ObjectLayerLink)owner).Rotation);
+
             public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((ObjectLayerLink)owner).Size);
 
             public static readonly NeoField<int> Count = new("Count", static owner => ((ObjectLayerLink)owner).Count);
 
             internal static readonly NeoField<NeoList<NeoObjectBase>> Objects = new("Objects", static owner => ((ObjectLayerLink)owner).Objects);
 
-            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Size, Count, Objects);
+            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Rotation, Size, Count, Objects);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

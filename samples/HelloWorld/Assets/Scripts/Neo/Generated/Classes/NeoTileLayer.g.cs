@@ -59,7 +59,6 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new int SortingOrder { get; }
 
-
         /// <summary>
         /// Shift tile art in cell units. Positive X moves right and positive Y moves up. Placement and neighbor checks stay on the original cells.
         /// </summary>

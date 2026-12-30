@@ -33,7 +33,6 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new NeoSmartTileTransform RuleTransform { get; }
 
-
         /// <summary>
         /// Draw order within the tile layer's SortingLayer and SortingOrder. The first matching rule at each order draws. Any nonzero order creates a Unity SortingGroup for the layer.
         /// </summary>
