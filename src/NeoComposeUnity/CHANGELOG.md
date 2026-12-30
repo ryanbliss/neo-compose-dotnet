@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.115.0] - 2026-12-30
 
 - Regenerate with System 0.3.0 to use `link.ConvertAll<TFrom, TTo>()` or `link.ConvertAll<TFrom, TTo>(pattern, cell)`. Both use the link’s own Tiles storage. Layer-wide conversions now skip immutable winners and leave tiles beneath them alone. Explicit point edits can still create overlays.
 - New standalone conversions and removals record the original tile location so they survive later compaction. For older saves, use `NeoSaveOptions.ResolveLegacyTile` with the previous export. A missing location blocks an old class override. Old removal markers carry only an ID, so a retired tile can reappear if the lookup is missing.
