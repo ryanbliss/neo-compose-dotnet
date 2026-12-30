@@ -16,12 +16,16 @@ namespace NeoCompose.Tests
 {
     public partial class NeoTileGridRendererTests
     {
-        [Test]
-        public void ScriptTrySetReplacesARangeCellWithoutRebuildingTheGrid()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ScriptTrySetReplacesARangeCellWithoutRebuildingTheGrid(bool defaultCell)
         {
             var data = BuildClassBackedTileGridProjectData();
             AddPlacementResultSchema(data);
             data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            if (defaultCell)
+                ((Vector2IntMember)data.members["tile-instance-cell-member"]).defaultValue =
+                    new Vector2MemberValueBase { value = new NeoVector2Value() };
             var row = (ObjectMemberValue)data.values["class-backed-placement"];
             row.tileSize = new[] { 64, 64 };
             row.classId = OtherTileClassId;

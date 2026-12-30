@@ -176,17 +176,35 @@ namespace NeoCompose.Runtime
             return target;
         }
 
+        // A newly constructed tile may own a physical Cell row even when the
+        // caller supplied no fields. Only discard that vector together with
+        // its sole parent. Shared rows and other effects require validation.
+        private bool ConsumesTemporaryTile(NeoWritePlan plan, string? tile)
+        {
+            const NeoValueOwnership session = NeoValueOwnership.Session;
+            bool Removed(string id) => plan.Rows.TryGetValue((session, id), out var removed)
+                && removed == null && !HasGridInput(id) && !IsSharedValue(id);
+
+            if (tile == null || !Removed(tile))
+                return false;
+            if (plan.Rows.Count == 2)
+                return true;
+            if (plan.Rows.Count != 3 ||
+                !TryGetWritableValue(session, tile, out ObjectMemberValue? root) ||
+                root.StoredFieldId("Cell", expand: false) is not { } cell ||
+                !Removed(cell) || !TryGetWritableValue(session, cell, out Vector2MemberValue? _))
+                return false;
+            using var parents = new PlacementParents(this, cell);
+            return parents.Ids.Count == 1 && parents.Ids[0] == tile;
+        }
+
         // A class change on one indexed cell preserves the placement graph. Use the
         // same validated delta as ConvertAll when there is a single, current route.
         private void PreparePointRecolor(NeoWritePlan plan, NeoValueOwnership ownership, NeoTileRange range,
             UnityEngine.Vector2Int cell, string targetClassId, string? consumed = null)
         {
             string id = range.Row.id;
-            // A constructed TrySet can also consume the temporary Session tile.
-            // Other writes, including shadowed cells, need the full placement check.
-            if (plan.Rows.Count != 1 && (plan.Rows.Count != 2 || consumed == null ||
-                !plan.Rows.TryGetValue((NeoValueOwnership.Session, consumed), out var removed) ||
-                removed != null || HasGridInput(consumed) || IsSharedValue(consumed)))
+            if (plan.Rows.Count != 1 && !ConsumesTemporaryTile(plan, consumed))
                 return;
             if (ReadersOf(id) is not { Next: null, Layers: 1 } input ||
                 input.Grid.Primitive.CachedPlacementGraph?.Nodes.GetValueOrDefault(range.Anchor.SourceTileLayerLinkId)?.Link
@@ -205,7 +223,7 @@ namespace NeoCompose.Runtime
             plan.Recolor = new NeoTileRecolor(gridId, link.LayerId)
             {
                 Version = plan.Version,
-                ConsumedTile = plan.Rows.Count == 2 ? consumed : null,
+                ConsumedRows = plan.Rows.Count - 1,
                 Cells = { cell },
                 Rows = { { id, next } },
             };

@@ -137,6 +137,19 @@ namespace NeoCompose.Runtime
                                 var d = cell - range.Anchor.Cell;
                                 if (range.Anchor.SourceTileLayerLinkId != linkId || (uint)d.x >= (uint)range.Width || (uint)d.y >= (uint)range.Height)
                                     continue;
+                                // TrySet(cell, new Tile()) has no alias to rebind. On a
+                                // range the coordinate replaces its only stored field.
+                                if (entry.Local is { } temporaryTile && owner.Lifecycle == null && preparedPlan == null)
+                                {
+                                    var direct = new NeoWritePlan(this);
+                                    StageTileCell(direct, store.Value, range, cell, temporaryTile.plan.classId, placed: true);
+                                    PreparePointRecolor(direct, store.Value, range, cell, temporaryTile.plan.classId);
+                                    direct.Commit();
+                                    temporaryTile.FinishPlacement();
+                                    return NeoPlacementOutcome.Success();
+                                }
+                                if (entry.Local is { } observed)
+                                    entry = NeoLayerLinkRuntime.View(observed, aliasContext!);
                                 if (entry.ValueId is not string entryIdForRange || ResolveValueRow(entryIdForRange) is not ObjectMemberValue incoming)
                                     return NeoPlacementOutcome.Error("tile-instance-invalid", "Expected a constructed tile.");
                                 if (incoming.value != null)
@@ -162,6 +175,8 @@ namespace NeoCompose.Runtime
                         }
                     }
                 }
+                if (tile && entry.Local is { } standalone)
+                    entry = NeoLayerLinkRuntime.View(standalone, aliasContext!);
                 if (collection.ownership == NeoValueOwnership.Asset && tile && tileOverlayOwnership is NeoValueOwnership.Save or NeoValueOwnership.Session)
                     return TryPlaceConstructedTileOverlay(link, collection, entry.RequireView(), cell, layerId, tileOverlayOwnership.Value, aliasContext);
                 if (collection.ownership == NeoValueOwnership.Asset)
