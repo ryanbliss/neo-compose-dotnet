@@ -61,23 +61,29 @@ namespace NeoCompose.Runtime
         internal int ConvertTiles(NeoValueOwnership ownership, IEnumerable<string> winners,
             string from, string to, string layerId, NeoReadOnlyTileGridPrimitive grid)
         {
-            if (!IsTileClass(from) || !TryGetClass(to, out NeoSchemaClass? target) || !IsTileClass(to)
-                || target.IsAbstract || target.genericParams is { Count: > 0 })
-                throw new ArgumentException("ConvertAll requires a tile type and a concrete, non-generic tile target.");
-            if (target.requiredConstructorId is string constructorId &&
-                (!TryGetConstructor(constructorId, out var constructor) ||
-                 Array.Exists(constructor.argumentTypes, parameter => parameter.defaultValue is null)))
-                throw new ArgumentException("ConvertAll requires a target without required constructor arguments.");
+            if (!IsTileClass(from))
+                throw new ArgumentException($"ConvertAll source '{from}' is not a NeoTile class.", nameof(from));
+            var target = RequireTileConversionTarget(to);
+            if (target.requiredConstructorId is string constructorId)
+            {
+                if (!TryGetConstructor(constructorId, out var constructor))
+                    throw new ArgumentException($"ConvertAll target '{target.name}' has no exported constructor '{constructorId}'.");
+                if (Array.Exists(constructor.argumentTypes, parameter => parameter.defaultValue is null))
+                    throw new ArgumentException($"ConvertAll target '{target.name}' has required constructor arguments.");
+            }
             foreach (var (entry, member) in NeoGeneratedTypesSupport.ResolveRuntimeClassPlan(this, to).stored)
                 if (entry.schemaKey != "Cell" && NeoGeneratedTypesSupport.RequiresRuntimeConstructorArgument(member))
                     throw new ArgumentException($"ConvertAll cannot supply required member '{entry.schemaKey}'.");
             if (ResolveValueRow(grid.GridValueId) is not ObjectMemberValue gridRow
-                || NeoGeneratedTypesSupport.ResolveClassValueClassId(this, grid.GridValueId, gridRow) is not string gridClassId
-                || !InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldGridTileImport, gridClassId, to)
-                || !InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldTileCompatibleLayer, to, layerId))
-                throw new ArgumentException("ConvertAll target must be imported by the grid and compatible with the layer.");
+                || NeoGeneratedTypesSupport.ResolveClassValueClassId(this, grid.GridValueId, gridRow) is not string gridClassId)
+                throw new InvalidOperationException($"Cannot resolve the class of grid '{grid.GridValueId}'.");
+            if (!InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldGridTileImport, gridClassId, to))
+                throw new ArgumentException($"Grid '{gridClassId}' does not import tile '{target.name}'.");
+            if (!InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldTileCompatibleLayer, to, layerId))
+                throw new ArgumentException($"Tile '{target.name}' is incompatible with layer '{layerId}'.");
 
-            // Finish walking the live lookup before committing or invoking user callbacks.
+            // A hook may inspect the live grid. Snapshot candidates before invoking it,
+            // skip individual validation rejections, then publish one accepted batch.
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var plan = new NeoWritePlan(this);
             var callbacks = grid.LookupCache.Lifecycle is null ? null : new List<string>();
@@ -91,31 +97,48 @@ namespace NeoCompose.Runtime
                 else if (StageTileConversion(plan, ownership, id, to))
                     count++;
             }
-            if (callbacks != null)
+            if (callbacks is { Count: > 0 })
             {
                 var writable = grid.ForTileLifecycle(ownership);
-                var allowed = new[] { to };
                 foreach (string id in callbacks)
                 {
-                    if (!Matches(id))
-                        continue;
-                    // A carried tile's grid instance ID can differ from its placement row ID.
                     var record = writable.LookupCache.TileRecord(layerId, id);
-                    if (record is null)
+                    if (record is null || !Matches(id))
                         continue;
-                    var outcome = writable.TryConvertClass(new NeoTileInstanceId(record.InstanceId), to, allowed);
-                    if (!outcome.Ok)
-                        throw new InvalidOperationException(outcome.Message);
-                    count++;
+                    try
+                    {
+                        var generated = writable.ResolveGeneratedClassDefault(to)
+                            ?? throw new InvalidOperationException($"Cannot resolve tile defaults for '{target.name}'.");
+                        writable.BeforeTileConversion(record, layerId, generated, to);
+                    }
+                    catch (NeoPlacementValidationException)
+                    {
+                        continue;
+                    }
+                    if (StageTileConversion(plan, ownership, id, to))
+                        count++;
                 }
             }
-            else if (count != 0)
+            if (count != 0)
                 plan.Commit();
             return count;
 
             bool Matches(string id) =>
                 TryGetWritableShadowSource(ownership, id, out ObjectMemberValue? row)
                 && row.classId != to && ClassExtendsClass(row.classId, from);
+        }
+
+        private NeoSchemaClass RequireTileConversionTarget(string targetClassId)
+        {
+            if (!TryGetClass(targetClassId, out NeoSchemaClass? target))
+                throw new ArgumentException($"Tile conversion target class '{targetClassId}' does not exist.", nameof(targetClassId));
+            if (!IsTileClass(targetClassId))
+                throw new ArgumentException($"Tile conversion target '{target.name}' is not a NeoTile class.", nameof(targetClassId));
+            if (target.IsAbstract)
+                throw new ArgumentException($"Tile conversion target '{target.name}' is abstract.", nameof(targetClassId));
+            if (target.genericParams is { Count: > 0 })
+                throw new ArgumentException($"Tile conversion target '{target.name}' has unbound generic parameters.", nameof(targetClassId));
+            return target;
         }
 
         private bool StageTileConversion(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, string targetClassId)
@@ -128,14 +151,7 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException($"Tile conversion receiver '{valueId}' has no class row.");
             if (string.IsNullOrEmpty(source.classId) || !IsTileClass(source.classId!))
                 throw new InvalidOperationException($"Value '{valueId}' is not a NeoTile instance.");
-            if (!TryGetClass(targetClassId, out NeoSchemaClass? target))
-                throw new ArgumentException($"Tile conversion target class '{targetClassId}' does not exist.", nameof(targetClassId));
-            if (!IsTileClass(targetClassId))
-                throw new ArgumentException($"Tile conversion target '{target.name}' is not a NeoTile class.", nameof(targetClassId));
-            if (target.IsAbstract)
-                throw new ArgumentException($"Tile conversion target '{target.name}' is abstract.", nameof(targetClassId));
-            if (target.genericParams is { Count: > 0 })
-                throw new ArgumentException($"Tile conversion target '{target.name}' has unbound generic parameters.", nameof(targetClassId));
+            RequireTileConversionTarget(targetClassId);
             if (source.classId == targetClassId)
                 return false;
             MemberValue? effectiveCell = ResolveClassChildRow(source, "Cell", ownership);

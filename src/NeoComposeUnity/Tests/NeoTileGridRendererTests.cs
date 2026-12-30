@@ -1855,11 +1855,25 @@ namespace NeoCompose.Tests
         private sealed class CountConversions : NeoTileGridLifecycle
         {
             public int Count;
-            public override void BeforeConvertTile(NeoTileConvertContext context) => Count++;
+            public int RejectAt;
+            public bool Unexpected;
+            public Vector2Int RejectedCell;
+            public override void BeforeConvertTile(NeoTileConvertContext context)
+            {
+                if (++Count != RejectAt)
+                    return;
+                RejectedCell = context.Cell;
+                if (Unexpected)
+                    throw new InvalidOperationException("Hook failed");
+                throw new NeoPlacementValidationException("blocked", "This tile is blocked.");
+            }
         }
 
-        [Test]
-        public void ConvertAllOnGeneratedLayerHonorsPermissionsAndInvokesLifecycleForEachChange()
+        [TestCase(0, false)]
+        [TestCase(1, false)]
+        [TestCase(2, false)]
+        [TestCase(2, true)]
+        public void ConvertAllOnGeneratedLayerHonorsPermissionsAndInvokesLifecycleForEachChange(int rejectAt, bool unexpected)
         {
             var data = BuildGridGetterProjectData();
             data.classes[OtherTileClassId].extendsClassId = TileClassId;
@@ -1873,7 +1887,7 @@ namespace NeoCompose.Tests
             var layer = grid.BindWritableTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, allowed);
             var read = grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, allowed);
             client.ScriptGridQueries.RegisterContent(new TestTileGridContent(grid, new[] { layer }));
-            var hooks = new CountConversions();
+            var hooks = new CountConversions { RejectAt = rejectAt, Unexpected = unexpected };
             grid.Lifecycle = hooks;
             TypeInfo[] types = {
                 new ClassTypeInfo { type = MemberKind.Class, classId = TileClassId, required = true },
@@ -1881,9 +1895,32 @@ namespace NeoCompose.Tests
             };
             Assert.Throws<InvalidOperationException>(() => client.ScriptGridQueries.LayerOperations(read, true, false).ConvertAll(types));
             var query = client.ScriptGridQueries.LayerOperations(layer, true, false);
-            Assert.AreEqual(3, query.ConvertAll(types));
-            Assert.AreEqual(0, query.ConvertAll(types));
+            int events = 0;
+            var changed = new List<Vector2Int>();
+            using var subscription = layer.OnChanged(change =>
+            {
+                events++;
+                changed.AddRange(change.ChangedCells);
+            });
+            if (unexpected)
+            {
+                Assert.AreEqual("Hook failed", Assert.Throws<InvalidOperationException>(() => query.ConvertAll(types))!.Message);
+                Assert.AreEqual(0, events);
+                Assert.AreEqual(3, query.ConvertAll(types));
+                return;
+            }
+            int expected = rejectAt == 0 ? 3 : 2;
+            Assert.AreEqual(expected, query.ConvertAll(types));
             Assert.AreEqual(3, hooks.Count);
+            Assert.AreEqual(1, events);
+            Assert.AreEqual(expected, changed.Distinct().Count());
+            if (rejectAt != 0)
+            {
+                CollectionAssert.DoesNotContain(changed, hooks.RejectedCell);
+                Assert.AreEqual(TileClassId, client.ResolveValueRow(layer.GetTile(hooks.RejectedCell)!.valueId!)!.classId);
+                Assert.AreEqual(1, query.ConvertAll(types));
+            }
+            Assert.AreEqual(0, query.ConvertAll(types));
         }
 
         private static INeoTileGridContent RegisterGridGetterContent(NeoClient client)

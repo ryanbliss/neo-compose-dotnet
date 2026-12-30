@@ -3012,21 +3012,26 @@ namespace NeoCompose.Runtime
                     $"Tile instance '{instanceId.Value}' was not found in grid '{GridValueId}'.");
             }
 
-            Lifecycle?.BeforeConvertTile(new NeoTileConvertContext(
-                this,
-                layerId,
-                record.Cell,
-                instanceId.Value,
-                generatedTarget,
-                assetClassId,
-                BuildTileInstanceJson(record, layerId)));
-
+            BeforeTileConversion(record, layerId, generatedTarget, assetClassId);
             var writeError = WritePlacementTileClass(
                 record,
                 assetClassId);
             if (writeError is not null)
                 return writeError;
             return NeoPlacementOutcome.Success();
+        }
+
+        internal void BeforeTileConversion(NeoTilePlacementRecord record, string layerId,
+            NeoGeneratedClassValue generatedTarget, string assetClassId)
+        {
+            Lifecycle?.BeforeConvertTile(new NeoTileConvertContext(
+                this,
+                layerId,
+                record.Cell,
+                record.InstanceId,
+                generatedTarget,
+                assetClassId,
+                BuildTileInstanceJson(record, layerId)));
         }
 
         public NeoPlacementOutcome TryReset(NeoTileInstanceId instanceId)
