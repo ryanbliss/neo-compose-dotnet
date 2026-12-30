@@ -27,6 +27,8 @@ namespace NeoCompose.Runtime
             ["system_d9d97231-c764-5824-b9b0-3c449743180e"] = (true, false, "GetTileCell"),
             ["system_92bac216-5060-5043-90fa-6666cc37f868"] = (true, false, "GetTileId"),
             ["system_0e919dfb-35f1-5620-a170-c8a341c7c4ff"] = (true, false, "GetTilesPattern"),
+            ["system_e466139b-c531-47c5-98ff-a109900835c1"] = (true, true, "ConvertAll"),
+            ["system_d420d2b5-74c7-4642-970d-eb04d0e896d0"] = (true, true, "ConvertAllPattern"),
             ["system_e61d3dc8-d4d9-437a-b7a6-2f409e4aee62"] = (true, true, "GetCount"),
             ["system_cd844400-5942-53d4-9cc4-dc428532cbd1"] = (true, true, "Contains"),
             ["system_96db0020-5d58-572d-a5f4-97d33fd73dee"] = (true, true, "IndexOf"),
@@ -372,20 +374,28 @@ namespace NeoCompose.Runtime
 
         private int ConvertTiles(IEnumerable<string> winners, TypeInfo[] types, bool whole = false, Vector2Int cell = default, Vector2Int[]? offsets = null)
         {
-            // Script grid factories supply a read-only view until a renderer binds content.
-            // Gameplay writes target the executing store, just like TrySet and Clear.
-            if (!tile || link != null || Grid is null ||
-                (readOnlyLayer && context?.valueOwnership is not (NeoValueOwnership.Save or NeoValueOwnership.Session)) ||
-                (context is null && Grid is not NeoTileGridPrimitive))
+            if (!tile || Grid is null)
+                throw new InvalidOperationException("ConvertAll requires an attached tile layer or link.");
+            // Script factories may supply read-only views before the renderer binds
+            // content. Gameplay writes use the executing store in that case.
+            NeoValueOwnership store;
+            if (link != null)
+            {
+                // Like TrySet, write through Tiles even on a read-only link wrapper.
+                store = link.WritableBackingNode.Get<NeoMemberList>("Tiles").ownership;
+                if (store is not (NeoValueOwnership.Save or NeoValueOwnership.Session))
+                    return 0;
+            }
+            else if (context?.valueOwnership is NeoValueOwnership.Save or NeoValueOwnership.Session)
+                store = context.valueOwnership;
+            else if (!readOnlyLayer && Grid is NeoTileGridPrimitive writable)
+                store = writable.WriteOwnership;
+            else
                 throw new InvalidOperationException("ConvertAll requires a writable tile layer.");
             if (types is not { Length: 2 } || types[0] is not ClassTypeInfo { classId: { } from }
                 || types[1] is not ClassTypeInfo { classId: { } to })
                 throw new ArgumentException("ConvertAll requires two tile classes.");
-            var store = context?.valueOwnership == NeoValueOwnership.Session
-                ? NeoValueOwnership.Session : NeoValueOwnership.Save;
-            if ((context is null || context.valueOwnership == NeoValueOwnership.Asset) && Grid is NeoTileGridPrimitive mutable)
-                store = mutable.WriteOwnership;
-            return client.ConvertTiles(store, winners, from, to, LayerId, Grid, whole, cell, offsets);
+            return client.ConvertTiles(store, winners, from, to, LayerId, Grid, whole, cell, offsets, link?.valueId);
         }
 
         internal object? FirstAt(Vector2Int cell, TypeInfo element) => First(At(cell), element);

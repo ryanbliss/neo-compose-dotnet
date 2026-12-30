@@ -525,6 +525,8 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("Cannot write immutable asset data.");
             Client.ThrowIfUserWrite(ownership);
             Client.CheckDelegateRow(ownership, row);
+            if (ownership == NeoValueOwnership.Save && row is NullMemberValue { IsRemoved: true } removal)
+                removal.tileEdit ??= Client.AuthoredTileLocation(row.id);
             if (Client.SetRemovals is not null)
                 ObserveSetRemoval(row.id);
             Client.ThrowIfDepartedWrite(row.id);

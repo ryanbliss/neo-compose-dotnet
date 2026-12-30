@@ -17,6 +17,16 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool Contains(IReadOnlyNeoTile obj);
 
+        /// <summary>
+        /// Convert matching tiles on this link within the pattern at the given grid cell.
+        /// </summary>
+        int ConvertAll<TFrom, TTo>(IReadOnlyNeoCellPattern pattern, global::UnityEngine.Vector2Int cell) where TFrom : class, IReadOnlyNeoTile where TTo : class, IReadOnlyNeoTile;
+
+        /// <summary>
+        /// Convert matching tiles on this attached link only. Returns the number changed.
+        /// </summary>
+        int ConvertAll<TFrom, TTo>() where TFrom : class, IReadOnlyNeoTile where TTo : class, IReadOnlyNeoTile;
+
         int Count { get; }
 
         new global::System.Collections.Generic.IEnumerator<IReadOnlyNeoTile> GetEnumerator();
@@ -121,6 +131,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
 
+
+
         public virtual int Count
         {
             get
@@ -164,6 +176,24 @@ namespace HelloWorld.Assets.Scripts.Neo
         public bool Contains(IReadOnlyNeoTile obj)
         {
             return client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).Contains(obj);
+        }
+
+        /// <summary>
+        /// Convert matching tiles on this link within the pattern at the given grid cell.
+        /// </summary>
+        public int ConvertAll<TFrom, TTo>(IReadOnlyNeoCellPattern pattern, global::UnityEngine.Vector2Int cell) where TFrom : class, IReadOnlyNeoTile where TTo : class, IReadOnlyNeoTile
+        {
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).ConvertAll(pattern, cell, client.TypeArguments.Table<(TFrom, TTo)>());
+            return global::System.Convert.ToInt32(result);
+        }
+
+        /// <summary>
+        /// Convert matching tiles on this attached link only. Returns the number changed.
+        /// </summary>
+        public int ConvertAll<TFrom, TTo>() where TFrom : class, IReadOnlyNeoTile where TTo : class, IReadOnlyNeoTile
+        {
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).ConvertAll(client.TypeArguments.Table<(TFrom, TTo)>());
+            return global::System.Convert.ToInt32(result);
         }
 
         private int GetCount()

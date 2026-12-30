@@ -669,6 +669,19 @@ namespace HelloWorld.Assets.Tests
         }
 
         [Test]
+        public async System.Threading.Tasks.Task TileLayerLinkConvertsItsOwnTilesWithoutBindingTheRenderer()
+        {
+            var client = await LoadSampleClient(EnglishLocalizationOptions());
+            var link = client.Assets.Worlds.OldConsoleLanding.GetRequiredChild<BlockedPath>();
+            var cell = new Vector2Int(0, 1);
+            var id = link.GetTile<SealBarrierTile>(cell)!.valueId;
+            Assert.AreEqual(1, link.ConvertAll<SealBarrierTile, HullPlatingTile>(NeoCellPattern.Center, cell));
+            Assert.AreEqual(id, link.GetTile<HullPlatingTile>(cell)!.valueId);
+            Assert.AreEqual(1, link.ConvertAll<HullPlatingTile, SealBarrierTile>());
+            Assert.AreEqual(id, link.GetTile<SealBarrierTile>(cell)!.valueId);
+        }
+
+        [Test]
         public async System.Threading.Tasks.Task TileLayerLinkRemoval_ExecutesExportedNeoScriptAgainstUnorderedStorage()
         {
             var client = await LoadSampleClient(EnglishLocalizationOptions());

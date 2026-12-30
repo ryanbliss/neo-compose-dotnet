@@ -187,7 +187,7 @@ namespace NeoCompose.Runtime
                     conversion.next.id,
                     conversion.next.classId!,
                     conversion.nextCellValueId,
-                    conversion.next.updatedAt.EpochMilliseconds));
+                    conversion.next.tilePlacedAt ?? conversion.next.updatedAt.EpochMilliseconds));
             }
             (plan.ValidatedTileConversions ??= new()).AddRange(validated);
             return true;
