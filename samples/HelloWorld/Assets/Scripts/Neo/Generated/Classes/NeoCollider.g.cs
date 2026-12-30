@@ -35,20 +35,20 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
-        public NeoCollider(bool? IsTrigger = null, global::NeoCompose.Runtime.NeoVector2? Offset = null, global::NeoCompose.Runtime.NeoVector2? Size = null)
-            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(IsTrigger, Offset, Size), false, global::NeoCompose.Runtime.NeoValueOwnership.Session)
+        public NeoCollider(global::NeoCompose.Runtime.NeoVector2? Size = null, global::NeoCompose.Runtime.NeoVector2? Offset = null, bool? IsTrigger = null)
+            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Size, Offset, IsTrigger), false, global::NeoCompose.Runtime.NeoValueOwnership.Session)
         {
         }
 
-        private static global::NeoCompose.Runtime.NeoMemberClassWritable CreateFactoryNode(bool? IsTrigger = null, global::NeoCompose.Runtime.NeoVector2? Offset = null, global::NeoCompose.Runtime.NeoVector2? Size = null)
+        private static global::NeoCompose.Runtime.NeoMemberClassWritable CreateFactoryNode(global::NeoCompose.Runtime.NeoVector2? Size = null, global::NeoCompose.Runtime.NeoVector2? Offset = null, bool? IsTrigger = null)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
             return global::NeoCompose.Runtime.NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
                 "system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("IsTrigger", "system_6ed1890b-0ae6-4979-bf5b-6f216d69f432", IsTrigger),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "system_c66c17e3-ecfc-4f41-96de-6a53bb2acd4f", Size),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Offset", "system_ec5b5d5e-7053-4378-87d1-9cceec30ff1a", Offset),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "system_c66c17e3-ecfc-4f41-96de-6a53bb2acd4f", Size)
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("IsTrigger", "system_6ed1890b-0ae6-4979-bf5b-6f216d69f432", IsTrigger)
             );
         }
 
@@ -144,13 +144,13 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly global::NeoCompose.Runtime.NeoField<bool?> IsTrigger = new("IsTrigger", static owner => ((NeoCollider)owner).IsTrigger);
+            public static readonly global::NeoCompose.Runtime.NeoField<global::NeoCompose.Runtime.NeoReadOnlyVector2> Size = new("Size", static owner => ((NeoCollider)owner).Size);
 
             public static readonly global::NeoCompose.Runtime.NeoField<global::NeoCompose.Runtime.NeoReadOnlyVector2?> Offset = new("Offset", static owner => ((NeoCollider)owner).Offset);
 
-            public static readonly global::NeoCompose.Runtime.NeoField<global::NeoCompose.Runtime.NeoReadOnlyVector2> Size = new("Size", static owner => ((NeoCollider)owner).Size);
+            public static readonly global::NeoCompose.Runtime.NeoField<bool?> IsTrigger = new("IsTrigger", static owner => ((NeoCollider)owner).IsTrigger);
 
-            internal static readonly global::NeoCompose.Runtime.NeoFieldSet __fields = new(IsTrigger, Offset, Size);
+            internal static readonly global::NeoCompose.Runtime.NeoFieldSet __fields = new(Size, Offset, IsTrigger);
         }
 
         public string? GetLocalizedTextId<TField>(global::NeoCompose.Runtime.NeoField<TField> field)

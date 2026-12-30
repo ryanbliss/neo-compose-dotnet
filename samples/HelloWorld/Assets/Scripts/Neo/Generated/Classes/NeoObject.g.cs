@@ -252,7 +252,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         /// <summary>
         /// Renderer spawn hook — override in a partial class to attach Unity
-        /// components (e.g. Rigidbody2D) to this object's global::UnityEngine.GameObject. Runs on
+        /// components (e.g. Rigidbody2D) to this object's GameObject. Runs on
         /// the placed root and every object in its composition, parents first;
         /// check behaviour.IsRoot for the placed instance. See
         /// <see cref="global::NeoCompose.Runtime.INeoObjectSpawnHooks"/> for timing and respawn semantics.
@@ -263,7 +263,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         /// <summary>
         /// Renderer despawn hook — override in a partial class to release
-        /// per-global::UnityEngine.GameObject state before this object's global::UnityEngine.GameObject is destroyed.
+        /// per-GameObject state before this object's GameObject is destroyed.
         /// Children despawn before their parents.
         /// </summary>
         protected virtual void OnObjectDespawned(global::NeoCompose.Runtime.NeoObjectBehaviour behaviour)

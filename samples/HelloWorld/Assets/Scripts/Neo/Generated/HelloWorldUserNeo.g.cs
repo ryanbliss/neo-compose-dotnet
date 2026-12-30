@@ -5,7 +5,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 {
     public sealed partial class HelloWorldUserNeo : global::NeoCompose.Runtime.NeoUserClient
     {
-        /// <summary>The user client. Throws until global::NeoCompose.Runtime.NeoProjectStore.Current has loaded the user file.</summary>
+        /// <summary>The user client. Throws until NeoProjectStore.Current has loaded the user file.</summary>
         public static HelloWorldUserNeo Instance => RequireLoadedClient(Create);
 
         internal static HelloWorldUserNeo RequireInstance() => Instance;
