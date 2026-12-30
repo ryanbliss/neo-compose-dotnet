@@ -4123,6 +4123,17 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void AnimationClipExposesItsAuthoredFPS()
+        {
+            var data = BuildPlacementAnimationProjectData();
+            ((NumberMemberValue)data.values["parent-clip-fps"]).value = 24;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var target = (TestComposedObject)SpawnAnimationTestObject(client).Info;
+
+            Assert.AreEqual(24, NeoGeneratedTypesSupport.GetAnimationClip(target, "Animate").FPS);
+        }
+
+        [Test]
         public void VariantApplication_LeavesTheReceiversPlayingClipAlone()
         {
             // P67 §7.2. Applying a variant writes members; it does not end the

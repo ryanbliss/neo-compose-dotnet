@@ -274,11 +274,17 @@ namespace NeoCompose.Runtime
             this.applyFrame = applyFrame ?? ((_, _) => { });
             InstanceIdentity = instanceIdentity;
             this.duration = duration;
+            FPS = fps;
             secondsPerFrame = 1f / fps;
             CurrentFrame = 0;
         }
 
         public T Target
+        {
+            get;
+        }
+        /// <summary>The clip's authored frames per second.</summary>
+        public int FPS
         {
             get;
         }
