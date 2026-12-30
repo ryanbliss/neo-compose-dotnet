@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.113.0] - 2026-12-30
+
+- Tile grid bindings now match member names exactly. A class can declare both `Health` and `health` without one hiding the other.
+- Regenerate Unity bindings with the matching Neo Compose CLI when adopting namespaces or case-distinct members. HelloWorld includes the regenerated bindings and runtime export for System 0.1.0.
+
 ## [0.112.0] - 2026-12-29
 
 - Animate floats, vectors, colors and rotations between authored keys. Sprites and other discrete values hold. Unset segment keys inherit the segment ease.
