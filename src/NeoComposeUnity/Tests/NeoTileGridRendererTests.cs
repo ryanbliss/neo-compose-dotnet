@@ -552,14 +552,33 @@ namespace NeoCompose.Tests
             Assert.AreEqual(removed ? null : OtherTileClassId, At(4));
         }
 
-        [Test]
-        public void SavedCellOverridesTheOriginalLocationWithoutMovingTheRectangle()
+        [TestCase(null)]
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SavedCellOverridesTheOriginalLocationWithoutMovingTheRectangle(bool? removeFirst)
         {
             const string id = "class-backed-placement";
+            const string list = "background-link-tiles";
             var data = BuildGridGetterProjectData();
             data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            if (removeFirst.HasValue)
+            {
+                ((ArrayMemberValue)data.values[list]).value = new[] { id, "previous" };
+                data.values["previous"] = new ObjectMemberValue
+                {
+                    id = "previous",
+                    classId = TileClassId,
+                    containerId = list,
+                    value = new() { ["Cell"] = "previous-cell" },
+                };
+                data.values["previous-cell"] = new Vector2MemberValue { id = "previous-cell", value = new NeoVector2Value { x = 4, y = 3 } };
+            }
             using var original = NeoTestSaveStack.ClientFromSchema(data);
+            if (removeFirst == true)
+                original.WriteRemovalTombstone(NeoValueOwnership.Save, "previous");
             original.ConvertTile(NeoValueOwnership.Save, id, OtherTileClassId);
+            if (removeFirst == false)
+                original.WriteRemovalTombstone(NeoValueOwnership.Save, "previous");
             original.SetWritableValue(NeoValueOwnership.Save, new Vector2MemberValue
             {
                 id = id + "-cell",

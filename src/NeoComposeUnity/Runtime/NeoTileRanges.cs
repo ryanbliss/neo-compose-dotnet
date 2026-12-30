@@ -436,8 +436,13 @@ namespace NeoCompose.Runtime
                 changes ??= new();
                 if (!changes.TryGetValue(list, out var cells))
                     changes[list] = cells = new();
-                if (!cells.TryAdd(cell, (type, stamp)))
+                if (cells.TryAdd(cell, (type, stamp)) || type.Length == 0)
+                    return;
+                // A tile may have moved into the space left by a removal.
+                // Keep the occupant regardless of save enumeration order.
+                if (cells[cell].type.Length != 0)
                     throw new InvalidOperationException($"Conflicting saved tile edits at {cell} in Tiles '{list}'.");
+                cells[cell] = (type, stamp);
             }
             Vector2Int Origin(ObjectMemberValue row) => TileOrigin(authored, row) ??
                 throw new InvalidOperationException($"Missing authored Cell for tile rectangle '{row.id}'.");
