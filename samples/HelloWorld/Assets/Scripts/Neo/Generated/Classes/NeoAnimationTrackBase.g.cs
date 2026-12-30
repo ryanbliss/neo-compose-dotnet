@@ -27,18 +27,15 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out NeoAnimationTrackBase writable);
 
-
         /// <summary>
         /// Which way the scheduled content plays: forward, or last frame first. This is playback order, not a direction in the world.
         /// </summary>
         NeoPlayDirection Direction { get; }
 
-
         /// <summary>
         /// Where to stop, counted in the scheduled content's own frames. The frame at this index is not played. Leave it empty to run to the end. Dragging the right edge of a lane edits this.
         /// </summary>
         int? OffsetEndIndex { get; }
-
 
         /// <summary>
         /// The first frame of the scheduled content to play, counted in that content's own frames. Dragging the left edge of a lane edits this.

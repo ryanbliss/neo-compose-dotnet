@@ -21,12 +21,10 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out NeoSortingGroup writable);
 
-
         /// <summary>
         /// Sort this group against the scene root, ignoring any enclosing sorting group. Maps to SortingGroup.sortAtRoot.
         /// </summary>
         new bool SortAtRoot { get; }
-
 
         /// <summary>
         /// Where this group sorts along the camera's transparency sort axis, as an offset from the object's origin-cell corner in cells, like NeoCollider.Offset. It is the group's pivot: put it where the art meets the ground. Moving it never moves the art.

@@ -349,7 +349,7 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Tracks one nested value, including a leaf sprite's live center
+        /// Tracks one nested value's position and rotation, including a leaf sprite's live center
         /// and each rendered transform's fixed tile-cell offset. Animation writes update only this
         /// value's transforms, once per applied frame, before playback returns.
         /// A nested value that carries a sorting group sits at its live sort
@@ -364,6 +364,7 @@ namespace NeoCompose.Runtime
             private readonly List<(Transform Transform, Vector3 Anchor)> targets = new();
             private readonly IDisposable subscription;
             private Vector3 applied;
+            private Quaternion appliedRotation;
             private bool disposed;
 
             public NestedObjectPositionBinding(
@@ -377,7 +378,8 @@ namespace NeoCompose.Runtime
                 this.value = value;
                 centeredSprite = value is INeoSpriteObjectValue sprite && IsLeafSprite(sprite) ? sprite : null;
                 this.sortPoint = sortPoint;
-                applied = Pivot();
+                appliedRotation = RotationOf(value);
+                applied = Pivot(appliedRotation);
                 Action refresh = Refresh;
                 subscription = generated.WatchAnyChange((owner, changed, _) =>
                 {
@@ -388,11 +390,12 @@ namespace NeoCompose.Runtime
                     if (changed is NeoMemberNSProperty || value is INeoSpriteObjectValue)
                         instanceChanged(owner, changed);
                     // Descendant writes bubble to composition owners. Refresh for
-                    // the owner's position or sprite geometry, or its replacement.
+                    // the owner's placement or sprite geometry, or its replacement.
                     // Only the group's own writes can move the sort point.
                     if (ReferenceEquals(changed, owner.BackingNode)
                         || (sortPoint is not null && sortPoint.IsGroupChange(changed))
                         || owner.BackingNode.HoldsChildAt("Position", changed)
+                        || owner.BackingNode.HoldsChildAt("Rotation", changed)
                         || owner.BackingNode.HoldsChildAt("Size", changed)
                         || (centeredSprite is not null && (owner.BackingNode.HoldsChildAt("Sprite", changed)
                             || owner.BackingNode.HoldsChildAt("FlipX", changed)
@@ -404,23 +407,31 @@ namespace NeoCompose.Runtime
             public void Register(Transform target) =>
                 targets.Add((target, target.localPosition - applied));
 
-            private Vector3 Pivot() =>
-                renderer.CellOffsetToLocalPosition(value.Position) + (sortPoint?.Point ?? Vector3.zero)
+            private Vector3 Pivot(Quaternion rotation) =>
+                renderer.CellOffsetToLocalPosition(value.Position) + rotation * ((sortPoint?.Point ?? Vector3.zero)
                 + (centeredSprite is not null
-                    ? SpritePlacementOffset(centeredSprite, renderer.cellSize) : Vector3.zero);
+                    ? SpritePlacementOffset(centeredSprite, renderer.cellSize) : Vector3.zero));
 
             public void Refresh()
             {
                 if (disposed)
                     return;
                 sortPoint?.Apply();
-                var position = Pivot();
-                if (position == applied)
+                var rotation = RotationOf(value);
+                var position = Pivot(rotation);
+                bool turned = !rotation.Equals(appliedRotation);
+                if (position == applied && !turned)
                     return;
                 foreach (var target in targets)
-                    if (target.Transform != null)
-                        target.Transform.localPosition = target.Anchor + position;
+                {
+                    if (target.Transform == null)
+                        continue;
+                    target.Transform.localPosition = target.Anchor + position;
+                    if (turned)
+                        target.Transform.localRotation = rotation;
+                }
                 applied = position;
+                appliedRotation = rotation;
             }
 
             public void Dispose()
@@ -432,7 +443,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Everything an instance's GameObject hierarchy was built from, in
-        /// build order. What the renderer already keeps live (positions, sort
+        /// build order. What the renderer already keeps live (positions, rotations, sort
         /// points, sprite sizes, art, flips, sorting offsets, visibility, colliders) is left out, so
         /// a change that leaves this shape intact updates the existing
         /// GameObject instead of rebuilding it. Value ids are included because
@@ -1741,7 +1752,7 @@ namespace NeoCompose.Runtime
             void Changed(NeoGeneratedClassValue changedValue, NeoMember changedMember)
             {
                 string? leafKey = PlacementLeafKey(changedValue, changedMember);
-                positionDirty |= leafKey is null or "Position";
+                positionDirty |= leafKey is null or "Position" or "Rotation";
                 // A Position write never reads the sort point; a container
                 // write may have bubbled from the group.
                 sortPointDirty |= sortPoint is not null
@@ -1781,7 +1792,9 @@ namespace NeoCompose.Runtime
         /// moves it, such as a Rigidbody2D, a NavMeshAgent or game code,
         /// writes Position back in <see cref="LateUpdate"/>. A written Position
         /// counts as applied, so its own change does not move the object again.
-        /// A move the grid rejects puts the object back.
+        /// A move the grid rejects puts the object back. Rotation only goes
+        /// one way: the renderer turns the object when Rotation changes, and
+        /// leaves a turn from physics or game code alone.
         /// </summary>
         private sealed class PlacedObjectPosition : IDisposable
         {
@@ -1792,6 +1805,8 @@ namespace NeoCompose.Runtime
             private readonly SortPointPair? sortPoint;
             private readonly bool writable;
             private Vector3 origin;
+            private Quaternion originRotation = Quaternion.identity;
+            private Quaternion appliedRotation = Quaternion.identity;
             private Vector3 applied;
             private Vector3 appliedPosition;
             private Vector3 appliedPoint;
@@ -1859,7 +1874,7 @@ namespace NeoCompose.Runtime
                     return;
                 positionedAncestorCount = count;
                 transform.SetParent(parent, false);
-                origin = AncestorOrigin();
+                (origin, originRotation) = AncestorFrame();
                 Apply(worldObject?.Position.Value ?? appliedPosition);
             }
 
@@ -1874,15 +1889,21 @@ namespace NeoCompose.Runtime
                 }
             }
 
-            private Vector3 AncestorOrigin()
+            /// <summary>The frame Position is measured in, composed from the outermost ancestor in.</summary>
+            private (Vector3 Origin, Quaternion Rotation) AncestorFrame()
             {
                 var offset = Vector3.zero;
+                var rotation = Quaternion.identity;
                 // The anchor group's Content already carries its own and all
-                // higher positions. Counting them again would move children twice.
-                for (int index = 0; index < positionedAncestorCount; index++)
-                    if (ancestors[index] is INeoWorldObjectValue world)
-                        offset += world.Position.Value;
-                return renderer.CellOffsetToLocalPosition(offset);
+                // higher placements. Counting them again would move children twice.
+                for (int index = positionedAncestorCount - 1; index >= 0; index--)
+                {
+                    if (ancestors[index] is not INeoWorldObjectValue world)
+                        continue;
+                    offset += rotation * world.Position.Value;
+                    rotation *= RotationOf(world);
+                }
+                return (renderer.CellOffsetToLocalPosition(offset), rotation);
             }
 
             public IDisposable? Subscription
@@ -1897,22 +1918,26 @@ namespace NeoCompose.Runtime
             public void Place(Vector2Int cell)
             {
                 var position = worldObject?.Position.Value ?? Vector3.zero;
-                origin = ancestors.Count == 0 ? renderer.CellOffsetToLocalPosition(cell - new Vector2Int(
-                    Mathf.RoundToInt(position.x),
-                    Mathf.RoundToInt(position.y))) : AncestorOrigin();
+                if (ancestors.Count == 0)
+                    origin = renderer.CellOffsetToLocalPosition(cell - new Vector2Int(
+                        Mathf.RoundToInt(position.x),
+                        Mathf.RoundToInt(position.y)));
+                else
+                    (origin, originRotation) = AncestorFrame();
                 Apply(position);
             }
 
-            /// <summary>Moves the object when its Position or sort point changed.</summary>
+            /// <summary>Moves the object when its Position, Rotation or sort point changed.</summary>
             public void Refresh()
             {
                 if (worldObject is null)
                     return;
                 var position = worldObject.Position.Value;
-                var nextOrigin = ancestors.Count == 0 ? origin : AncestorOrigin();
-                if (position == appliedPosition && Point == appliedPoint && nextOrigin == origin)
+                var (nextOrigin, nextRotation) = ancestors.Count == 0 ? (origin, originRotation) : AncestorFrame();
+                if (position == appliedPosition && Point == appliedPoint && nextOrigin == origin
+                    && (nextRotation * RotationOf(worldObject)).Equals(appliedRotation))
                     return;
-                origin = nextOrigin;
+                (origin, originRotation) = (nextOrigin, nextRotation);
                 Apply(position);
             }
 
@@ -1933,7 +1958,8 @@ namespace NeoCompose.Runtime
                 var position = appliedPosition;
                 applied = transform.localPosition;
                 appliedPoint = Point;
-                appliedPosition = (applied - origin - appliedPoint) / renderer.cellSize;
+                appliedPosition = Quaternion.Inverse(originRotation)
+                    * (applied - origin - appliedRotation * appliedPoint) / renderer.cellSize;
                 try
                 {
                     NeoGeneratedTypesSupport.SetPlacementVector3(
@@ -1970,9 +1996,16 @@ namespace NeoCompose.Runtime
             {
                 appliedPosition = position;
                 appliedPoint = Point;
-                applied = origin + renderer.CellOffsetToLocalPosition(position) + appliedPoint;
-                if (transform != null)
-                    transform.localPosition = applied;
+                var rotation = worldObject is null ? originRotation : originRotation * RotationOf(worldObject);
+                applied = origin + originRotation * renderer.CellOffsetToLocalPosition(position)
+                    + rotation * appliedPoint;
+                bool turned = !rotation.Equals(appliedRotation);
+                appliedRotation = rotation;
+                if (transform == null)
+                    return;
+                transform.localPosition = applied;
+                if (turned)
+                    transform.localRotation = rotation;
             }
         }
 
@@ -2088,8 +2121,10 @@ namespace NeoCompose.Runtime
                     renderer.sortingOrder = sortingOrder;
                 if (geometryChanged)
                 {
-                    renderer.transform.localPosition = SpritePlacementOffset(binding.Value, cellSize)
-                        + (binding.FollowsPosition ? CellOffsetToLocalPosition(binding.Value.Position) : Vector3.zero);
+                    var centerOffset = SpritePlacementOffset(binding.Value, cellSize);
+                    renderer.transform.localPosition = binding.FollowsPosition
+                        ? CellOffsetToLocalPosition(binding.Value.Position) + RotationOf(binding.Value) * centerOffset
+                        : centerOffset;
                     ApplySpriteGeometry(renderer, binding.CellSpan, binding.BoundsCollider);
                 }
             }
@@ -2253,7 +2288,10 @@ namespace NeoCompose.Runtime
                 }
             }
 
-            unityGrid.cellSize = new Vector3(cellSize, cellSize, 0f);
+            // Every write rebuilds the tilemap colliders. Vector3's == ignores small changes.
+            var size = new Vector3(cellSize, cellSize, 0f);
+            if (!unityGrid.cellSize.Equals(size))
+                unityGrid.cellSize = size;
             return unityGrid;
         }
 
@@ -2680,7 +2718,7 @@ namespace NeoCompose.Runtime
 
             // A placed sprite draws its own art under its children (P111 §4).
             if (instance.Object is INeoSpriteObjectValue spriteObject)
-                RenderSpriteChild(content, layer, spriteObject, Vector3.zero, sortingOrder, sprites, colliders: null);
+                RenderSpriteChild(content, layer, spriteObject, Vector3.zero, Quaternion.identity, sortingOrder, sprites, colliders: null);
             RenderObjectComposition(
                 content,
                 layer,
@@ -2792,10 +2830,11 @@ namespace NeoCompose.Runtime
             if (child is INeoTileLayerLinkValue or INeoObjectLayerLinkValue)
                 return;
             var childOffset = CellOffsetToLocalPosition(child.Position);
+            var childRotation = RotationOf(child);
 
             if (child is INeoSpriteObjectValue leaf && IsLeafSprite(leaf))
             {
-                var spriteGo = RenderSpriteChild(parent, layer, leaf, childOffset, sortingOrder, sprites, colliders, followsPosition: true);
+                var spriteGo = RenderSpriteChild(parent, layer, leaf, childOffset, childRotation, sortingOrder, sprites, colliders, followsPosition: true);
                 visibility.Register(child, spriteGo);
                 return;
             }
@@ -2805,7 +2844,8 @@ namespace NeoCompose.Runtime
             childRoot.transform.SetParent(parent, false);
             // Measured from this child's origin, like its collider.
             var sortPoint = AttachSortingGroup(childRoot, layer, child, sortingOrder);
-            childRoot.transform.localPosition = childOffset + (sortPoint?.Point ?? Vector3.zero);
+            childRoot.transform.localPosition = childOffset + childRotation * (sortPoint?.Point ?? Vector3.zero);
+            childRoot.transform.localRotation = childRotation;
             // Kept even when nothing under it draws, so every world object
             // answers TryGetGameObject. Registered before its children, so
             // lifecycle entries and spawn hooks run parents first.
@@ -2814,7 +2854,7 @@ namespace NeoCompose.Runtime
             // A sprite node's art is a child, as a placed sprite's is, so
             // the art's cell-span scale never reaches the node's children.
             if (child is INeoSpriteObjectValue spriteNode)
-                RenderSpriteChild(content, layer, spriteNode, Vector3.zero, sortingOrder, sprites, colliders: null);
+                RenderSpriteChild(content, layer, spriteNode, Vector3.zero, Quaternion.identity, sortingOrder, sprites, colliders: null);
             // The subtree is built even when the child is disabled, so a
             // runtime write can toggle it back on and so a clip playing through
             // it keeps resolving. Deactivation happens later still, once the
@@ -2865,6 +2905,7 @@ namespace NeoCompose.Runtime
             IReadOnlyNeoObjectLayerRuntime layer,
             INeoSpriteObjectValue spriteObject,
             Vector3 localPosition,
+            Quaternion localRotation,
             int sortingOrder,
             List<RenderedObjectSprite> sprites,
             List<RenderedObjectCollider>? colliders, bool followsPosition = false)
@@ -2876,7 +2917,8 @@ namespace NeoCompose.Runtime
                 string.IsNullOrWhiteSpace(name) ? (sprite != null ? sprite.name : "Sprite") : name);
             go.transform.SetParent(parent, false);
             var centerOffset = SpritePlacementOffset(spriteObject, cellSize);
-            go.transform.localPosition = localPosition + centerOffset;
+            go.transform.localPosition = localPosition + localRotation * centerOffset;
+            go.transform.localRotation = localRotation;
             var renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = sprite != null ? sprite : null;
             ApplySpriteState(renderer, spriteObject);
@@ -2955,6 +2997,12 @@ namespace NeoCompose.Runtime
             CellOffsetToLocalPosition(position.Value);
 
         private Vector3 CellOffsetToLocalPosition(Vector3 cells) => cells * cellSize;
+
+        private static Quaternion RotationOf(INeoWorldObjectValue value)
+        {
+            var degrees = value.Rotation.Value;
+            return degrees == Vector3.zero ? Quaternion.identity : Quaternion.Euler(degrees);
+        }
 
         private static Vector3 CellSpanFromSize(NeoReadOnlyVector3 size)
         {

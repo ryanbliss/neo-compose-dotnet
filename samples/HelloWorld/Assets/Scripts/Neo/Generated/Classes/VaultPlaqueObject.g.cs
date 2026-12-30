@@ -23,7 +23,6 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new string Name { get; }
 
-
         /// <summary>
         /// The cells this object occupies, as offsets from its placement cell. An empty list occupies nothing: the object blocks no placement and answers no cell query, but a placed object still has a Cell.
         /// </summary>
@@ -48,12 +47,12 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
-        public VaultPlaqueObject(string? Name = null, NeoDialogueReference? VaultPlaqueLocked = null, NeoDialogueReference? VaultPlaqueReward = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoVector3? Position = null, NeoCollider? Collider = null, bool? Enabled = null, NeoVector3? Size = null)
-            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Name, VaultPlaqueLocked, VaultPlaqueReward, Children, PlacementTiles, Position, Collider, Enabled, Size), false, NeoValueOwnership.Session)
+        public VaultPlaqueObject(string? Name = null, NeoDialogueReference? VaultPlaqueLocked = null, NeoDialogueReference? VaultPlaqueReward = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoVector3? Position = null, NeoCollider? Collider = null, bool? Enabled = null, NeoVector3? Rotation = null, NeoVector3? Size = null)
+            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Name, VaultPlaqueLocked, VaultPlaqueReward, Children, PlacementTiles, Position, Collider, Enabled, Rotation, Size), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(string? Name = null, NeoDialogueReference? VaultPlaqueLocked = null, NeoDialogueReference? VaultPlaqueReward = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoVector3? Position = null, NeoCollider? Collider = null, bool? Enabled = null, NeoVector3? Size = null)
+        private static NeoMemberClassWritable CreateFactoryNode(string? Name = null, NeoDialogueReference? VaultPlaqueLocked = null, NeoDialogueReference? VaultPlaqueReward = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, NeoVector3? Position = null, NeoCollider? Collider = null, bool? Enabled = null, NeoVector3? Rotation = null, NeoVector3? Size = null)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -67,6 +66,7 @@ namespace HelloWorld.Assets.Scripts.Neo
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Position", "neo-tile-grid-record-relations-v1-member-f7282b53bd3722c4d54307079bf7e242", Position),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Collider", "system_a0083c92-72f7-405f-8863-ff86f995d36d", Collider),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Enabled", "system_4858148e-1c42-449d-8a03-c1601da529bd", Enabled),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Rotation", "system_374be992-f9f8-464f-9f0e-257618fdc093", Rotation),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "system_e1d820d8-56b1-43ac-aa10-0a019f0dc38f", Size)
             );
         }
@@ -287,6 +287,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((VaultPlaqueObject)owner).Enabled);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((VaultPlaqueObject)owner).Rotation);
+
             public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((VaultPlaqueObject)owner).Size);
 
             public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((VaultPlaqueObject)owner).Cell);
@@ -295,7 +297,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((VaultPlaqueObject)owner).GridCell);
 
-            internal static readonly NeoFieldSet __fields = new(Name, VaultPlaqueLocked, VaultPlaqueReward, Children, PlacementTiles, Position, Collider, Enabled, Size, Cell, Count, GridCell);
+            internal static readonly NeoFieldSet __fields = new(Name, VaultPlaqueLocked, VaultPlaqueReward, Children, PlacementTiles, Position, Collider, Enabled, Rotation, Size, Cell, Count, GridCell);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

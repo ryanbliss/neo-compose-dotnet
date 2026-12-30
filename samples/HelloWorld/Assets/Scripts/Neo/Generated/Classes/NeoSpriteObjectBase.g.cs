@@ -26,18 +26,15 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out NeoSpriteObjectBase writable);
 
-
         /// <summary>
         /// Mirrors the sprite horizontally about its own centre. Maps to SpriteRenderer.flipX.
         /// </summary>
         new bool FlipX { get; }
 
-
         /// <summary>
         /// Mirrors the sprite vertically about its own centre. Maps to SpriteRenderer.flipY.
         /// </summary>
         new bool FlipY { get; }
-
 
         /// <summary>
         /// How this sprite reacts to sprite masks. Maps to SpriteRenderer.maskInteraction. The web canvas has no real sprite mask, so anything other than None previews as a distinguishable treatment rather than as the mask itself — only Unity renders the real thing.
@@ -45,7 +42,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         new NeoSpriteMaskInteraction MaskInteraction { get; }
 
         new string Name { get; }
-
 
         /// <summary>
         /// Added to the object layer's sorting order; it does not replace it. The result competes with every renderer in the sorting layer, or in the enclosing sorting group, and among equal orders the renderer lower on screen draws in front. Leave unset to use the layer's order.
@@ -211,6 +207,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((NeoSpriteObjectBase)owner).Position);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((NeoSpriteObjectBase)owner).Rotation);
+
             public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((NeoSpriteObjectBase)owner).Size);
 
             public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((NeoSpriteObjectBase)owner).Cell);
@@ -233,7 +231,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<Sprite?> Sprite = new("Sprite", static owner => ((NeoSpriteObjectBase)owner).Sprite);
 
-            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Size, Cell, Children, Count, GridCell, PlacementTiles, FlipX, FlipY, MaskInteraction, SortingOrder, Sprite);
+            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Rotation, Size, Cell, Children, Count, GridCell, PlacementTiles, FlipX, FlipY, MaskInteraction, SortingOrder, Sprite);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

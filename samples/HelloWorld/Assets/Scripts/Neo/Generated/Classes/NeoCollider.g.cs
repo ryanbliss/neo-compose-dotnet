@@ -23,7 +23,6 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new bool? IsTrigger { get; }
 
-
         /// <summary>
         /// Offset from the object's origin-cell corner, measured in cells, matching Unity's BoxCollider2D model. (0.5, 0.5) centers a 1x1 collider on the origin cell.
         /// </summary>

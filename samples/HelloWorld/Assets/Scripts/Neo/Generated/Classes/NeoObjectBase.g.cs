@@ -21,18 +21,15 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out NeoObjectBase writable);
 
-
         /// <summary>
         /// The object's box collider, or null for none. Any world object can carry one: placed objects, nested children, and sprites alike.
         /// </summary>
         new IReadOnlyNeoCollider? Collider { get; }
 
-
         /// <summary>
         /// When false, this object and its children are neither rendered nor collided with. The value stays live: member writes still apply and a running animation clip keeps playing. Disabling an object hides its whole subtree regardless of each child's own value, and re-enabling it restores exactly what was there.
         /// </summary>
         new bool Enabled { get; }
-
 
         /// <summary>
         /// The nearest tile grid that owns this value, or null when no grid owns it or that grid is not a T. Nested children answer with their placed root's grid.
@@ -49,6 +46,11 @@ namespace HelloWorld.Assets.Scripts.Neo
         new string Name { get; }
 
         new NeoReadOnlyVector3 Position { get; }
+
+        /// <summary>
+        /// Euler degrees, applied like a Unity Transform's localEulerAngles. Positive Z turns the object counter-clockwise. The object turns around its Position, and its children turn with it. Placement tiles and grid cells never turn.
+        /// </summary>
+        new NeoReadOnlyVector3 Rotation { get; }
 
         new NeoReadOnlyVector3 Size { get; }
     }
@@ -151,6 +153,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         }
 
         NeoReadOnlyVector3 INeoWorldObjectValue.Position => Position;
+        NeoReadOnlyVector3 INeoWorldObjectValue.Rotation => Rotation;
         NeoReadOnlyVector3 INeoWorldObjectValue.Size => Size;
         INeoCollider? INeoColliderSource.Collider => Collider;
 
@@ -208,6 +211,19 @@ namespace HelloWorld.Assets.Scripts.Neo
             }
         }
 
+        /// <summary>
+        /// Euler degrees, applied like a Unity Transform's localEulerAngles. Positive Z turns the object counter-clockwise. The object turns around its Position, and its children turn with it. Placement tiles and grid cells never turn.
+        /// </summary>
+        public virtual NeoReadOnlyVector3 Rotation
+        {
+            get
+            {
+                var memberNode = node.Get<NeoMemberVector3>("Rotation");
+                if (TryGetStoredView<NeoReadOnlyVector3>("Rotation", memberNode, out var cached)) return cached;
+                return CacheStoredView("Rotation", memberNode, new NeoReadOnlyVector3(memberNode));
+            }
+        }
+
         public virtual NeoReadOnlyVector3 Size
         {
             get
@@ -245,9 +261,11 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((NeoObjectBase)owner).Position);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((NeoObjectBase)owner).Rotation);
+
             public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((NeoObjectBase)owner).Size);
 
-            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Size);
+            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Rotation, Size);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)

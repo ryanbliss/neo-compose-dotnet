@@ -27,12 +27,10 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new bool TryWritable<TWritable>(out TWritable writable) where TWritable : class, INeoValueReference;
 
-
         /// <summary>
         /// The sequence of values this lane plays. Your subclass decides where it comes from — a value you store, a lookup, or a getter you write — and it is resolved again on every frame that plays.
         /// </summary>
         IReadOnlyNeoAnimationSegment<TValue> Segment { get; }
-
 
         /// <summary>
         /// The child this lane plays against, typed as the child class you derived with, so a Segment getter can read that child's own members.

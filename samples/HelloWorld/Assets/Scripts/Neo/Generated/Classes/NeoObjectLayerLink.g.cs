@@ -251,13 +251,15 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((NeoObjectLayerLink)owner).Position);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((NeoObjectLayerLink)owner).Rotation);
+
             public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((NeoObjectLayerLink)owner).Size);
 
             public static readonly NeoField<int> Count = new("Count", static owner => ((NeoObjectLayerLink)owner).Count);
 
             internal static readonly NeoField<NeoList<NeoObjectBase>> Objects = new("Objects", static owner => ((NeoObjectLayerLink)owner).Objects);
 
-            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Size, Count, Objects);
+            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Rotation, Size, Count, Objects);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

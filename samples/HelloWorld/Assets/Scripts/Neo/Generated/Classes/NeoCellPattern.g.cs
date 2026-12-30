@@ -25,42 +25,35 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out NeoCellPattern writable);
 
-
         /// <summary>
         /// The ordered offsets translated to absolute cells around origin.
         /// </summary>
         IReadOnlyList<Vector2Int> Cells(Vector2Int origin);
-
 
         /// <summary>
         /// Whether the pattern includes the offset.
         /// </summary>
         bool Contains(Vector2Int offset);
 
-
         /// <summary>
         /// Number of offsets, including any duplicates.
         /// </summary>
         new int Count { get; }
-
 
         /// <summary>
         /// Shift every offset, preserving order and duplicates.
         /// </summary>
         IReadOnlyNeoCellPattern Translate(Vector2Int offset);
 
-
         /// <summary>
         /// Combine patterns, retaining each offset once in first-occurrence order.
         /// </summary>
         IReadOnlyNeoCellPattern Union(IReadOnlyNeoCellPattern other);
 
-
         /// <summary>
         /// Prepend the origin when it is absent.
         /// </summary>
         IReadOnlyNeoCellPattern WithCenter();
-
 
         /// <summary>
         /// Remove every occurrence of the origin.

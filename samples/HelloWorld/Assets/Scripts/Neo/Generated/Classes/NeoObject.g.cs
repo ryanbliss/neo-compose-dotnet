@@ -29,7 +29,6 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         IReadOnlyList<TChild> GetChildren<TChild>() where TChild : NeoGeneratedClassValue;
 
-
         /// <summary>
         /// The object's local Position rounded to a cell, including when detached.
         /// </summary>
@@ -43,7 +42,6 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator();
 
-
         /// <summary>
         /// The grid layer containing this object placement, or null if detached or the result is not a T.
         /// </summary>
@@ -55,7 +53,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// The grid layer containing this object placement, or null if detached or the result is not a T.
         /// </summary>
         IReadOnlyNeoObjectLayer? GetLayer();
-
 
         /// <summary>
         /// The link that owns this object placement, or null if detached or the result is not a T.
@@ -69,7 +66,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// </summary>
         IReadOnlyNeoObjectLayerLink? GetLayerLink();
 
-
         /// <summary>
         /// Objects of type T at the cells around this placement, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
@@ -81,7 +77,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// Objects of type T at the cells around this placement, shifted by offset, in the order offsets are enumerated. Repeated offsets repeat their matches.
         /// </summary>
         global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjects(global::System.Collections.Generic.IEnumerable<Vector2Int> offsets, Vector2Int? offset = null);
-
 
         /// <summary>
         /// Objects of type T at the cells around this placement, shifted by offset, in pattern order. A repeated footprint can appear more than once.
@@ -95,7 +90,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// </summary>
         global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjects(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null);
 
-
         /// <summary>
         /// The first tile of type T found in pattern order around this placement, shifted by offset, or null. Each cell uses the grid layer precedence.
         /// </summary>
@@ -107,7 +101,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// The first tile of type T found in pattern order around this placement, shifted by offset, or null. Each cell uses the grid layer precedence.
         /// </summary>
         IReadOnlyNeoTile? GetTile(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null);
-
 
         /// <summary>
         /// The tiles of type T at the cells around this placement, shifted by offset, in pattern order. Each cell uses the grid layer precedence and empty cells are skipped.
@@ -121,14 +114,12 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// </summary>
         global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile> GetTiles(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null);
 
-
         /// <summary>
         /// The origin cell in the owning grid, or null when this object is not in a grid.
         /// </summary>
         Vector2Int? GridCell { get; }
 
         int IndexOf(IReadOnlyNeoObjectBase obj);
-
 
         /// <summary>
         /// The cells this object occupies, as offsets from its placement cell. An empty list occupies nothing: the object blocks no placement and answers no cell query, but a placed object still has a Cell.
@@ -138,7 +129,6 @@ namespace HelloWorld.Assets.Scripts.Neo
         bool Remove(IReadOnlyNeoObjectBase obj);
 
         void RemoveAt(int index);
-
 
         /// <summary>
         /// Adds a composition child with no placement tiles. Cells are grid-relative when attached and local when detached; failure leaves both objects unchanged.
@@ -550,6 +540,8 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((NeoObject)owner).Position);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((NeoObject)owner).Rotation);
+
             public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((NeoObject)owner).Size);
 
             public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((NeoObject)owner).Cell);
@@ -562,7 +554,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles", static owner => ((NeoObject)owner).PlacementTiles);
 
-            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Size, Cell, Children, Count, GridCell, PlacementTiles);
+            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Rotation, Size, Cell, Children, Count, GridCell, PlacementTiles);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

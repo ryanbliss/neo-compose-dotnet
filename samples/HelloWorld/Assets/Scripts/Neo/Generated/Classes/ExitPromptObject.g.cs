@@ -27,7 +27,6 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new string Name { get; }
 
-
         /// <summary>
         /// The cells this object occupies, as offsets from its placement cell. An empty list occupies nothing: the object blocks no placement and answers no cell query, but a placed object still has a Cell.
         /// </summary>
@@ -275,13 +274,15 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((ExitPromptObject)owner).Position);
 
+            public static readonly NeoField<NeoReadOnlyVector3> Rotation = new("Rotation", static owner => ((ExitPromptObject)owner).Rotation);
+
             public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((ExitPromptObject)owner).Cell);
 
             public static readonly NeoField<int> Count = new("Count", static owner => ((ExitPromptObject)owner).Count);
 
             public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((ExitPromptObject)owner).GridCell);
 
-            internal static readonly NeoFieldSet __fields = new(ExitPromptRelay, ExitPromptQuiet, Name, Children, Size, PlacementTiles, Collider, Enabled, Position, Cell, Count, GridCell);
+            internal static readonly NeoFieldSet __fields = new(ExitPromptRelay, ExitPromptQuiet, Name, Children, Size, PlacementTiles, Collider, Enabled, Position, Rotation, Cell, Count, GridCell);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

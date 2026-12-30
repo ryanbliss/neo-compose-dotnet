@@ -2495,6 +2495,35 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void UnityGridWritesItsCellSizeOnlyWhenItDiffers()
+        {
+            var go = new GameObject("Grid cell size");
+            try
+            {
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                renderer.CellSize = 2f;
+                var grid = renderer.UnityGrid;
+                Assert.IsTrue(grid.cellSize.Equals(new Vector3(2f, 2f, 0f)));
+
+                var writes = UnityEditor.EditorUtility.GetDirtyCount(grid);
+                Assert.AreSame(grid, renderer.UnityGrid);
+                Assert.AreEqual(writes, UnityEditor.EditorUtility.GetDirtyCount(grid));
+
+                // Vector3's == treats these two sizes as equal.
+                renderer.CellSize = 2.000001f;
+                Assert.IsTrue(renderer.UnityGrid.cellSize.Equals(new Vector3(2.000001f, 2.000001f, 0f)));
+                Assert.Greater(UnityEditor.EditorUtility.GetDirtyCount(grid), writes);
+
+                grid.cellSize = Vector3.one;
+                Assert.IsTrue(renderer.UnityGrid.cellSize.Equals(new Vector3(2.000001f, 2.000001f, 0f)));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void LiveEditOrderMapSharesOffsetLayerCullingWithSpriteOverhang()
         {
             var data = HalfOffsetProject();
@@ -4120,6 +4149,17 @@ namespace NeoCompose.Tests
 
             StringAssert.Contains("InheritedClip", error!.Message);
             StringAssert.Contains("FPS must be at least 1", error.Message);
+        }
+
+        [Test]
+        public void AnimationClipExposesItsAuthoredFPS()
+        {
+            var data = BuildPlacementAnimationProjectData();
+            ((NumberMemberValue)data.values["parent-clip-fps"]).value = 24;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var target = (TestComposedObject)SpawnAnimationTestObject(client).Info;
+
+            Assert.AreEqual(24, NeoGeneratedTypesSupport.GetAnimationClip(target, "Animate").FPS);
         }
 
         [Test]
@@ -9938,6 +9978,11 @@ namespace NeoCompose.Tests
                 get; set;
             }
             public NeoReadOnlyVector3 Position => WorldFieldsFromNode ? new(BackingNode.Get<NeoMemberVector3>("Position")) : new(Vector3.zero);
+            public bool RotationFromNode
+            {
+                get; set;
+            }
+            public NeoReadOnlyVector3 Rotation => RotationFromNode ? new(BackingNode.Get<NeoMemberVector3>("Rotation")) : NeoReadOnlyVector3.Zero;
             public NeoReadOnlyVector3 Size => new(Vector3.one);
             public bool Enabled => !WorldFieldsFromNode || BackingNode.Get<NeoMemberBool>("Enabled").value?.value != false;
         }
@@ -10387,6 +10432,15 @@ namespace NeoCompose.Tests
                 }
                 set => position = value;
             }
+
+            /// <summary>Reads the stored Rotation, as a generated getter does.</summary>
+            public bool RotationFromNode
+            {
+                get; set;
+            }
+            public NeoReadOnlyVector3 Rotation => RotationFromNode
+                ? new NeoReadOnlyVector3(BackingNode.Get<NeoMemberVector3>("Rotation"))
+                : NeoReadOnlyVector3.Zero;
             public NeoReadOnlyVector3 Size { get; set; } = new(Vector3.one);
 
             private bool enabled = true;
@@ -10466,6 +10520,7 @@ namespace NeoCompose.Tests
             public string? valueId => null;
             public string Name { get; set; } = "";
             public NeoReadOnlyVector3 Position { get; set; } = new(Vector3.zero);
+            public NeoReadOnlyVector3 Rotation { get; set; } = NeoReadOnlyVector3.Zero;
             public NeoReadOnlyVector3 Size { get; set; } = new(Vector3.one);
 
             public bool Enabled { get; set; } = true;
