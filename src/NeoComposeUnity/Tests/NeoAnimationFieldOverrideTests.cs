@@ -147,6 +147,183 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void CreatingAnAnimatedTargetDoesNotFillItsOverrideWithAnotherClip()
+        {
+            ProjectData data = BuildProjectData(new[] { Frame(0, ("Position", PartialRow("{\"y\":4}"))) });
+            data.members["position-member"].Storage = NeoMemberStorage.Session;
+            var clipRow = (ObjectMemberValue)data.values["idle-clip-value"];
+            ((ClassMember)data.members["idle-member"]).defaultValue = new ObjectMemberValueBase
+            {
+                classId = clipRow.classId,
+                value = clipRow.value,
+            };
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            using var node = NeoGeneratedTypesSupport.CreateWritableClassValue(client, "target-class",
+                new NeoGeneratedConstructorValue("Position", "position-member", new NeoVector3Value { x = 1, y = 2, z = 3 }));
+            using var target = new PlacementTarget(client, node);
+            var clip = client.GetOrCreateAnimationClip(target, "Idle");
+            clip.PlayOnce();
+            Assert.That(node.Get<NeoMemberVector3>("Position").value!.value!.y, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void SparseOverrideClonesItsOwnGenericBindings()
+        {
+            ProjectData data = BuildProjectData(new[] { Frame(0, ("Position", PartialRow("{\"y\":4}"))) });
+            var generic = new NeoSchemaClass
+            {
+                id = "generic-target",
+                projectId = data.project.id,
+                name = "GenericTarget",
+                genericParams = new() { new() { id = "T", name = "T" } },
+                schema = new() { ["Position"] = "position-member" },
+            };
+            data.classes[generic.id] = generic;
+            ((ClassMember)data.members["overrides-member"]).DeclaredClassId = generic.id;
+            var source = (ObjectMemberValue)data.values["frame-0-overrides"];
+            source.classId = generic.id;
+            source.genericBindings = new()
+            {
+                ["T"] = TestTypeBindings.Of(MemberKind.Float)
+            };
+            var clipRow = (ObjectMemberValue)data.values["idle-clip-value"];
+            ((ClassMember)data.members["idle-member"]).defaultValue = new ObjectMemberValueBase
+            {
+                classId = clipRow.classId,
+                value = clipRow.value,
+            };
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            using var node = NeoGeneratedTypesSupport.CreateWritableClassValue(client, "target-class");
+            var frames = node.Get<NeoMemberClass>("Idle").Get<NeoMemberList>("Frames");
+            var clone = ((NeoMemberClass)frames[0]).Get<NeoMemberClass>("Overrides").value!;
+            Assert.That(clone.genericBindings, Is.Not.SameAs(source.genericBindings));
+            Assert.That(clone.genericBindings, Is.EqualTo(source.genericBindings));
+        }
+
+        private static ProjectData EasedPositionData()
+        {
+            ProjectData data = BuildProjectData(new[]
+            {
+                Frame(0, ("Position", PartialRow("{\"y\":0}"))),
+                Frame(1, ("Position", PartialRow("{\"x\":4}"))),
+                Frame(3, ("Position", PartialRow("{\"y\":6}"))),
+            });
+            string project = data.project.id;
+            data.classes["frame-class"].schema["Easing"] = "easing-list";
+            data.classes["ease-class"] = new NeoSchemaClass
+            {
+                id = "ease-class",
+                projectId = project,
+                name = "EaseKey",
+                schema = new() { ["Path"] = "path-member", ["Ease"] = "ease-member" },
+            };
+            data.members["easing-list"] = new ListMember
+            {
+                id = "easing-list",
+                projectId = project,
+                name = "Easing",
+                kind = MemberKind.List,
+                entryMemberId = "ease-entry",
+            };
+            data.members["ease-entry"] = ClassMemberDefinition("ease-entry", "Item", "ease-class", null);
+            data.members["path-member"] = new StringMember
+            {
+                id = "path-member",
+                projectId = project,
+                name = "Path",
+                kind = MemberKind.String,
+                Format = NeoStringFormatKind.Plain,
+            };
+            data.members["ease-member"] = new EnumMember
+            {
+                id = "ease-member",
+                projectId = project,
+                name = "Ease",
+                kind = MemberKind.Enum,
+                enumId = "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8",
+                Selection = NeoMemberSelectionKind.Single,
+            };
+            const string enumId = "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8";
+            const string linear = "system_40bd3454-c962-4782-a758-f240f761fceb";
+            data.enums[enumId] = new NeoCompose.Runtime.Json.Enum
+            {
+                id = enumId,
+                projectId = project,
+                name = "NeoEase",
+                options = new() { [linear] = new EnumOption { text = "Linear" } },
+                optionKeyOrder = new() { linear },
+            };
+            data.values["path"] = new StringMemberValue { id = "path", value = "Position.y" };
+            data.values["linear"] = new ArrayMemberValue { id = "linear", value = new[] { linear } };
+            data.values["ease"] = ObjectValue("ease", "ease-class", new()
+            {
+                ["Path"] = "path",
+                ["Ease"] = "linear"
+            });
+            data.values["eases"] = new ArrayMemberValue { id = "eases", value = new[] { "ease" } };
+            ((ObjectMemberValue)data.values["frame-0-value"]).value["Easing"] = "eases";
+            return data;
+        }
+
+        [Test]
+        public void TwoDynamicOverridesOnOneTargetPreserveBothComponents()
+        {
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(EasedPositionData());
+            using var target = OpenPlacement(client, "PlacementA");
+            using var definition = NeoAnimationCompiler.Compile(target, "Idle");
+            var overrides = new NeoAnimationCompiler.DynamicOverrides();
+            // Bind the two independent partial writers to the same entry.
+            overrides.Add(0, () => definition.SparseWritesForFrame(1), false);
+            overrides.Add(0, () => definition.SparseWritesForFrame(0), true);
+            overrides.Add(3, () => definition.SparseWritesForFrame(3), false);
+            var lane = overrides.Compile()!;
+            var window = new NeoAnimationCropWindow(0, 4);
+            lane.Apply(new AnimationSample(0, 0, true, false, window));
+            AssertVector3(client, "a-position", 4, 0, 0);
+            lane.Apply(new AnimationSample(1, 1.5, false, false, window, crossing: false));
+            AssertVector3(client, "a-position", 4, 3, 0);
+        }
+
+        [Test]
+        public void LaterWholeOverrideWinsAtTheKeyAndWhileApproachingIt()
+        {
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(EasedPositionData());
+            using var target = OpenPlacement(client, "PlacementA");
+            using var definition = NeoAnimationCompiler.Compile(target, "Idle");
+            var overrides = new NeoAnimationCompiler.DynamicOverrides();
+            overrides.Add(0, () => definition.SparseWritesForFrame(0), true);
+            overrides.Add(3, () => definition.SparseWritesForFrame(3), false);
+            var whole = new NeoAnimationCompiledWrite(client, client.assets.Get<NeoMemberClass>("PlacementA"),
+                new[] { "Position" }, NeoValueWritePayload.FromValue(new NeoVector3Value { x = 2, y = 10 }), "Idle", 3);
+            overrides.Add(3, () => new[] { whole }, false);
+            var lane = overrides.Compile()!;
+            var window = new NeoAnimationCropWindow(0, 4);
+            lane.Apply(new AnimationSample(0, 0, true, false, window));
+            lane.Apply(new AnimationSample(1, 1.5, false, false, window, crossing: false));
+            AssertVector3(client, "a-position", 0, 5, 0);
+            lane.Apply(new AnimationSample(3, 3, true, false, window));
+            AssertVector3(client, "a-position", 2, 10, 0);
+        }
+
+        [Test]
+        public void EasedPartialPosition_SamplesThroughAnUnrelatedKeyAndArrivesOnTime()
+        {
+            ProjectData data = EasedPositionData();
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            using var target = OpenPlacement(client, "PlacementA");
+            var clip = client.GetOrCreateAnimationClip(target, "Idle");
+            clip.PlayOnce();
+            clip.Tick(1.5f / clip.FPS);
+            AssertVector3(client, "a-position", 4, 3, 0);
+            clip.Pause();
+            clip.Tick(1);
+            AssertVector3(client, "a-position", 4, 3, 0);
+            clip.Resume();
+            clip.Tick(1.5f / clip.FPS);
+            AssertVector3(client, "a-position", 4, 6, 0);
+        }
+
+        [Test]
         public void FieldWrite_LeavesTheComponentGameCodeWroteBetweenFrames()
         {
             using NeoClient client = BuildClient(

@@ -10204,6 +10204,123 @@
             "id": "system_1efcbead-df5b-5d09-b0ca-758039c06fca",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
         },
+        "system_2170e0d8-fa06-40d2-b8cc-fb634ee1438e": {
+            "name": "Ease",
+            "kind": 8,
+            "requirement": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "defaultValue": {
+                "init": {
+                    "code": "ease",
+                    "compiled": {
+                        "compilerRevision": 20,
+                        "source": {
+                            "name": "Ease",
+                            "coordinateSpace": "body"
+                        },
+                        "parameters": [
+                            {
+                                "id": "__this__",
+                                "typeInfo": {
+                                    "type": "Unknown",
+                                    "required": true
+                                },
+                                "pointer": {
+                                    "type": "value",
+                                    "value": {
+                                        "typeInfo": {
+                                            "type": "Unknown",
+                                            "required": true
+                                        },
+                                        "value": null
+                                    }
+                                }
+                            },
+                            {
+                                "id": "__root__",
+                                "typeInfo": {
+                                    "type": 7,
+                                    "required": true,
+                                    "classId": "__root__"
+                                },
+                                "pointer": {
+                                    "type": "value",
+                                    "value": {
+                                        "typeInfo": {
+                                            "type": 7,
+                                            "required": true,
+                                            "classId": "__root__"
+                                        },
+                                        "value": null
+                                    }
+                                }
+                            },
+                            {
+                                "id": "__arg_0__",
+                                "typeInfo": {
+                                    "type": 3,
+                                    "required": true
+                                },
+                                "pointer": {
+                                    "type": "value",
+                                    "value": {
+                                        "typeInfo": {
+                                            "type": 3,
+                                            "required": true
+                                        },
+                                        "value": null
+                                    }
+                                }
+                            },
+                            {
+                                "id": "__arg_1__",
+                                "typeInfo": {
+                                    "type": 8,
+                                    "required": true,
+                                    "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8"
+                                },
+                                "pointer": {
+                                    "type": "value",
+                                    "value": {
+                                        "typeInfo": {
+                                            "type": 8,
+                                            "required": true,
+                                            "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8"
+                                        },
+                                        "value": null
+                                    }
+                                }
+                            }
+                        ],
+                        "instructions": [
+                            {
+                                "type": "return",
+                                "pointer": {
+                                    "type": "variable",
+                                    "variableId": "__arg_1__"
+                                },
+                                "source": {
+                                    "line": 1,
+                                    "column": 1
+                                }
+                            }
+                        ],
+                        "typeInfo": {
+                            "type": 8,
+                            "required": true,
+                            "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8"
+                        }
+                    }
+                }
+            },
+            "createdAt": 1798601136913,
+            "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8",
+            "id": "system_2170e0d8-fa06-40d2-b8cc-fb634ee1438e",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
+        },
         "system_223292cc-c600-57b6-a927-69bee647d82a": {
             "access": 2,
             "argumentTypes": [],
@@ -15591,6 +15708,22 @@
             "id": "system_73ca1552-6c09-44fd-96c7-9801345b21cc",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
         },
+        "system_746d41b0-c570-4e70-bfd5-69d42712c685": {
+            "name": "Easing",
+            "kind": 6,
+            "requirement": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "defaultValue": {
+                "value": []
+            },
+            "createdAt": 1798601136913,
+            "entryMemberId": "system_e8ab862d-26ca-54ca-b2d1-3536bc1e173d",
+            "id": "system_746d41b0-c570-4e70-bfd5-69d42712c685",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
+        },
         "system_75782bf1-fbb9-4b3b-af45-2617f7d5a593": {
             "name": "GetLayerLink",
             "kind": 13,
@@ -18524,6 +18657,24 @@
             "id": "system_8a159870-36a4-40e4-98bf-15919410650a",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
         },
+        "system_8a9479d3-431f-4692-980a-3f21a3ec58bf": {
+            "name": "Ease",
+            "kind": 8,
+            "requirement": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "defaultValue": {
+                "value": [
+                    "system_52ba4ef6-7038-47db-9a9c-e14e943ff6e6"
+                ]
+            },
+            "createdAt": 1798601136913,
+            "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8",
+            "id": "system_8a9479d3-431f-4692-980a-3f21a3ec58bf",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
+        },
         "system_8ab7bb00-a475-43f0-8579-1b08f133d658": {
             "createdAt": 1785064719279,
             "genericParamId": "system_d2194ea1-08ec-4a0c-b9a0-97877031d39b",
@@ -20559,6 +20710,19 @@
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1795831521703
         },
+        "system_a5528bb0-3793-50d0-b93f-7761c7e1f63d": {
+            "name": "__EasingEntry",
+            "kind": 7,
+            "requirement": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "createdAt": 1798601136913,
+            "classId": "system_caf9bab1-e8c0-4a01-bbd1-0990f33ca0ec",
+            "id": "system_a5528bb0-3793-50d0-b93f-7761c7e1f63d",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
+        },
         "system_a5905750-c472-46a8-89e9-f04f0bf66696": {
             "createdAt": 1785064719279,
             "defaultValue": {
@@ -21830,6 +21994,123 @@
             "id": "system_b0b3c45c-a87d-4218-b056-7418ef46aac5",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
         },
+        "system_b12ed3fc-eb5a-409e-bc35-bc8d07efb33a": {
+            "name": "Path",
+            "kind": 3,
+            "requirement": 1,
+            "distribution": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "defaultValue": {
+                "init": {
+                    "code": "path",
+                    "compiled": {
+                        "compilerRevision": 20,
+                        "source": {
+                            "name": "Path",
+                            "coordinateSpace": "body"
+                        },
+                        "parameters": [
+                            {
+                                "id": "__this__",
+                                "typeInfo": {
+                                    "type": "Unknown",
+                                    "required": true
+                                },
+                                "pointer": {
+                                    "type": "value",
+                                    "value": {
+                                        "typeInfo": {
+                                            "type": "Unknown",
+                                            "required": true
+                                        },
+                                        "value": null
+                                    }
+                                }
+                            },
+                            {
+                                "id": "__root__",
+                                "typeInfo": {
+                                    "type": 7,
+                                    "required": true,
+                                    "classId": "__root__"
+                                },
+                                "pointer": {
+                                    "type": "value",
+                                    "value": {
+                                        "typeInfo": {
+                                            "type": 7,
+                                            "required": true,
+                                            "classId": "__root__"
+                                        },
+                                        "value": null
+                                    }
+                                }
+                            },
+                            {
+                                "id": "__arg_0__",
+                                "typeInfo": {
+                                    "type": 3,
+                                    "required": true
+                                },
+                                "pointer": {
+                                    "type": "value",
+                                    "value": {
+                                        "typeInfo": {
+                                            "type": 3,
+                                            "required": true
+                                        },
+                                        "value": null
+                                    }
+                                }
+                            },
+                            {
+                                "id": "__arg_1__",
+                                "typeInfo": {
+                                    "type": 8,
+                                    "required": true,
+                                    "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8"
+                                },
+                                "pointer": {
+                                    "type": "value",
+                                    "value": {
+                                        "typeInfo": {
+                                            "type": 8,
+                                            "required": true,
+                                            "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8"
+                                        },
+                                        "value": null
+                                    }
+                                }
+                            }
+                        ],
+                        "instructions": [
+                            {
+                                "type": "return",
+                                "pointer": {
+                                    "type": "variable",
+                                    "variableId": "__arg_0__"
+                                },
+                                "source": {
+                                    "line": 1,
+                                    "column": 1
+                                }
+                            }
+                        ],
+                        "typeInfo": {
+                            "type": 3,
+                            "required": true
+                        }
+                    }
+                }
+            },
+            "createdAt": 1798601136913,
+            "format": 1,
+            "id": "system_b12ed3fc-eb5a-409e-bc35-bc8d07efb33a",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
+        },
         "system_b1715e93-5471-44ae-aeba-3b77088dafc2": {
             "createdAt": 1778021392533,
             "defaultValue": {
@@ -22557,6 +22838,22 @@
             "id": "system_b95a1fd8-fb30-5651-8ece-f7ac7c986cef",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1795831521703
+        },
+        "system_b9ccd50e-e59d-4d14-a499-4117554c1ce6": {
+            "name": "Easing",
+            "kind": 6,
+            "requirement": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "defaultValue": {
+                "value": []
+            },
+            "createdAt": 1798601136913,
+            "entryMemberId": "system_a5528bb0-3793-50d0-b93f-7761c7e1f63d",
+            "id": "system_b9ccd50e-e59d-4d14-a499-4117554c1ce6",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_ba319c4b-3419-4301-a0d6-8bc5a89e20d1": {
             "createdAt": 1785669451080,
@@ -23850,6 +24147,21 @@
             "id": "system_cd844400-5942-53d4-9cc4-dc428532cbd1",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1796331558031
+        },
+        "system_cff98110-5ec8-44fa-9927-176014fce4c9": {
+            "name": "Ease",
+            "kind": 8,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "defaultValue": {
+                "value": null
+            },
+            "createdAt": 1798601136913,
+            "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8",
+            "id": "system_cff98110-5ec8-44fa-9927-176014fce4c9",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_d0cba2de-82ee-56b9-8b47-61ebc1e6153e": {
             "argumentTypes": [
@@ -27566,6 +27878,19 @@
             "id": "system_e856d561-6715-5e66-80cb-0e27fb2f98d5",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1796331559165
+        },
+        "system_e8ab862d-26ca-54ca-b2d1-3536bc1e173d": {
+            "name": "__EasingEntry",
+            "kind": 7,
+            "requirement": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "createdAt": 1798601136913,
+            "classId": "system_caf9bab1-e8c0-4a01-bbd1-0990f33ca0ec",
+            "id": "system_e8ab862d-26ca-54ca-b2d1-3536bc1e173d",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_e9288ba9-f5a2-4485-8443-6afb155b31e0": {
             "createdAt": 1782012571783,
@@ -31815,6 +32140,80 @@
             ],
             "id": "system_551025ad-e441-4d43-90b0-2821c6235786",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        },
+        "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8": {
+            "name": "NeoEase",
+            "options": {
+                "system_52ba4ef6-7038-47db-9a9c-e14e943ff6e6": {
+                    "id": "system_52ba4ef6-7038-47db-9a9c-e14e943ff6e6",
+                    "name": "Step",
+                    "text": "Step"
+                },
+                "system_40bd3454-c962-4782-a758-f240f761fceb": {
+                    "id": "system_40bd3454-c962-4782-a758-f240f761fceb",
+                    "name": "Linear",
+                    "text": "Linear"
+                },
+                "system_cb0975ea-44c9-41f2-94f6-bf61ab4594e2": {
+                    "id": "system_cb0975ea-44c9-41f2-94f6-bf61ab4594e2",
+                    "name": "InSine",
+                    "text": "InSine"
+                },
+                "system_71ea1b1e-55ab-421b-bbb9-35847d2f45e9": {
+                    "id": "system_71ea1b1e-55ab-421b-bbb9-35847d2f45e9",
+                    "name": "OutSine",
+                    "text": "OutSine"
+                },
+                "system_f8169d28-d259-4471-9f0f-33748c407367": {
+                    "id": "system_f8169d28-d259-4471-9f0f-33748c407367",
+                    "name": "InOutSine",
+                    "text": "InOutSine"
+                },
+                "system_130f0b54-d0dc-423a-84a0-67b4996844b7": {
+                    "id": "system_130f0b54-d0dc-423a-84a0-67b4996844b7",
+                    "name": "InQuad",
+                    "text": "InQuad"
+                },
+                "system_05e4b34c-c3af-44ff-a33d-a6c1ffddb37a": {
+                    "id": "system_05e4b34c-c3af-44ff-a33d-a6c1ffddb37a",
+                    "name": "OutQuad",
+                    "text": "OutQuad"
+                },
+                "system_f13d698f-be38-4069-bc5b-97c760c01006": {
+                    "id": "system_f13d698f-be38-4069-bc5b-97c760c01006",
+                    "name": "InOutQuad",
+                    "text": "InOutQuad"
+                },
+                "system_df31a58f-0ef4-4c3e-92e1-b2e5b2fd7186": {
+                    "id": "system_df31a58f-0ef4-4c3e-92e1-b2e5b2fd7186",
+                    "name": "InBack",
+                    "text": "InBack"
+                },
+                "system_abc708b2-8927-473d-9830-94d791cbe51b": {
+                    "id": "system_abc708b2-8927-473d-9830-94d791cbe51b",
+                    "name": "OutBack",
+                    "text": "OutBack"
+                }
+            },
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "createdAt": 1798601136913,
+            "optionKeyOrder": [
+                "system_52ba4ef6-7038-47db-9a9c-e14e943ff6e6",
+                "system_40bd3454-c962-4782-a758-f240f761fceb",
+                "system_cb0975ea-44c9-41f2-94f6-bf61ab4594e2",
+                "system_71ea1b1e-55ab-421b-bbb9-35847d2f45e9",
+                "system_f8169d28-d259-4471-9f0f-33748c407367",
+                "system_130f0b54-d0dc-423a-84a0-67b4996844b7",
+                "system_05e4b34c-c3af-44ff-a33d-a6c1ffddb37a",
+                "system_f13d698f-be38-4069-bc5b-97c760c01006",
+                "system_df31a58f-0ef4-4c3e-92e1-b2e5b2fd7186",
+                "system_abc708b2-8927-473d-9830-94d791cbe51b"
+            ],
+            "id": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_6ff1b376-1b30-449d-8439-d822be95cec1": {
             "name": "NeoSmartTileCollider",
@@ -38739,6 +39138,7 @@
             "name": "NeoAnimationSegment",
             "schema": {
                 "Duration": "system_8a159870-36a4-40e4-98bf-15919410650a",
+                "Ease": "system_8a9479d3-431f-4692-980a-3f21a3ec58bf",
                 "Frames": "system_40658ad2-b4a5-4404-bb6d-ed778088a772"
             },
             "system": {
@@ -38746,9 +39146,9 @@
                 "worldKind": "animationSegment"
             },
             "modifier": 1,
-            "updatedAt": 1788081185682,
             "id": "system_2866011d-30fe-410a-8a04-d2ff291b77cd",
-            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d": {
             "createdAt": 1781759686435,
@@ -39308,15 +39708,16 @@
             "name": "NeoAnimationSegmentFrame",
             "requiredConstructorId": "system_498d073e-0018-5828-af2b-22b113c31380",
             "schema": {
+                "Ease": "system_cff98110-5ec8-44fa-9927-176014fce4c9",
                 "Value": "system_b71d1f73-da72-49de-ab9a-911cc9bffa43"
             },
             "system": {
                 "kind": "worldAuthoring",
                 "worldKind": "animationSegmentFrame"
             },
-            "updatedAt": 1788081185682,
             "id": "system_9c4f3bfb-f0d8-4231-a7e7-9115bab8d5ab",
-            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_9f34deed-2616-43c9-b614-d812da89ee51": {
             "createdAt": 1782971224672,
@@ -39422,6 +39823,7 @@
                     "name": "TTarget",
                     "constraints": [
                         {
+                            "kind": 0,
                             "classId": "system_61b30a92-90dc-4bf8-8503-ee4f6414effc"
                         }
                     ]
@@ -39431,15 +39833,16 @@
             "schema": {
                 "Actions": "system_23e05410-6428-4bd1-b085-c0390ed7fcb7",
                 "ChildOverrides": "system_a5905750-c472-46a8-89e9-f04f0bf66696",
+                "Easing": "system_746d41b0-c570-4e70-bfd5-69d42712c685",
                 "Overrides": "system_8ab7bb00-a475-43f0-8579-1b08f133d658"
             },
             "system": {
                 "kind": "worldAuthoring",
                 "worldKind": "animationFrame"
             },
-            "updatedAt": 1788081185682,
             "id": "system_ba921c72-e4b2-47f9-861f-f30ac1156965",
-            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_bdca6d33-5224-5412-8e50-bef6fe0720bf": {
             "constructorIds": [
@@ -39555,6 +39958,22 @@
             "updatedAt": 1788081185682,
             "id": "system_c97b988a-0aae-4490-956c-5a9f74a84934",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        },
+        "system_caf9bab1-e8c0-4a01-bbd1-0990f33ca0ec": {
+            "name": "NeoAnimationEase",
+            "schema": {
+                "Ease": "system_2170e0d8-fa06-40d2-b8cc-fb634ee1438e",
+                "Path": "system_b12ed3fc-eb5a-409e-bc35-bc8d07efb33a"
+            },
+            "system": {
+                "kind": "worldAuthoring",
+                "worldKind": "animationEase"
+            },
+            "requiredConstructorId": "system_3ec2249f-8f72-5573-9714-56647c1eae06",
+            "createdAt": 1798601136913,
+            "id": "system_caf9bab1-e8c0-4a01-bbd1-0990f33ca0ec",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_ccc3330c-2db5-44dc-9c8e-5ebfe430dec9": {
             "name": "NeoPlacementTile",
@@ -39718,6 +40137,7 @@
                     "name": "TEntry",
                     "constraints": [
                         {
+                            "kind": 0,
                             "classId": "system_61b30a92-90dc-4bf8-8503-ee4f6414effc"
                         }
                     ]
@@ -39726,6 +40146,7 @@
             "name": "NeoAnimationChildOverride",
             "requiredConstructorId": "system_2fefcc00-08ab-5a16-a76a-758beac24ef1",
             "schema": {
+                "Easing": "system_b9ccd50e-e59d-4d14-a499-4117554c1ce6",
                 "Overrides": "system_819b3743-0c3d-4896-b679-9aeeb73255f4",
                 "Refresh": "system_ba319c4b-3419-4301-a0d6-8bc5a89e20d1",
                 "Selector": "system_48e66117-43fe-4429-97a8-964165f063ea"
@@ -39734,9 +40155,9 @@
                 "kind": "worldAuthoring",
                 "worldKind": "animationChildOverride"
             },
-            "updatedAt": 1788081185682,
             "id": "system_e2e88eba-5335-4a16-9dcf-2c0e1951e8bd",
-            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_e90cbf12-e8a8-4415-bbbd-dc45a8ab469f": {
             "createdAt": 1793376580000,
@@ -43244,6 +43665,115 @@
             "id": "system_39bd1925-4502-5857-951b-d68ce3d81a71",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1795831571559
+        },
+        "system_3ec2249f-8f72-5573-9714-56647c1eae06": {
+            "argumentTypes": [
+                {
+                    "name": "path",
+                    "type": 3,
+                    "required": true
+                },
+                {
+                    "name": "ease",
+                    "type": 8,
+                    "required": true,
+                    "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8"
+                }
+            ],
+            "code": null,
+            "classId": "system_caf9bab1-e8c0-4a01-bbd1-0990f33ca0ec",
+            "createdAt": 1798601136913,
+            "action": {
+                "compilerRevision": 20,
+                "source": {
+                    "name": "NeoAnimationEase",
+                    "coordinateSpace": "body"
+                },
+                "parameters": [
+                    {
+                        "id": "__this__",
+                        "typeInfo": {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_caf9bab1-e8c0-4a01-bbd1-0990f33ca0ec"
+                        },
+                        "pointer": {
+                            "type": "value",
+                            "value": {
+                                "typeInfo": {
+                                    "type": 7,
+                                    "required": true,
+                                    "classId": "system_caf9bab1-e8c0-4a01-bbd1-0990f33ca0ec"
+                                },
+                                "value": null
+                            }
+                        }
+                    },
+                    {
+                        "id": "__root__",
+                        "typeInfo": {
+                            "type": 7,
+                            "required": true,
+                            "classId": "__root__"
+                        },
+                        "pointer": {
+                            "type": "value",
+                            "value": {
+                                "typeInfo": {
+                                    "type": 7,
+                                    "required": true,
+                                    "classId": "__root__"
+                                },
+                                "value": null
+                            }
+                        }
+                    },
+                    {
+                        "id": "__arg_0__",
+                        "typeInfo": {
+                            "type": 3,
+                            "required": true
+                        },
+                        "pointer": {
+                            "type": "value",
+                            "value": {
+                                "typeInfo": {
+                                    "type": 3,
+                                    "required": true
+                                },
+                                "value": null
+                            }
+                        }
+                    },
+                    {
+                        "id": "__arg_1__",
+                        "typeInfo": {
+                            "type": 8,
+                            "required": true,
+                            "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8"
+                        },
+                        "pointer": {
+                            "type": "value",
+                            "value": {
+                                "typeInfo": {
+                                    "type": 8,
+                                    "required": true,
+                                    "enumId": "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8"
+                                },
+                                "value": null
+                            }
+                        }
+                    }
+                ],
+                "instructions": [],
+                "typeInfo": {
+                    "type": 0,
+                    "required": true
+                }
+            },
+            "id": "system_3ec2249f-8f72-5573-9714-56647c1eae06",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1798601136913
         },
         "system_498d073e-0018-5828-af2b-22b113c31380": {
             "action": {

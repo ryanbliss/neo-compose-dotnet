@@ -31,6 +31,11 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         int Duration { get; }
 
+        /// <summary>
+        /// Default outgoing ease for keys without an explicit ease.
+        /// </summary>
+        NeoEase Ease { get; }
+
         NeoReadOnlyList<IReadOnlyNeoAnimationSegmentFrame<T>> Frames { get; }
     }
 
@@ -112,6 +117,23 @@ namespace HelloWorld.Assets.Scripts.Neo
             }
         }
 
+        /// <summary>
+        /// Default outgoing ease for keys without an explicit ease.
+        /// </summary>
+        public virtual NeoEase Ease
+        {
+            get
+            {
+                var selected = NeoGeneratedTypesSupport.ReadSingleSelected(node.Get<NeoMemberEnum>("Ease"));
+                return selected is null ? throw new InvalidOperationException("Required enum 'Ease' has no selected option.") : NeoEaseOptions.FromOptionId(selected);
+            }
+            set
+            {
+                ThrowIfReadOnly("NeoAnimationSegment.Ease");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Ease", NeoGeneratedTypesSupport.Value(new[] { value.OptionId() }));
+            }
+        }
+
         public virtual NeoList<NeoAnimationSegmentFrame<T>> Frames
         {
             get
@@ -138,9 +160,11 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<int> Duration = new("Duration", static owner => ((NeoAnimationSegment<T>)owner).Duration);
 
+            public static readonly NeoField<NeoEase> Ease = new("Ease", static owner => ((NeoAnimationSegment<T>)owner).Ease);
+
             public static readonly NeoField<NeoList<NeoAnimationSegmentFrame<T>>> Frames = new("Frames", static owner => ((NeoAnimationSegment<T>)owner).Frames);
 
-            internal static readonly NeoFieldSet __fields = new(Duration, Frames);
+            internal static readonly NeoFieldSet __fields = new(Duration, Ease, Frames);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)

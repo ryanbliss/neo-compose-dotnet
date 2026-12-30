@@ -40,6 +40,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<NeoObjectBase>, NeoObjectBase>(static (node, convert) => node.Bind<NeoObjectBase>(convert));
             global::NeoCompose.Runtime.NeoEnumOptions<JupiterMoon>.Register(JupiterMoonOptions.FromOptionId, JupiterMoonOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoEase>.Register(NeoEaseOptions.FromOptionId, NeoEaseOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoPlayDirection>.Register(NeoPlayDirectionOptions.FromOptionId, NeoPlayDirectionOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoSelectorRefreshKind>.Register(NeoSelectorRefreshKindOptions.FromOptionId, NeoSelectorRefreshKindOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileCollider>.Register(NeoSmartTileColliderOptions.FromOptionId, NeoSmartTileColliderOptions.OptionId);

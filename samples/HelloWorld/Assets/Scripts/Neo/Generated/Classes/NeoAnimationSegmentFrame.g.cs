@@ -23,6 +23,11 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new bool TryWritable<TWritable>(out TWritable writable) where TWritable : class, INeoValueReference;
 
+        /// <summary>
+        /// Outgoing ease. Leave unset to inherit the segment default.
+        /// </summary>
+        NeoEase? Ease { get; }
+
         T Value { get; }
     }
 
@@ -85,6 +90,23 @@ namespace HelloWorld.Assets.Scripts.Neo
             return TryWritable<NeoAnimationSegmentFrame<T>>(out writable);
         }
 
+        /// <summary>
+        /// Outgoing ease. Leave unset to inherit the segment default.
+        /// </summary>
+        public virtual NeoEase? Ease
+        {
+            get
+            {
+                var selected = NeoGeneratedTypesSupport.ReadSingleSelected(node.Get<NeoMemberEnum>("Ease"));
+                return selected is null ? null : NeoEaseOptions.FromOptionId(selected);
+            }
+            set
+            {
+                ThrowIfReadOnly("NeoAnimationSegmentFrame.Ease");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Ease", NeoGeneratedTypesSupport.Value(value is null ? null : new[] { value.Value.OptionId() }));
+            }
+        }
+
         private NeoGenericBinding<T>? _valueGenericBinding;
 
         public virtual T Value
@@ -110,9 +132,11 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<int> Index = new("Index", static owner => ((NeoAnimationSegmentFrame<T>)owner).Index);
 
+            public static readonly NeoField<NeoEase?> Ease = new("Ease", static owner => ((NeoAnimationSegmentFrame<T>)owner).Ease);
+
             public static readonly NeoField<T> Value = new("Value", static owner => ((NeoAnimationSegmentFrame<T>)owner).Value);
 
-            internal static readonly NeoFieldSet __fields = new(Index, Value);
+            internal static readonly NeoFieldSet __fields = new(Index, Ease, Value);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

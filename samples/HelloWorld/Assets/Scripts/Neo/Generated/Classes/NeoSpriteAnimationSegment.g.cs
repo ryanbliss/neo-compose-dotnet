@@ -41,18 +41,19 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
-        public NeoSpriteAnimationSegment(int? Duration = null, IEnumerable<NeoAnimationSegmentFrame<Sprite?>>? Frames = null)
-            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Duration, Frames), false, NeoValueOwnership.Session)
+        public NeoSpriteAnimationSegment(int? Duration = null, NeoEase? Ease = null, IEnumerable<NeoAnimationSegmentFrame<Sprite?>>? Frames = null)
+            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Duration, Ease, Frames), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(int? Duration = null, IEnumerable<NeoAnimationSegmentFrame<Sprite?>>? Frames = null)
+        private static NeoMemberClassWritable CreateFactoryNode(int? Duration = null, NeoEase? Ease = null, IEnumerable<NeoAnimationSegmentFrame<Sprite?>>? Frames = null)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
                 "system_ffc766b3-f3ac-4c20-91cf-38ff7e8e88f3",
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Duration", "system_8a159870-36a4-40e4-98bf-15919410650a", Duration),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Ease", "system_8a9479d3-431f-4692-980a-3f21a3ec58bf", Ease),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Frames", "system_40658ad2-b4a5-4404-bb6d-ed778088a772", Frames)
             );
         }
@@ -117,9 +118,11 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<int> Duration = new("Duration", static owner => ((NeoSpriteAnimationSegment)owner).Duration);
 
+            public static readonly NeoField<NeoEase> Ease = new("Ease", static owner => ((NeoSpriteAnimationSegment)owner).Ease);
+
             public static readonly NeoField<NeoList<NeoAnimationSegmentFrame<Sprite?>>> Frames = new("Frames", static owner => ((NeoSpriteAnimationSegment)owner).Frames);
 
-            internal static readonly NeoFieldSet __fields = new(Duration, Frames);
+            internal static readonly NeoFieldSet __fields = new(Duration, Ease, Frames);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

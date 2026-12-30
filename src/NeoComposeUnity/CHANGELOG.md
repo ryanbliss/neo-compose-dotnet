@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.112.0] - 2026-12-29
+
+- Animate floats, vectors, colors and rotations between authored keys. Sprites and other discrete values hold. Unset segment keys inherit the segment ease.
+- Set `NeoAnimationClip<T>.PlaybackSpeed` to a positive multiplier to retime the whole clip tree without changing its authored `FPS`.
+- Child actions run once per crossed child frame. Faster children no longer skip actions and slower children no longer repeat them on parent ticks.
+
 ## [0.111.0] - 2026-12-29
 
 - World objects have a `Rotation`, a `Vector3` of Euler degrees that works like a transform's `localEulerAngles`. Positive Z turns an object counter-clockwise. An object turns around its `Position`, and its sprite, collider, sort point and children turn with it. Grid cells, footprints and placement tiles don't turn. Animation clips can change it like any other member.
