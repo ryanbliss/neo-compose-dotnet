@@ -337,10 +337,10 @@ namespace NeoCompose.Runtime
             stamped = false;
             if (scriptWriteBatch?.TryGetEntryParent(childId, out parentId) == true)
                 return parentId is not null;
-            if (TryGetValue(childId, out MemberValue? child) && !string.IsNullOrEmpty(child.containerId))
+            if (TryGetValue(childId, out MemberValue? child) && EffectiveContainer(child) is { Length: > 0 } containerId)
             {
                 stamped = true;
-                parentId = child.containerId!;
+                parentId = containerId;
                 return true;
             }
             if (TryGetValueOwnership(childId, out NeoValueOwnership ownership)

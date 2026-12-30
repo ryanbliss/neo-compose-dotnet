@@ -291,7 +291,7 @@ namespace NeoCompose.Runtime
                 // nearer than the one it resolves from, keeps it live.
                 if (value is ObjectMemberValue { IsRemoved: false } row
                     && row.classId == tracked.node.Id
-                    && row.containerId == tracked.containerId
+                    && EffectiveContainer(row) == tracked.containerId
                     && ownership <= tracked.ownership)
                     return;
                 MarkEffectRow(id);
@@ -676,7 +676,7 @@ namespace NeoCompose.Runtime
                 if (candidate.Tracked)
                 {
                     node = candidate;
-                    containerId = row.containerId;
+                    containerId = EffectiveContainer(row);
                 }
             }
             bool live = node is not null && IsEffectInstanceLive(ownership, id);

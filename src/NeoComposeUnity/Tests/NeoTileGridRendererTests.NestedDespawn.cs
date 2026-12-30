@@ -24,8 +24,7 @@ namespace NeoCompose.Tests
             }
         }
 
-        // Exercise the physical ownership path retained for pre-migration
-        // standalone entries. Public TrySet now binds to a cell address.
+        // Exercise physical ownership of standalone entries. Public TrySet binds to a cell address.
         private static void PlaceStandalone(NeoClient client, TestTileLayerLink link, Vector2Int cell, TestTile tile)
         {
             var list = link.WritableBackingNode.Get<NeoMemberListWritable>("Tiles");

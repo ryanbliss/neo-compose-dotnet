@@ -18,7 +18,7 @@ namespace NeoCompose.Runtime
                 return value.ValueOwnership;
             if (ActiveScriptContext?.allocationTracker.DetachedStore(id) is { } store
                 && TryGetWritableValue(store, id, out ObjectMemberValue? row)
-                && !row.IsRemoved && row.containerId is null && row.classId == value.classId)
+                && !row.IsRemoved && string.IsNullOrEmpty(row.containerId) && row.classId == value.classId)
                 return store;
             throw new InvalidOperationException("Spawn requires a writable object or an object just removed from a writable layer.");
         }
@@ -276,10 +276,12 @@ namespace NeoCompose.Runtime
                 id = source.id,
                 createdAt = source.createdAt,
                 tilePlacedAt = source.tilePlacedAt ?? source.updatedAt.EpochMilliseconds,
-                tileEdit = ownership == NeoValueOwnership.Save ? AuthoredTileLocation(source.id) ?? source.tileEdit : null,
                 updatedAt = NeoTimestamp.Now(),
                 classId = targetClassId,
-                containerId = source.containerId,
+                // An authored tile's conversion overrides its class, not membership.
+                // Only an independent placement owns a list entry in the save.
+                containerId = ownership == NeoValueOwnership.Save && source.containerId == authoredContainerByRow.GetValueOrDefault(source.id)
+                    ? null : source.containerId,
                 mapKey = source.mapKey,
                 sourceValueId = source.sourceValueId,
                 value = new Dictionary<string, string> { ["Cell"] = cellValueId },

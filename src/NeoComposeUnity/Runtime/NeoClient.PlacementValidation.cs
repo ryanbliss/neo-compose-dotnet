@@ -734,10 +734,10 @@ namespace NeoCompose.Runtime
                     if (TryValidateUnmovedObject(plan, candidate, previous, scratch.refreshes))
                         continue;
                 }
-                if (!string.IsNullOrEmpty(candidate?.containerId))
-                    pending.Enqueue(candidate!.containerId!);
-                if (!string.IsNullOrEmpty(previous?.containerId))
-                    pending.Enqueue(previous!.containerId!);
+                if (EffectiveContainer(candidate) is { Length: > 0 } container)
+                    pending.Enqueue(container);
+                if (EffectiveContainer(previous) is { Length: > 0 } priorContainer)
+                    pending.Enqueue(priorContainer);
                 parentList.Clear();
                 CollectPlacementParents(id, parentList);
                 for (int parentIndex = 0; parentIndex < parentList.Count; parentIndex++)

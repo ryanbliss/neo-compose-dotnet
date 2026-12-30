@@ -34,21 +34,11 @@ namespace NeoCompose.Runtime
                 PlacedAt?.Remove(key);
         }
         private HashSet<int>? writable;
+        [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
         internal struct Block
         {
             public int color;
-            [JsonIgnore] public int[]? pixels;
-            // Early builds of schema 49 wrote a JSON index array.
-            [JsonProperty("pixels")]
-            private int[]? LegacyPixels
-            {
-                set
-                {
-                    if (value is not { Length: Side * Side } || Array.Exists(value, i => i < 0))
-                        throw new JsonSerializationException("Invalid legacy tile block.");
-                    pixels = value;
-                }
-            }
+            internal int[]? pixels;
 
             // A partial block always has 256 entries. Its byte length therefore
             // encodes the index width without a header. A two-class field needs
@@ -364,88 +354,19 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private static Vector2Int? TileOrigin(IReadOnlyDictionary<string, MemberValue> rows, ObjectMemberValue row)
-        {
-            if (row.StoredFieldId("Cell", expand: false) is { } id && rows.TryGetValue(id, out var child)
-                && child is Vector2MemberValue { value: { } point } && point.x == (int)point.x && point.y == (int)point.y)
-                return new Vector2Int((int)point.x, (int)point.y);
-            return null;
-        }
-
-        internal NeoTileSaveLocation? AuthoredTileLocation(string id) =>
-            AuthoredTileLocation(data.values, data.values.GetValueOrDefault(id));
-
-        private NeoTileSaveLocation? AuthoredTileLocation(IReadOnlyDictionary<string, MemberValue> rows, MemberValue? value)
-        {
-            if (value is ObjectMemberValue { tileSize: null, containerId: { } list, classId: { } type } row &&
-                TileOrigin(rows, row) is { } cell && IsTileClass(type))
-                return new NeoTileSaveLocation(list, cell);
-            return null;
-        }
-
-        // A standalone tile may become the anchor of a rectangle, or disappear
-        // into a sibling's rectangle. In both cases only its local cell changed.
-        private NeoTileSaveLocation? SavedTileLocation(MemberValue item, IReadOnlyDictionary<string, MemberValue> authored)
-        {
-            authored.TryGetValue(item.id, out var current);
-            if (current is ObjectMemberValue { tileSize: null })
-            {
-                // A standalone placement still follows its id. Refresh its fallback
-                // address in case a later export compacts it after a move.
-                if (AuthoredTileLocation(authored, current) is { } updated)
-                {
-                    if (item is ObjectMemberValue converted)
-                        converted.tileEdit = updated;
-                    else if (item is NullMemberValue removed)
-                        removed.tileEdit = updated;
-                }
-                return null;
-            }
-            if (item is NullMemberValue { IsRemoved: true } removal)
-            {
-                if (removal.tileEdit != null)
-                    return removal.tileEdit;
-                if (current is ObjectMemberValue { containerId: { } owner } anchor && TileOrigin(authored, anchor) is { } origin)
-                    return new NeoTileSaveLocation(owner, origin);
-                // Markers from older saves carry only the id. The old export
-                // is the only way to distinguish retired tiles from other rows.
-                return current == null ? SaveOptions.ResolveLegacyTile?.Invoke(item.id) : null;
-            }
-            if (item is not ObjectMemberValue { containerId: { } list, classId: { } type } row)
-                return null;
-            if (row.tileEdit is { } previous)
-                return TileOrigin(saveData.values, row) is { } moved
-                    ? new NeoTileSaveLocation(list, moved) : previous;
-            if (row.StoredFieldId("Cell", expand: false) is not { } key ||
-                (current == null && saveData.values.ContainsKey(key)) || !TryGetClass(type, out _) || !IsTileClass(type))
-                return null; // Runtime placements own their vector and stay standalone.
-            if ((TileOrigin(saveData.values, row) ?? TileOrigin(authored, row)) is { } cell)
-                return new NeoTileSaveLocation(list, cell);
-            var location = SaveOptions.ResolveLegacyTile?.Invoke(item.id);
-            if (location == null || location.list != null && location.list != list)
-                throw new InvalidOperationException($"Cannot locate saved tile '{row.id}' in Tiles '{list}'. Supply NeoSaveOptions.ResolveLegacyTile from the previous export.");
-            return location;
-        }
-
+        // Authored rectangles can split or merge between exports. Edits belong
+        // to the local coordinates in the link, independent of the rectangle id.
         private bool RebaseTileEdits(string? partition, IReadOnlyDictionary<string, MemberValue> authored)
         {
-            HashSet<MemberValue>? stale = null;
+            HashSet<ObjectMemberValue>? stale = null;
             Dictionary<string, Dictionary<Vector2Int, (string type, double? stamp)>>? changes = null;
-            void Add(string list, Vector2Int cell, string type, double? stamp)
+            Vector2Int Origin(ObjectMemberValue row)
             {
-                changes ??= new();
-                if (!changes.TryGetValue(list, out var cells))
-                    changes[list] = cells = new();
-                if (cells.TryAdd(cell, (type, stamp)) || type.Length == 0)
-                    return;
-                // A tile may have moved into the space left by a removal.
-                // Keep the occupant regardless of save enumeration order.
-                if (cells[cell].type.Length != 0)
-                    throw new InvalidOperationException($"Conflicting saved tile edits at {cell} in Tiles '{list}'.");
-                cells[cell] = (type, stamp);
-            }
-            Vector2Int Origin(ObjectMemberValue row) => TileOrigin(authored, row) ??
+                if (row.StoredFieldId("Cell", expand: false) is { } id && authored.TryGetValue(id, out var child)
+                    && child is Vector2MemberValue { value: { } point } && point.x == (int)point.x && point.y == (int)point.y)
+                    return new Vector2Int((int)point.x, (int)point.y);
                 throw new InvalidOperationException($"Missing authored Cell for tile rectangle '{row.id}'.");
+            }
             static void CheckExtent(int[] size)
             {
                 if (size[0] <= 0 || size[1] <= 0 || (long)size[0] * size[1] > 65536)
@@ -454,39 +375,10 @@ namespace NeoCompose.Runtime
 
             foreach (var item in saveData.values.Values)
             {
-                if (item is not (ObjectMemberValue { containerId: not null } or NullMemberValue { IsRemoved: true }))
+                if (item is not ObjectMemberValue { containerId: { } list, tileSize: { Length: 2 } size, tileState: { Origin: { Length: 2 } p } } row)
                     continue;
-                if (partition == null)
-                {
-                    if (item.mapKey != null && !authored.ContainsKey(item.id) &&
-                        (item.containerId == null || !authored.ContainsKey(item.containerId)))
-                        continue;
-                }
-                else if (item.mapKey != partition && !(item.mapKey == null && item is NullMemberValue))
+                if (partition == null ? row.mapKey != null && !authored.ContainsKey(row.id) && !authored.ContainsKey(list) : row.mapKey != partition)
                     continue;
-
-                if (item is not ObjectMemberValue { tileSize: { } size } row)
-                {
-                    var address = SavedTileLocation(item, authored);
-                    if (address == null)
-                        continue;
-                    // Old removal markers may not have a map key. Leave them
-                    // pending until the corresponding list's partition arrives.
-                    if (item.mapKey == null && address.list != null && !authored.ContainsKey(address.list) &&
-                        (partition != null || data.valuePartitions.Keys.Any()))
-                        continue;
-                    if (address.list != null)
-                        Add(address.list, new Vector2Int(address.x, address.y), item.IsRemoved ? string.Empty : item.classId!, (item as ObjectMemberValue)?.tilePlacedAt);
-                    (stale ??= new()).Add(item);
-                    // A moved anchor's saved vector would translate its whole rectangle.
-                    if (item is ObjectMemberValue moved && moved.StoredFieldId("Cell") is { } id &&
-                        saveData.values.GetValueOrDefault(id) is Vector2MemberValue savedCell)
-                        stale.Add(savedCell);
-                    continue;
-                }
-                if (size.Length != 2 || row.tileState?.Origin is not { Length: 2 } p)
-                    continue;
-                var list = row.containerId!;
                 if (authored.GetValueOrDefault(row.id) is ObjectMemberValue { tileSize: { Length: 2 } next } current &&
                     current.containerId == list && current.classId == row.classId &&
                     size[0] == next[0] && size[1] == next[1] && Origin(current) == new Vector2Int(p[0], p[1]) &&
@@ -494,58 +386,60 @@ namespace NeoCompose.Runtime
                     continue;
                 (stale ??= new()).Add(row);
                 CheckExtent(size);
+                changes ??= new();
+                if (!changes.TryGetValue(list, out var edits))
+                    changes[list] = edits = new();
                 for (int y = 0; y < size[1]; y++)
                     for (int x = 0; x < size[0]; x++)
                     {
                         var type = row.tileState.Read(x, y, size[0]);
                         var stamp = row.tileState.Stamp(y * size[0] + x);
                         if (type != row.classId || stamp.HasValue)
-                            Add(list, new Vector2Int(p[0] + x, p[1] + y), type, stamp);
+                            edits.Add(new Vector2Int(p[0] + x, p[1] + y), (type, stamp));
                     }
             }
-            if (stale == null)
+            if (stale == null || changes == null)
                 return false;
             var replacements = new List<ObjectMemberValue>();
-            if (changes != null)
-                foreach (var item in authored.Values)
+            foreach (var item in authored.Values)
+            {
+                if (item is not ObjectMemberValue { tileSize: { Length: 2 } size, containerId: { } list } row ||
+                    !changes.TryGetValue(list, out var cells) || cells.Count == 0)
+                    continue;
+                var origin = Origin(row);
+                CheckExtent(size);
+                ObjectMemberValue? copy = null;
+                void Apply(int x, int y, (string type, double? stamp) edit)
                 {
-                    if (item is not ObjectMemberValue { tileSize: { Length: 2 } size, containerId: { } list } row ||
-                        !changes.TryGetValue(list, out var cells))
-                        continue;
-                    var origin = Origin(row);
-                    CheckExtent(size);
-                    ObjectMemberValue? copy = null;
-                    void Apply(int x, int y, (string type, double? stamp) edit)
+                    if (edit.type == row.classId && edit.stamp == null)
+                        return;
+                    if (copy == null)
                     {
-                        if (edit.type == row.classId && edit.stamp == null)
-                            return;
-                        if (copy == null)
-                        {
-                            copy = (ObjectMemberValue)CloneRowForWrite(row);
-                            var existing = saveData.values.GetValueOrDefault(row.id) as ObjectMemberValue;
-                            copy.tileState = existing?.tileState is { } state && !stale.Contains(existing)
-                                ? state.Copy() : NeoTileState.Create(size[0], size[1], row.classId!);
-                            copy.tileState.Origin = new[] { origin.x, origin.y };
-                            replacements.Add(copy);
-                        }
-                        copy.tileState!.Set(x, y, size[0], copy.tileState.Color(edit.type));
-                        copy.tileState.SetStamp(y * size[0] + x, edit.stamp);
+                        copy = (ObjectMemberValue)CloneRowForWrite(row);
+                        var existing = saveData.values.GetValueOrDefault(row.id) as ObjectMemberValue;
+                        copy.tileState = existing?.tileState is { } state && !stale.Contains(existing)
+                            ? state.Copy() : NeoTileState.Create(size[0], size[1], row.classId!);
+                        copy.tileState.Origin = new[] { origin.x, origin.y };
+                        replacements.Add(copy);
                     }
-                    if (cells.Count < size[0] * size[1])
-                    {
-                        foreach (var edit in cells)
-                        {
-                            var offset = edit.Key - origin;
-                            if ((uint)offset.x < (uint)size[0] && (uint)offset.y < (uint)size[1])
-                                Apply(offset.x, offset.y, edit.Value);
-                        }
-                    }
-                    else
-                        for (int y = 0; y < size[1]; y++)
-                            for (int x = 0; x < size[0]; x++)
-                                if (cells.TryGetValue(origin + new Vector2Int(x, y), out var edit))
-                                    Apply(x, y, edit);
+                    copy.tileState!.Set(x, y, size[0], copy.tileState.Color(edit.type));
+                    copy.tileState.SetStamp(y * size[0] + x, edit.stamp);
                 }
+                if (cells.Count < size[0] * size[1])
+                {
+                    foreach (var edit in cells)
+                    {
+                        var offset = edit.Key - origin;
+                        if ((uint)offset.x < (uint)size[0] && (uint)offset.y < (uint)size[1])
+                            Apply(offset.x, offset.y, edit.Value);
+                    }
+                }
+                else
+                    for (int y = 0; y < size[1]; y++)
+                        for (int x = 0; x < size[0]; x++)
+                            if (cells.TryGetValue(origin + new Vector2Int(x, y), out var edit))
+                                Apply(x, y, edit);
+            }
             // Known locations outside the new layout were deleted by the author.
             foreach (var old in stale)
             {

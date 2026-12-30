@@ -525,8 +525,6 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("Cannot write immutable asset data.");
             Client.ThrowIfUserWrite(ownership);
             Client.CheckDelegateRow(ownership, row);
-            if (ownership == NeoValueOwnership.Save && row is NullMemberValue { IsRemoved: true } removal)
-                removal.tileEdit ??= Client.AuthoredTileLocation(row.id);
             if (Client.SetRemovals is not null)
                 ObserveSetRemoval(row.id);
             Client.ThrowIfDepartedWrite(row.id);
@@ -1876,7 +1874,7 @@ namespace NeoCompose.Runtime
                         if (pair.Value is { IsRemoved: false } next
                             && TryGetCommittedValue(pair.Key.ownership, pair.Key.id, out MemberValue? previous)
                             && !previous.IsRemoved
-                            && previous.containerId == next.containerId)
+                            && EffectiveContainer(previous) == EffectiveContainer(next))
                             sameMembership.Add(pair.Key);
                         else
                         {

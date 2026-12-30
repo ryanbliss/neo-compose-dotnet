@@ -567,7 +567,7 @@ namespace NeoCompose.Runtime.NeoScript
                     if (client.RetireLater(entry.Key, store, member, tombstone))
                         continue;
                     removal ??= new NeoWritePlan(client);
-                    if (removal.Resolve(store, entry.Key) is { containerId: null }
+                    if (removal.Resolve(store, entry.Key) is { containerId: null or MemberValue.NoContainer }
                         && !client.TryFindOwnedParent(store, entry.Key, out _))
                         client.StageOwnedRemoval(removal, store, entry.Key, member, tombstone);
                 }
