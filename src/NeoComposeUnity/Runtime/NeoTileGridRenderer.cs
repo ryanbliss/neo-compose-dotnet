@@ -2288,7 +2288,10 @@ namespace NeoCompose.Runtime
                 }
             }
 
-            unityGrid.cellSize = new Vector3(cellSize, cellSize, 0f);
+            // Every write rebuilds the tilemap colliders. Vector3's == ignores small changes.
+            var size = new Vector3(cellSize, cellSize, 0f);
+            if (!unityGrid.cellSize.Equals(size))
+                unityGrid.cellSize = size;
             return unityGrid;
         }
 

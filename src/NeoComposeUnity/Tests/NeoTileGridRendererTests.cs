@@ -2495,6 +2495,35 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void UnityGridWritesItsCellSizeOnlyWhenItDiffers()
+        {
+            var go = new GameObject("Grid cell size");
+            try
+            {
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                renderer.CellSize = 2f;
+                var grid = renderer.UnityGrid;
+                Assert.IsTrue(grid.cellSize.Equals(new Vector3(2f, 2f, 0f)));
+
+                var writes = UnityEditor.EditorUtility.GetDirtyCount(grid);
+                Assert.AreSame(grid, renderer.UnityGrid);
+                Assert.AreEqual(writes, UnityEditor.EditorUtility.GetDirtyCount(grid));
+
+                // Vector3's == treats these two sizes as equal.
+                renderer.CellSize = 2.000001f;
+                Assert.IsTrue(renderer.UnityGrid.cellSize.Equals(new Vector3(2.000001f, 2.000001f, 0f)));
+                Assert.Greater(UnityEditor.EditorUtility.GetDirtyCount(grid), writes);
+
+                grid.cellSize = Vector3.one;
+                Assert.IsTrue(renderer.UnityGrid.cellSize.Equals(new Vector3(2.000001f, 2.000001f, 0f)));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void LiveEditOrderMapSharesOffsetLayerCullingWithSpriteOverhang()
         {
             var data = HalfOffsetProject();
