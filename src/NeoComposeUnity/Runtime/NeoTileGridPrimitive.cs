@@ -1087,6 +1087,12 @@ namespace NeoCompose.Runtime
                 this.writableFactories);
         }
 
+        internal NeoTileGridPrimitive ForTileLifecycle(NeoValueOwnership store) =>
+            this is NeoTileGridPrimitive writable && writable.WriteOwnership == store ? writable :
+            store == NeoValueOwnership.Session
+                ? NeoTileGridPrimitive.ResolveForSession(client, GridValueId, readOnlyFactories, writableFactories, classIdsByType)
+                : NeoTileGridPrimitive.ResolveForSave(client, GridValueId, readOnlyFactories, writableFactories, classIdsByType);
+
         public void RegisterScriptContent(INeoTileGridContent content) => client.ScriptGridQueries.RegisterContent(content, GridValueId);
 
         public string GridValueId

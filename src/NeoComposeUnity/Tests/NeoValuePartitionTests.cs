@@ -26,6 +26,49 @@ namespace NeoCompose.Tests
     /// </summary>
     public partial class NeoValuePartitionTests
     {
+        [Test]
+        public void CompactWorldRowsRetainIdentityOrderAndPhysicalCells()
+        {
+            const string json = @"{
+                ""p"": [""tile"",""dirt"",""tiles"",""c"",1,2],
+                ""c"": [""xy"",-10,20,3,4],
+                ""other"": {""id"":""other"",""value"":42,""createdAt"":5,""updatedAt"":6}
+            }";
+            var files = new Dictionary<string, string> { [WorldPartitionKey] = "town" };
+            var partitions = new NeoValuePartitions(files, _ => json);
+            Assert.IsFalse(partitions.TryGetLoaded(WorldPartitionKey, out _));
+            var loaded = partitions.Load(WorldPartitionKey);
+            var rows = loaded.Rows;
+            CollectionAssert.AreEqual(new[] { "p", "c", "other" }, rows.Keys);
+            var placement = (ObjectMemberValue)rows["p"];
+            Assert.AreEqual("p", placement.id);
+            Assert.AreEqual("tiles", placement.containerId);
+            Assert.AreEqual("dirt", placement.classId);
+            Assert.AreEqual("c", placement.value!["Cell"]);
+            Assert.AreEqual(new NeoTimestamp(1), placement.createdAt);
+            Assert.AreEqual(new NeoTimestamp(2), placement.updatedAt);
+            var cell = (Vector2MemberValue)rows["c"];
+            Assert.AreEqual("c", cell.id);
+            Assert.AreEqual(new NeoTimestamp(3), cell.createdAt);
+            Assert.AreEqual(new NeoTimestamp(4), cell.updatedAt);
+            Assert.AreEqual(-10, cell.value!.x);
+            Assert.AreEqual(20, cell.value.y);
+            Assert.IsTrue(rows.Values.All(row => row.mapKey == WorldPartitionKey));
+            Assert.AreSame(loaded, partitions.Load(WorldPartitionKey));
+        }
+
+        [TestCase("world:g", "['xy',1.5,0,1,2]")]
+        [TestCase("world:g", "['xy',2147483648,0,1,2]")]
+        [TestCase("world:g", "['tile','class','container',null,1,2]")]
+        [TestCase("world:g", "['tile','class','container','child',1,2,3]")]
+        [TestCase("other", "['xy',1,0,1,2]")]
+        public void InvalidCompactRowsFailClosed(string key, string tuple)
+        {
+            var partitions = new NeoValuePartitions(new Dictionary<string, string> { [key] = "file" }, _ => "{'id':" + tuple + "}");
+            Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() => partitions.Load(key));
+            Assert.IsFalse(partitions.TryGetLoaded(key, out _));
+        }
+
         private const string GridClassId = "grid-class";
         private const string TileClassId = "tile-class";
         private const string TileLayerBaseClassId = "tile-layer-base-class";

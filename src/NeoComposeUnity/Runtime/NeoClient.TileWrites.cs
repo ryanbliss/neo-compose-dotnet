@@ -53,6 +53,73 @@ namespace NeoCompose.Runtime
 
         internal void ConvertTile(NeoValueOwnership ownership, string valueId, string targetClassId)
         {
+            var plan = new NeoWritePlan(this);
+            if (StageTileConversion(plan, ownership, valueId, targetClassId))
+                plan.Commit();
+        }
+
+        internal int ConvertTiles(NeoValueOwnership ownership, IEnumerable<string> winners,
+            string from, string to, string layerId, NeoReadOnlyTileGridPrimitive grid)
+        {
+            if (!IsTileClass(from) || !TryGetClass(to, out NeoSchemaClass? target) || !IsTileClass(to)
+                || target.IsAbstract || target.genericParams is { Count: > 0 })
+                throw new ArgumentException("ConvertAll requires a tile type and a concrete, non-generic tile target.");
+            if (target.requiredConstructorId is string constructorId &&
+                (!TryGetConstructor(constructorId, out var constructor) ||
+                 Array.Exists(constructor.argumentTypes, parameter => parameter.defaultValue is null)))
+                throw new ArgumentException("ConvertAll requires a target without required constructor arguments.");
+            foreach (var (entry, member) in NeoGeneratedTypesSupport.ResolveRuntimeClassPlan(this, to).stored)
+                if (entry.schemaKey != "Cell" && NeoGeneratedTypesSupport.RequiresRuntimeConstructorArgument(member))
+                    throw new ArgumentException($"ConvertAll cannot supply required member '{entry.schemaKey}'.");
+            if (ResolveValueRow(grid.GridValueId) is not ObjectMemberValue gridRow
+                || NeoGeneratedTypesSupport.ResolveClassValueClassId(this, grid.GridValueId, gridRow) is not string gridClassId
+                || !InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldGridTileImport, gridClassId, to)
+                || !InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldTileCompatibleLayer, to, layerId))
+                throw new ArgumentException("ConvertAll target must be imported by the grid and compatible with the layer.");
+
+            // Finish walking the live lookup before committing or invoking user callbacks.
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var plan = new NeoWritePlan(this);
+            var callbacks = grid.LookupCache.Lifecycle is null ? null : new List<string>();
+            int count = 0;
+            foreach (string id in winners)
+            {
+                if (!seen.Add(id) || !Matches(id))
+                    continue;
+                if (callbacks != null)
+                    callbacks.Add(id);
+                else if (StageTileConversion(plan, ownership, id, to))
+                    count++;
+            }
+            if (callbacks != null)
+            {
+                var writable = grid.ForTileLifecycle(ownership);
+                var allowed = new[] { to };
+                foreach (string id in callbacks)
+                {
+                    if (!Matches(id))
+                        continue;
+                    // A carried tile's grid instance ID can differ from its placement row ID.
+                    var record = writable.LookupCache.TileRecord(layerId, id);
+                    if (record is null)
+                        continue;
+                    var outcome = writable.TryConvertClass(new NeoTileInstanceId(record.InstanceId), to, allowed);
+                    if (!outcome.Ok)
+                        throw new InvalidOperationException(outcome.Message);
+                    count++;
+                }
+            }
+            else if (count != 0)
+                plan.Commit();
+            return count;
+
+            bool Matches(string id) =>
+                TryGetWritableShadowSource(ownership, id, out ObjectMemberValue? row)
+                && row.classId != to && ClassExtendsClass(row.classId, from);
+        }
+
+        private bool StageTileConversion(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, string targetClassId)
+        {
             if (IsReplayingVirtualInstance)
                 throw new InvalidOperationException("Stored constructor replay cannot convert a placed tile.");
             if (ownership == NeoValueOwnership.Asset)
@@ -70,7 +137,7 @@ namespace NeoCompose.Runtime
             if (target.genericParams is { Count: > 0 })
                 throw new ArgumentException($"Tile conversion target '{target.name}' has unbound generic parameters.", nameof(targetClassId));
             if (source.classId == targetClassId)
-                return;
+                return false;
             MemberValue? effectiveCell = ResolveClassChildRow(source, "Cell", ownership);
             bool hasInstanceCell = effectiveCell is not null;
             if (effectiveCell is null)
@@ -117,10 +184,10 @@ namespace NeoCompose.Runtime
                 sourceValueId = source.sourceValueId,
                 value = new Dictionary<string, string> { ["Cell"] = cellValueId },
             };
-            if (keepPhysicalCell)
-                SetWritableValue(ownership, converted);
-            else
-                SetWritableValues(ownership, new MemberValue[] { cell, converted });
+            if (!keepPhysicalCell)
+                plan.Set(ownership, cell);
+            plan.Set(ownership, converted);
+            return true;
         }
 
         private bool IsTileClass(string classId)

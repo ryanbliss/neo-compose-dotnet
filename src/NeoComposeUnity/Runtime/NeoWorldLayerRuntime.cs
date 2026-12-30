@@ -14,6 +14,8 @@ namespace NeoCompose.Runtime
     {
         private static readonly Dictionary<string, (bool tile, bool link, string operation)> Methods = new()
         {
+            ["system_b29e46b0-e951-400b-abc5-1070b4295d1c"] = (true, false, "ConvertAll"),
+            ["system_28c5ce21-be25-4de6-8243-0cf7d86e62cb"] = (true, false, "ConvertAllPattern"),
             ["system_e1453818-2e4d-5ec3-b7ee-a2994507e539"] = (true, false, "TrySet"),
             ["system_4087fd9c-ceb1-5616-8779-6c4d7f379bfc"] = (true, false, "GetCount"),
             ["system_7afcfb2d-dccb-5398-b431-865c1457eaba"] = (true, false, "Contains"),
@@ -158,6 +160,10 @@ namespace NeoCompose.Runtime
             {
                 return Place(scope, method.tile, args[0], args[1], ctx, caller, site);
             }
+            if (op == "ConvertAll")
+                return (long)scope.ConvertAll(types!);
+            if (op == "ConvertAllPattern")
+                return (long)scope.ConvertPattern(args[0], Cell(args[1]), types!);
             if (op == "GetCount")
                 result = (long)scope.GetCount();
             else if (op is "Contains" or "IndexOf" or "Remove")
@@ -205,11 +211,13 @@ namespace NeoCompose.Runtime
 
         private readonly NSGetterEvaluator.Context? context;
         private readonly NeoValueOwnership ownership;
+        private readonly bool readOnlyLayer;
         private NSGetterEvaluator.Context Context => context ?? client.CreateGetterContext(ownership);
 
         internal NeoLayerQuery(NeoClient client, object? receiver, bool tile, bool directLink, NSGetterEvaluator.Context? ctx)
         {
             this.client = client;
+            readOnlyLayer = receiver is NeoGeneratedTileLayerValue { IsReadOnly: true };
             context = ctx;
             ownership = (receiver as NeoGeneratedClassValue)?.StorageOwnership ?? NeoValueOwnership.Asset;
             link = null;
@@ -334,6 +342,29 @@ namespace NeoCompose.Runtime
         public object? FirstById(string id, TypeInfo[] types) => FirstById(id, types[0]);
         public object AllAt(Vector2Int cell, TypeInfo[] types) => AllAt(cell, types[0]);
         public object InPattern(INeoCellPattern pattern, Vector2Int cell, TypeInfo[] types) => InPattern(pattern, cell, types[0]);
+
+        public int ConvertAll(TypeInfo[] types) => ConvertTiles(All(), types);
+        public int ConvertAll(INeoCellPattern pattern, Vector2Int cell, TypeInfo[] types) =>
+            ConvertPattern(pattern, cell, types);
+
+        internal int ConvertPattern(object? pattern, Vector2Int cell, TypeInfo[] types) =>
+            ConvertTiles(Pattern(cell, pattern is NeoGeneratedCellPatternValue view
+                ? view.Offsets : NeoCellPatternOffsets.Read(pattern, Context)), types);
+
+        private int ConvertTiles(IEnumerable<string> winners, TypeInfo[] types)
+        {
+            if (!tile || link != null || Grid is null || readOnlyLayer ||
+                (context is null && Grid is not NeoTileGridPrimitive))
+                throw new InvalidOperationException("ConvertAll requires a writable tile layer.");
+            if (types is not { Length: 2 } || types[0] is not ClassTypeInfo { classId: { } from }
+                || types[1] is not ClassTypeInfo { classId: { } to })
+                throw new ArgumentException("ConvertAll requires two tile classes.");
+            var store = context?.valueOwnership == NeoValueOwnership.Session
+                ? NeoValueOwnership.Session : NeoValueOwnership.Save;
+            if ((context is null || context.valueOwnership == NeoValueOwnership.Asset) && Grid is NeoTileGridPrimitive mutable)
+                store = mutable.WriteOwnership;
+            return client.ConvertTiles(store, winners, from, to, LayerId, Grid);
+        }
 
         internal object? FirstAt(Vector2Int cell, TypeInfo element) => First(At(cell), element);
         internal object? FirstById(string? id, TypeInfo element) => First(ById(id), element);

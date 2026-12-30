@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -111,7 +112,22 @@ namespace NeoCompose.Runtime.Json
                     $"Value partition '{mapKey}' file '{file}' is empty. {NeoProjectExportContract.RegenerateAction}");
             // P76 §5: a partition's rows expand on their way in, as main's do.
             JObject logical = NeoPackedValue.Expand(physical, $"value partition '{mapKey}'");
-            Dictionary<string, MemberValue> rows = logical.ToObject<Dictionary<string, MemberValue>>(NeoInterningJsonReader.ProjectSerializer)!;
+            var serializer = NeoInterningJsonReader.ProjectSerializer;
+            Dictionary<string, MemberValue> rows;
+            if (!logical.Properties().Any(entry => entry.Value is JArray))
+                rows = logical.ToObject<Dictionary<string, MemberValue>>(serializer)!;
+            else
+            {
+                rows = new Dictionary<string, MemberValue>(logical.Count, StringComparer.Ordinal);
+                foreach (JProperty entry in logical.Properties())
+                {
+                    MemberValue row = entry.Value is JArray compact
+                        ? ReadWorldRow(mapKey, entry.Name, compact)
+                        : entry.Value.ToObject<MemberValue>(serializer)
+                            ?? throw new JsonSerializationException($"Partition '{mapKey}' has an empty row '{entry.Name}'.");
+                    rows.Add(entry.Name, row);
+                }
+            }
             foreach (var pair in rows)
             {
                 MemberValue row = pair.Value;
@@ -131,6 +147,41 @@ namespace NeoCompose.Runtime.Json
             }
 
             return new NeoLoadedValuePartition(rows);
+        }
+
+        // Keep dictionary order and both row IDs. The grid, saves and change
+        // listeners see the same typed rows as a fully spelled out export.
+        private static MemberValue ReadWorldRow(string mapKey, string id, JArray fields)
+        {
+            JsonSerializationException Invalid() => new($"Invalid compact world row '{id}' in '{mapKey}'. {NeoProjectExportContract.RegenerateAction}");
+            if (!mapKey.StartsWith("world:", StringComparison.Ordinal))
+                throw Invalid();
+            string Text(int index) => fields[index].Type == JTokenType.String && fields[index].Value<string>() is { Length: > 0 } text
+                ? text : throw Invalid();
+            int Coordinate(int index) => fields[index].Type == JTokenType.Integer && fields[index].Value<long>() is >= int.MinValue and <= int.MaxValue
+                ? fields[index].Value<int>() : throw Invalid();
+            NeoTimestamp Stamp(int index) => fields[index].Type is JTokenType.Integer or JTokenType.Float
+                ? new NeoTimestamp(fields[index].Value<double>()) : throw Invalid();
+
+            if (fields.Count == 6 && Text(0) == "tile")
+                return new ObjectMemberValue
+                {
+                    id = id,
+                    classId = Text(1),
+                    containerId = Text(2),
+                    value = new Dictionary<string, string> { ["Cell"] = Text(3) },
+                    createdAt = Stamp(4),
+                    updatedAt = Stamp(5),
+                };
+            if (fields.Count == 5 && Text(0) == "xy")
+                return new Vector2MemberValue
+                {
+                    id = id,
+                    value = new NeoVector2Value { x = Coordinate(1), y = Coordinate(2) },
+                    createdAt = Stamp(3),
+                    updatedAt = Stamp(4),
+                };
+            throw Invalid();
         }
 
         internal static NeoValuePartitions FromIndex(JToken? index, Func<string, string> readPartitionJson)
