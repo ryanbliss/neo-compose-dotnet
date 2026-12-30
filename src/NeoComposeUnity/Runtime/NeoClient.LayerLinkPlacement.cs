@@ -149,7 +149,10 @@ namespace NeoCompose.Runtime
                                 if (entryIdForRange != range.Id(cell))
                                     StageOwnedRemoval(write, transfer.store, entryIdForRange, collection.EntryMember);
                                 AttachTileAfterCommit(write, entry, collection, transfer.store, store.Value, range, cell, aliasContext);
-                                ValidatePlacementCandidate(write);
+                                if (owner.Lifecycle != null || preparedPlan != null)
+                                    ValidatePlacementCandidate(write);
+                                else
+                                    PreparePointRecolor(write, store.Value, range, cell, entry.ClassId!, entryIdForRange);
                                 if (owner.Lifecycle != null)
                                     owner.BeforeLinkPlacement(linkId, layerId, cell, entry.RequireView(), true);
                                 if (preparedPlan == null)

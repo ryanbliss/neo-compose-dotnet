@@ -5,8 +5,43 @@
 
 namespace NeoCompose.Runtime
 {
+    /// <summary>The authored address of a single tile before rectangle compaction.</summary>
+    [Newtonsoft.Json.JsonObject(Newtonsoft.Json.MemberSerialization.OptIn)]
+    public sealed class NeoTileSaveLocation
+    {
+        [Newtonsoft.Json.JsonProperty] internal readonly string? list;
+        [Newtonsoft.Json.JsonProperty] internal readonly int x;
+        [Newtonsoft.Json.JsonProperty] internal readonly int y;
+
+        [Newtonsoft.Json.JsonConstructor]
+        private NeoTileSaveLocation(string? list, int x, int y)
+        {
+            this.list = list;
+            this.x = x;
+            this.y = y;
+        }
+
+        public NeoTileSaveLocation(string tilesListId, UnityEngine.Vector2Int localCell)
+            : this(tilesListId ?? throw new System.ArgumentNullException(nameof(tilesListId)), localCell.x, localCell.y)
+        {
+        }
+
+        /// <summary>The previous export identifies this tile as deliberately deleted.</summary>
+        public static NeoTileSaveLocation Deleted { get; } = new(null, 0, 0);
+    }
+
     public sealed class NeoSaveOptions
     {
+        /// <summary>
+        /// Look up a retired placement id in the previous export. Return its Tiles list and
+        /// link-local Cell, NeoTileSaveLocation.Deleted for a known deletion, or null if unknown.
+        /// Old removal markers have no type, so ignore unknown ids, including non-tile removals.
+        /// </summary>
+        public System.Func<string, NeoTileSaveLocation?>? ResolveLegacyTile
+        {
+            get; set;
+        }
+
         /// <summary>Soft budget for replay and initial scripts, checked between operations.</summary>
         public double MaxInitializationMillisecondsPerFrame { get; set; } = 8;
 

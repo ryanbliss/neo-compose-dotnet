@@ -1009,7 +1009,7 @@ namespace NeoCompose.Runtime
             loadedExistingSave = LoadSaveDataOrDefault(loadedSave);
             sessionData = BuildDefaultSessionData();
             if (loadedExistingSave)
-                RebaseTileEdits(null);
+                RebaseTileEdits(null, data.values);
             BuildMembershipIndex();
             // P127 §5.3: the walk collects the Lookup rows whose targets the
             // generic static check reads.
@@ -1263,6 +1263,9 @@ namespace NeoCompose.Runtime
                     continue;
                 node.subscribers = null;
                 node.retainedRoot = null;
+                // Shared project values can still reference this node after the save closes.
+                if (node.unwrapMemo != null)
+                    NeoScript.NSGetterEvaluator.UnwrapMemo.Release(node);
             }
             writableValueSubscriptions.Clear();
             OnStaticBindingChanged = null;
@@ -8978,6 +8981,8 @@ namespace NeoCompose.Runtime
                 }
             }
 
+            // Refuse an unrecoverable legacy edit before installing any of the partition.
+            bool rebased = RebaseTileEdits(mapKey, rows);
             authoredValueInferenceIndex = null;
             authoredClassOwnedRoots = null;
             InvalidateGetterMemo();
@@ -9003,7 +9008,7 @@ namespace NeoCompose.Runtime
                 }
             }
             loadedPartitionRowIds[mapKey] = partition.RowIds;
-            if (RebaseTileEdits(mapKey))
+            if (rebased)
                 RebuildStoreMembership(NeoValueOwnership.Save);
             data.valuesEpoch++;
             foreach (MemberValue row in rows.Values)

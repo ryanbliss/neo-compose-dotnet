@@ -54,12 +54,12 @@ namespace NeoCompose.Runtime
         internal void ConvertTile(NeoValueOwnership ownership, string valueId, string targetClassId)
         {
             var plan = new NeoWritePlan(this);
-            if (StageTileConversion(plan, ownership, valueId, targetClassId))
+            if (StageTileConversion(plan, ownership, valueId, targetClassId, single: true))
                 plan.Commit();
         }
 
         internal int ConvertTiles(NeoValueOwnership ownership, IEnumerable<string> winners,
-            string from, string to, string layerId, NeoReadOnlyTileGridPrimitive grid, bool whole = false, UnityEngine.Vector2Int center = default, UnityEngine.Vector2Int[]? offsets = null)
+            string from, string to, string layerId, NeoReadOnlyTileGridPrimitive grid, bool whole = false, UnityEngine.Vector2Int center = default, UnityEngine.Vector2Int[]? offsets = null, string? sourceLinkId = null)
         {
             if (!IsTileClass(from))
                 throw new ArgumentException($"ConvertAll source '{from}' is not a NeoTile class.", nameof(from));
@@ -88,11 +88,12 @@ namespace NeoCompose.Runtime
             var callbacks = grid.LookupCache.Lifecycle is null ? null : new List<string>();
             int count = 0;
             if ((whole || offsets != null) && callbacks == null && grid.LookupCache.TileRanges(layerId) is { UniqueRows: true } ranges && ownership != NeoValueOwnership.Asset)
-                return RecolorTiles(plan, ownership, grid, layerId, ranges, from, to, center, offsets);
+                return RecolorTiles(plan, ownership, grid, layerId, ranges, from, to, center, offsets, sourceLinkId);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string id in winners)
             {
-                if (!seen.Add(id) || !Matches(id))
+                if (!seen.Add(id) || !Matches(id) || grid.LookupCache.TileRecord(layerId, id) is not { } candidate ||
+                    !CanConvertPlacement(candidate, ownership, sourceLinkId))
                     continue;
                 if (callbacks != null)
                     callbacks.Add(id);
@@ -105,7 +106,7 @@ namespace NeoCompose.Runtime
                 foreach (string id in callbacks)
                 {
                     var record = writable.LookupCache.TileRecord(layerId, id);
-                    if (record is null || !Matches(id))
+                    if (record is null || !Matches(id) || !CanConvertPlacement(record, ownership, sourceLinkId))
                         continue;
                     try
                     {
@@ -125,10 +126,41 @@ namespace NeoCompose.Runtime
                 plan.Commit();
             return count;
 
-            bool Matches(string id) =>
-                TryTileAddress(id, out var location) ? location.range.TypeAt(location.cell) != to && ClassExtendsClass(location.range.TypeAt(location.cell), from) :
-                TryGetWritableShadowSource(ownership, id, out ObjectMemberValue? row)
-                && row.classId != to && ClassExtendsClass(row.classId, from);
+            bool Matches(string id)
+            {
+                string? type;
+                if (TryTileAddress(id, out var location))
+                {
+                    var range = location.range;
+                    var p = location.cell - range.Anchor.Cell;
+                    type = WritableTileSource(ownership, range)?.Read(p.x, p.y, range.Width);
+                }
+                else
+                    type = TryGetWritableShadowSource(ownership, id, out ObjectMemberValue? row) ? row.classId : null;
+                return type is { Length: > 0 } && CanConvertTileClass(type, from, to, ownership);
+            }
+        }
+
+        // Resolve visibility before testing the write. An immutable winner must
+        // never expose a writable tile underneath it to a layer-wide conversion.
+        private bool CanConvertPlacement(NeoTilePlacementRecord record, NeoValueOwnership store, string? linkId)
+        {
+            if (linkId != null && record.SourceTileLayerLinkId != linkId)
+                return false;
+            var owner = record.Ownership;
+            if (owner == null && ResolveValueRow(record.SourceTileLayerLinkId) is ObjectMemberValue { classId: { } type }
+                && TryResolveSchemaClassAllowedOwnership(type, out var declared))
+                owner = declared;
+            return CanWriteTileStore(owner, store);
+        }
+
+        private static bool CanWriteTileStore(NeoValueOwnership? owner, NeoValueOwnership store) =>
+            owner is null or NeoValueOwnership.Save || (owner == NeoValueOwnership.Session && store == NeoValueOwnership.Session);
+
+        private bool CanConvertTileClass(string type, string from, string to, NeoValueOwnership store)
+        {
+            return type != to && ClassChainContains(type, from) &&
+                (!TryResolveSchemaClassAllowedOwnership(type, out var owner) || CanWriteTileStore(owner, store));
         }
 
         private NeoSchemaClass RequireTileConversionTarget(string targetClassId)
@@ -144,7 +176,42 @@ namespace NeoCompose.Runtime
             return target;
         }
 
-        private bool StageTileConversion(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, string targetClassId)
+        // A class change on one indexed cell preserves the placement graph. Use the
+        // same validated delta as ConvertAll when there is a single, current route.
+        private void PreparePointRecolor(NeoWritePlan plan, NeoValueOwnership ownership, NeoTileRange range,
+            UnityEngine.Vector2Int cell, string targetClassId, string? consumed = null)
+        {
+            string id = range.Row.id;
+            // A constructed TrySet can also consume the temporary Session tile.
+            // Other writes, including shadowed cells, need the full placement check.
+            if (plan.Rows.Count != 1 && (plan.Rows.Count != 2 || consumed == null ||
+                !plan.Rows.TryGetValue((NeoValueOwnership.Session, consumed), out var removed) ||
+                removed != null || HasGridInput(consumed) || IsSharedValue(consumed)))
+                return;
+            if (ReadersOf(id) is not { Next: null, Layers: 1 } input ||
+                input.Grid.Primitive.CachedPlacementGraph?.Nodes.GetValueOrDefault(range.Anchor.SourceTileLayerLinkId)?.Link
+                    is not { IsTileLink: true } link ||
+                input.Grid.TileRanges(link.LayerId) is not { UniqueRows: true } index ||
+                !ReferenceEquals(index.ById.GetValueOrDefault(id), range) ||
+                range.TypeAt(cell) is not { Length: > 0 } prior || prior == targetClassId ||
+                !plan.Rows.TryGetValue((ownership, id), out var staged) ||
+                staged is not ObjectMemberValue { tileState: not null } next)
+                return;
+            string gridId = input.Grid.Primitive.GridValueId;
+            if (ResolveValueRow(gridId) is not ObjectMemberValue grid ||
+                NeoGeneratedTypesSupport.ResolveClassValueClassId(this, gridId, grid) is not string gridClass)
+                return;
+            ValidateLayerClass(targetClassId, link.LayerId, gridClass, true);
+            plan.Recolor = new NeoTileRecolor(gridId, link.LayerId)
+            {
+                Version = plan.Version,
+                ConsumedTile = plan.Rows.Count == 2 ? consumed : null,
+                Cells = { cell },
+                Rows = { { id, next } },
+            };
+        }
+
+        private bool StageTileConversion(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, string targetClassId, bool single = false)
         {
             if (IsReplayingVirtualInstance)
                 throw new InvalidOperationException("Stored constructor replay cannot convert a placed tile.");
@@ -153,7 +220,14 @@ namespace NeoCompose.Runtime
             if (TryTileAddress(valueId, out var address))
             {
                 RequireTileConversionTarget(targetClassId);
-                return WritableTileSource(ownership, address.range) is { } writable && writable.Read(address.cell.x - address.range.Anchor.Cell.x, address.cell.y - address.range.Anchor.Cell.y, address.range.Width) != targetClassId && StageTileCell(plan, ownership, valueId, targetClassId);
+                var (range, point) = address;
+                var local = point - range.Anchor.Cell;
+                if (WritableTileSource(ownership, range) is not { } writable || writable.Read(local.x, local.y, range.Width) == targetClassId)
+                    return false;
+                StageTileCell(plan, ownership, range, point, targetClassId);
+                if (single)
+                    PreparePointRecolor(plan, ownership, range, point, targetClassId);
+                return true;
             }
             if (!TryGetWritableShadowSource(ownership, valueId, out ObjectMemberValue? source))
                 throw new InvalidOperationException($"Tile conversion receiver '{valueId}' has no class row.");
@@ -201,6 +275,8 @@ namespace NeoCompose.Runtime
             {
                 id = source.id,
                 createdAt = source.createdAt,
+                tilePlacedAt = source.tilePlacedAt ?? source.updatedAt.EpochMilliseconds,
+                tileEdit = ownership == NeoValueOwnership.Save ? AuthoredTileLocation(source.id) ?? source.tileEdit : null,
                 updatedAt = NeoTimestamp.Now(),
                 classId = targetClassId,
                 containerId = source.containerId,

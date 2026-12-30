@@ -23605,6 +23605,58 @@
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
         },
+        "system_d420d2b5-74c7-4642-970d-eb04d0e896d0": {
+            "id": "system_d420d2b5-74c7-4642-970d-eb04d0e896d0",
+            "name": "ConvertAll",
+            "kind": 13,
+            "modifier": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "dispatch": 0,
+            "returnTypeInfo": {
+                "type": 2,
+                "required": true
+            },
+            "argumentTypes": [
+                {
+                    "name": "pattern",
+                    "type": 7,
+                    "required": true,
+                    "classId": "system_fb9c4080-0148-530e-b9c0-8cd1c17ff8e7"
+                },
+                {
+                    "name": "cell",
+                    "type": 15,
+                    "required": true
+                }
+            ],
+            "genericParams": [
+                {
+                    "name": "TFrom",
+                    "constraints": [
+                        {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
+                        }
+                    ]
+                },
+                {
+                    "name": "TTo",
+                    "constraints": [
+                        {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
+                        }
+                    ]
+                }
+            ],
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "createdAt": 1777766565598,
+            "updatedAt": 1777766565598
+        },
         "system_d803cfd5-ce53-57da-abc2-7cd69befeb01": {
             "id": "system_d803cfd5-ce53-57da-abc2-7cd69befeb01",
             "name": "Rect",
@@ -26548,6 +26600,46 @@
                     "genericParamId": "system_b32627a3-c245-4b68-9c3d-40007c5fed72"
                 }
             },
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "createdAt": 1777766565598,
+            "updatedAt": 1777766565598
+        },
+        "system_e466139b-c531-47c5-98ff-a109900835c1": {
+            "id": "system_e466139b-c531-47c5-98ff-a109900835c1",
+            "name": "ConvertAll",
+            "kind": 13,
+            "modifier": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "dispatch": 0,
+            "returnTypeInfo": {
+                "type": 2,
+                "required": true
+            },
+            "argumentTypes": [],
+            "genericParams": [
+                {
+                    "name": "TFrom",
+                    "constraints": [
+                        {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
+                        }
+                    ]
+                },
+                {
+                    "name": "TTo",
+                    "constraints": [
+                        {
+                            "type": 7,
+                            "required": true,
+                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
+                        }
+                    ]
+                }
+            ],
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
@@ -39152,6 +39244,8 @@
             "schema": {
                 "Clear": "system_a71f3e71-0cab-587d-9c57-32e69cf8cd48",
                 "Contains": "system_cd844400-5942-53d4-9cc4-dc428532cbd1",
+                "ConvertAll#system_d420d2b5-74c7-4642-970d-eb04d0e896d0": "system_d420d2b5-74c7-4642-970d-eb04d0e896d0",
+                "ConvertAll#system_e466139b-c531-47c5-98ff-a109900835c1": "system_e466139b-c531-47c5-98ff-a109900835c1",
                 "Count": "system_bfdd3a1e-9e81-55ca-911d-e004560ce99a",
                 "GetCount": "system_e61d3dc8-d4d9-437a-b7a6-2f409e4aee62",
                 "GetEnumerator": "system_700e8f5a-5634-53ec-90e4-d4e75335e61c",
