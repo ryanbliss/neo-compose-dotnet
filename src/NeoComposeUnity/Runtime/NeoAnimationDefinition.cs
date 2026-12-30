@@ -17,6 +17,14 @@ namespace NeoCompose.Runtime
         private IReadOnlyDictionary<int, NeoAnimationCompiledWrite[]> resolvedWrites;
         private readonly IReadOnlyDictionary<int, Action[]> actions;
         private readonly Action[] prepareActions;
+        private readonly AnimationLane[] tracks;
+        private readonly Dictionary<string, NeoAnimationCompiledWrite.Curve>? curves;
+        private readonly AnimationLane? dynamicOverrides;
+        internal double UntilNext { get; private set; } = double.PositiveInfinity;
+        internal bool NeedsSampling
+        {
+            get; private set;
+        }
         private readonly IDisposable[] disposables;
         private readonly HashSet<string> activePlaybackStack;
         private readonly string playbackKey;
@@ -36,7 +44,8 @@ namespace NeoCompose.Runtime
             HashSet<string> activePlaybackStack,
             string playbackKey,
             string playbackCycleLabel,
-            List<IDisposable>? rootSnapshots = null)
+            List<IDisposable>? rootSnapshots = null,
+            AnimationLane[]? tracks = null, AnimationLane? dynamicOverrides = null)
         {
             this.client = client;
             this.rootSnapshots = rootSnapshots ?? new();
@@ -45,6 +54,9 @@ namespace NeoCompose.Runtime
             this.sparseWrites = sparseWrites;
             this.resolvedWrites = resolvedWrites;
             this.actions = actions;
+            this.tracks = tracks ?? Array.Empty<AnimationLane>();
+            this.dynamicOverrides = dynamicOverrides;
+            curves = NeoAnimationCompiledWrite.Curve.Compile(sparseWrites);
             this.prepareActions = prepareActions;
             this.disposables = disposables;
             this.activePlaybackStack = activePlaybackStack;
@@ -108,8 +120,12 @@ namespace NeoCompose.Runtime
             resolvedWrites = resolved;
         }
 
-        internal void ApplyFrame(int frameIndex, bool useResolvedState)
+        internal void ApplyFrame(int frameIndex, bool useResolvedState) =>
+            Apply(new AnimationSample(frameIndex, frameIndex, true, false, new NeoAnimationCropWindow(0, Duration)), useResolvedState);
+
+        internal void Apply(AnimationSample sample, bool useResolvedState, bool fireActions = true)
         {
+            int frameIndex = sample.Frame;
             if (!activePlaybackStack.Add(playbackKey))
             {
                 throw new InvalidOperationException(
@@ -120,15 +136,23 @@ namespace NeoCompose.Runtime
             {
                 IReadOnlyDictionary<int, NeoAnimationCompiledWrite[]> source =
                     useResolvedState ? resolvedWrites : sparseWrites;
-                if (source.TryGetValue(frameIndex, out var writes))
-                {
-                    foreach (NeoAnimationCompiledWrite write in writes)
-                        write.Apply();
-                }
-                if (actions.TryGetValue(frameIndex, out var frameActions))
+                NeoAnimationCompiledWrite[]? writes = null;
+                if (sample.Enter)
+                    source.TryGetValue(frameIndex, out writes);
+                NeoAnimationCompiledWrite.Curve.ApplyPose(curves, writes, sample);
+                dynamicOverrides?.Apply(sample);
+                if (sample.Enter && fireActions && actions.TryGetValue(frameIndex, out var frameActions))
                 {
                     foreach (Action action in frameActions)
                         action();
+                }
+                UntilNext = double.PositiveInfinity;
+                NeedsSampling = curves != null || dynamicOverrides?.Continuous == true;
+                foreach (var track in tracks)
+                {
+                    track.Apply(sample);
+                    UntilNext = Math.Min(UntilNext, track.UntilNext);
+                    NeedsSampling |= track.Continuous;
                 }
             }
             finally
@@ -517,7 +541,7 @@ namespace NeoCompose.Runtime
     /// writable parent and key are resolved once, in the constructor. Only the
     /// value computation moved to apply time.</para>
     /// </summary>
-    internal sealed class NeoAnimationCompiledWrite
+    internal sealed partial class NeoAnimationCompiledWrite
     {
         private static readonly List<NeoAnimationLeafFieldValue> NoFields = new();
 
@@ -1286,7 +1310,22 @@ namespace NeoCompose.Runtime
         internal readonly HashSet<string> subscribedIds = new(StringComparer.Ordinal);
         private readonly List<string> removedDependencies = new();
         // ReadContent's scratch, cleared before each fill.
-        private readonly List<(int index, MemberValue? row)> orderedFrames = new();
+        private readonly List<(int index, MemberValue? row, AnimationEase ease)> orderedFrames = new();
+        internal bool HasEasing
+        {
+            get; private set;
+        }
+
+        internal NeoValueWritePayload? Sample(double position, NeoAnimationCropWindow window, bool wrap, bool angle)
+        {
+            if (!NeoAnimationSampling.TrySpan(orderedFrames, position, window, wrap, out int left, out int right, out double t)
+                || !TryReadPayload(orderedFrames[left].index, out var from)
+                || !TryReadPayload(orderedFrames[right].index, out var to))
+                return null;
+            object? value = NeoAnimationSampling.Blend(from.value, to.value, t, angle);
+            return value is null ? null : NeoValueWritePayload.FromValue(value);
+        }
+
         private string? segmentGetterSkipKey;
         private bool resolving;
 #if NEO_COMPOSE_PROFILING
@@ -1404,6 +1443,8 @@ namespace NeoCompose.Runtime
             if (disposed || !dirty)
                 return;
             dirty = false;
+            HasEasing = false;
+            orderedFrames.Clear();
             contentRows = Array.Empty<MemberValue?>();
             contentPayloads = Array.Empty<NeoValueWritePayload?>();
             contentAuthored = Array.Empty<bool>();
@@ -1604,7 +1645,8 @@ namespace NeoCompose.Runtime
             if (ResolveClassMemberRow(segmentRow, "Frames") is ArrayMemberValue framesRow
                 && framesRow.value is not null)
             {
-                List<(int index, MemberValue? row)> ordered = orderedFrames;
+                var ordered = orderedFrames;
+                var defaultEase = NeoAnimationSampling.Read((ResolveClassMemberRow(segmentRow, "Ease") as ArrayMemberValue)?.value);
                 ordered.Clear();
                 foreach (string frameId in framesRow.value)
                 {
@@ -1622,12 +1664,16 @@ namespace NeoCompose.Runtime
                     int index = (int)Math.Floor(rawIndex);
                     if (index < 0 || index >= duration)
                         continue;
-                    ordered.Add((index, ResolveClassMemberRow(frameRow, "Value")));
+                    var ease = NeoAnimationSampling.Read((ResolveClassMemberRow(frameRow, "Ease") as ArrayMemberValue)?.value, defaultEase);
+                    HasEasing |= ease != AnimationEase.Step;
+                    ordered.Add((index, ResolveClassMemberRow(frameRow, "Value"), ease));
                 }
                 ordered.Sort((left, right) => left.index.CompareTo(right.index));
-                foreach ((int index, MemberValue? row) in ordered)
+                for (int i = 0; i < ordered.Count; i++)
                 {
-                    for (int position = index; position < duration; position++)
+                    var (index, row, _) = ordered[i];
+                    int end = i + 1 < ordered.Count ? ordered[i + 1].index : duration;
+                    for (int position = index; position < end; position++)
                     {
                         rows[position] = row;
                         authored[position] = true;
@@ -2418,6 +2464,8 @@ namespace NeoCompose.Runtime
 
                 var sparseByIndex = new Dictionary<int, List<NeoAnimationCompiledWrite>>();
                 var actionsByIndex = new Dictionary<int, Action[]>();
+                var lanes = new List<AnimationLane>();
+                var dynamicOverrides = new DynamicOverrides();
                 var prepareActions = new List<Action>();
                 var disposables = new List<IDisposable>();
                 var seenFrames = new HashSet<int>();
@@ -2456,6 +2504,7 @@ namespace NeoCompose.Runtime
                                 schemaKey,
                                 frameIndex);
                         }
+                        NeoAnimationCompiledWrite.BindEasing(frame, writes, 0, schemaKey, frameIndex);
                         var selectorActions = new List<Action>();
                         if (frame.TryGet("ChildOverrides", out NeoMemberList? childOverrides))
                         {
@@ -2465,7 +2514,7 @@ namespace NeoCompose.Runtime
                                 writes,
                                 selectorActions,
                                 schemaKey,
-                                frameIndex);
+                                frameIndex, dynamicOverrides: dynamicOverrides);
                         }
                         sparseByIndex[frameIndex] = writes;
                         Action[] authoredActions = CompileActions(
@@ -2486,7 +2535,7 @@ namespace NeoCompose.Runtime
                             tracks,
                             fps,
                             duration,
-                            actionsByIndex,
+                            lanes,
                             prepareActions,
                             disposables,
                             schemaKey,
@@ -2533,7 +2582,7 @@ namespace NeoCompose.Runtime
                     activePlaybackStack,
                     compileKey,
                     $"clip '{schemaKey}' on value '{target.valueId ?? target.classId}'",
-                    snapshots);
+                    snapshots, lanes.ToArray(), dynamicOverrides.Compile());
             }
             finally
             {
@@ -2959,6 +3008,72 @@ namespace NeoCompose.Runtime
                 $"{label} selector returned child '{selectedValueId}' outside the animation owner's Children graph.");
         }
 
+        // Dynamic keys are grouped by the actual placed target, just like
+        // OnLoad overrides. Resolve at frame boundaries and rebuild curves
+        // only when a selector changes its answer.
+        internal sealed class DynamicOverrides
+        {
+            private readonly List<(int frame, Func<NeoAnimationCompiledWrite[]> bind)> entries = new();
+            private readonly Dictionary<int, NeoAnimationCompiledWrite[]> writes = new();
+            private Dictionary<string, NeoAnimationCompiledWrite.Curve>? curves;
+            private bool eased;
+
+            internal void Add(int frame, Func<NeoAnimationCompiledWrite[]> bind, bool hasEase)
+            {
+                entries.Add((frame, bind));
+                eased |= hasEase;
+            }
+
+            internal AnimationLane? Compile()
+            {
+                if (entries.Count == 0)
+                    return null;
+                var previous = new NeoAnimationCompiledWrite[entries.Count][];
+                return new AnimationLane((lane, time) =>
+                {
+                    if (time.Enter)
+                    {
+                        bool changed = false;
+                        for (int i = 0; i < entries.Count; i++)
+                        {
+                            var entry = entries[i];
+                            if (!eased && entry.frame != time.Frame)
+                                continue;
+                            var bound = entry.bind();
+                            if (previous[i] == bound)
+                                continue;
+                            previous[i] = bound;
+                            changed = true;
+                        }
+                        if (changed)
+                        {
+                            writes.Clear();
+                            for (int i = 0; i < entries.Count; i++)
+                            {
+                                if (previous[i] == null)
+                                    continue;
+                                int index = entries[i].frame;
+                                if (!writes.TryGetValue(index, out var earlier))
+                                    writes[index] = previous[i];
+                                else
+                                {
+                                    var combined = new List<NeoAnimationCompiledWrite>(earlier);
+                                    combined.AddRange(previous[i]);
+                                    writes[index] = combined.ToArray();
+                                }
+                            }
+                            curves = NeoAnimationCompiledWrite.Curve.Compile(writes);
+                        }
+                    }
+                    lane.Continuous = curves != null;
+                    NeoAnimationCompiledWrite[]? current = null;
+                    if (time.Enter)
+                        writes.TryGetValue(time.Frame, out current);
+                    NeoAnimationCompiledWrite.Curve.ApplyPose(curves, current, time);
+                });
+            }
+        }
+
         /// <summary>
         /// Shared with P67 variants (§7.2). `clipKey` and `frameIndex` are
         /// message and dedupe keys only; a variant passes its own id and 0.
@@ -2970,7 +3085,7 @@ namespace NeoCompose.Runtime
             List<Action> selectorActions,
             string clipKey,
             int frameIndex,
-            bool resolveSelectorsImmediately = false)
+            bool resolveSelectorsImmediately = false, DynamicOverrides? dynamicOverrides = null)
         {
             foreach (NeoMember item in childOverrides)
             {
@@ -2994,6 +3109,7 @@ namespace NeoCompose.Runtime
                     || resolveSelectorsImmediately)
                 {
                     NeoMemberClass placedChild = selector.Resolve();
+                    int firstWrite = writes.Count;
                     FlattenOverrides(
                         target.Client,
                         placedChild,
@@ -3003,26 +3119,36 @@ namespace NeoCompose.Runtime
                         writes,
                         clipKey,
                         frameIndex);
+                    if (!resolveSelectorsImmediately)
+                        NeoAnimationCompiledWrite.BindEasing(childOverride, writes, firstWrite, clipKey, frameIndex);
                     continue;
                 }
-                selectorActions.Add(() =>
+                NeoMemberClass? previous = null;
+                NeoAnimationCompiledWrite[]? bound = null;
+                NeoAnimationCompiledWrite[] Bind()
                 {
-                    NeoMemberClass placedChild = selector.Resolve();
+                    var child = selector.Resolve();
+                    if (previous == child && bound != null)
+                        return bound;
                     var selectedWrites = new List<NeoAnimationCompiledWrite>();
-                    FlattenOverrides(
-                        target.Client,
-                        placedChild,
-                        overrides,
-                        Array.Empty<string>(),
-                        placedChild.ownership,
-                        selectedWrites,
-                        clipKey,
-                        frameIndex);
-                    foreach (NeoAnimationCompiledWrite write in selectedWrites)
+                    FlattenOverrides(target.Client, child, overrides, Array.Empty<string>(), child.ownership,
+                        selectedWrites, clipKey, frameIndex);
+                    NeoAnimationCompiledWrite.BindEasing(childOverride, selectedWrites, 0, clipKey, frameIndex);
+                    previous = child;
+                    return bound = selectedWrites.ToArray();
+                }
+                bool eased = childOverride.TryGet("Easing", out NeoMemberList? keys) && keys.Count != 0;
+                if (dynamicOverrides == null)
+                {
+                    // Variants share the selector compiler but have no clock.
+                    selectorActions.Add(() =>
                     {
-                        write.Apply();
-                    }
-                });
+                        foreach (var write in Bind())
+                            write.Apply();
+                    });
+                }
+                else
+                    dynamicOverrides.Add(frameIndex, Bind, eased);
             }
         }
 
@@ -3034,8 +3160,7 @@ namespace NeoCompose.Runtime
         /// is read once here; the per-kind compiles below see an already-read
         /// schedule.
         ///
-        /// <para>Both kinds compile into the <b>same</b> per-frame action
-        /// stream, appended while iterating <c>Tracks</c> in list order, so
+        /// <para>Both kinds compile into one ordered set of playback lanes, appended while iterating <c>Tracks</c> in list order, so
         /// §2.3's "if two rows write the same member at the same frame, apply
         /// order is <c>Tracks</c> list order, last write wins" falls out of
         /// execution order rather than needing a rule of its own. And because
@@ -3049,7 +3174,7 @@ namespace NeoCompose.Runtime
             NeoMemberList tracks,
             int parentFps,
             int parentDuration,
-            Dictionary<int, Action[]> actionsByIndex,
+            List<AnimationLane> lanes,
             List<Action> prepareActions,
             List<IDisposable> disposables,
             string clipKey,
@@ -3104,7 +3229,7 @@ namespace NeoCompose.Runtime
                         offsetStart,
                         offsetEnd,
                         parentDuration,
-                        actionsByIndex,
+                        lanes,
                         disposables,
                         label);
                     continue;
@@ -3120,7 +3245,7 @@ namespace NeoCompose.Runtime
                     offsetEnd,
                     parentFps,
                     parentDuration,
-                    actionsByIndex,
+                    lanes,
                     prepareActions,
                     disposables,
                     label,
@@ -3154,7 +3279,7 @@ namespace NeoCompose.Runtime
             int? offsetEnd,
             int parentFps,
             int parentDuration,
-            Dictionary<int, Action[]> actionsByIndex,
+            List<AnimationLane> lanes,
             List<Action> prepareActions,
             List<IDisposable> disposables,
             string label,
@@ -3173,48 +3298,8 @@ namespace NeoCompose.Runtime
             {
                 selectedDefinitions.GetOrCreate(selector.Resolve());
             }
-            for (int parentFrame = startFrame; parentFrame < parentDuration; parentFrame++)
-            {
-                int capturedParentFrame = parentFrame;
-                AddFrameAction(
-                    actionsByIndex,
-                    parentFrame,
-                    () =>
-                    {
-                        NeoMemberClass placedChild = selector.Resolve();
-                        NeoSelectedChildClip selected =
-                            selectedDefinitions.GetOrCreate(placedChild);
-                        NeoAnimationDefinition childDefinition =
-                            selected.Definition;
-                        if (!NeoAnimationPlayback.TryCropWindow(
-                                childDefinition.Duration,
-                                offsetStart,
-                                offsetEnd,
-                                out NeoAnimationCropWindow window))
-                        {
-                            return;
-                        }
-                        double rate = NeoAnimationPlayback.ChildClipContentFrameRate(
-                            childDefinition.FPS,
-                            parentFps,
-                            label);
-                        int childFrame = NeoAnimationPlayback.ContentIndexAtClipFrame(
-                            parentDuration,
-                            capturedParentFrame,
-                            startFrame,
-                            rate,
-                            direction,
-                            window);
-                        if (childFrame == NeoAnimationPlayback.WritesNothing)
-                            return;
-                        // Re-apply even when the child frame is unchanged.
-                        // Earlier tracks may need to restore their selected
-                        // child after a later PerFrame selector moved away.
-                        childDefinition.ApplyFrame(
-                            childFrame,
-                            useResolvedState: true);
-                    });
-            }
+            lanes.Add(AnimationLane.Child(() => selectedDefinitions.GetOrCreate(selector.Resolve()).Definition,
+                parentFps, startFrame, offsetStart, offsetEnd, direction, label));
         }
 
         private sealed class NeoSelectedChildClip
@@ -3325,7 +3410,7 @@ namespace NeoCompose.Runtime
             int? offsetStart,
             int? offsetEnd,
             int parentDuration,
-            Dictionary<int, Action[]> actionsByIndex,
+            List<AnimationLane> lanes,
             List<IDisposable> disposables,
             string label)
         {
@@ -3348,82 +3433,97 @@ namespace NeoCompose.Runtime
                         target.Value.Node.Dispose();
                 targets.Clear();
             }));
-            for (int parentFrame = startFrame; parentFrame < parentDuration; parentFrame++)
+            NeoMemberClass? selected = null;
+            lanes.Add(new AnimationLane((lane, sample) =>
             {
-                int capturedFrame = parentFrame;
-                AddFrameAction(
-                    actionsByIndex,
-                    parentFrame,
-                    () =>
-                    {
-                        NeoMemberClass placedChild = selector.Resolve();
-                        if (placedChild.value is null)
-                            return;
-                        if (!targets.TryGetValue(placedChild, out var writeTarget))
-                        {
-                            MergedSchemaEntry entry = ResolveSegmentTrackTarget(client, track, placedChild, label);
-                            NeoMemberClassWritable node = placedChild.AsWritableView();
-                            Member? member = entry.member
-                                ?? (client.TryGetMember(entry.memberId, out Member? found) ? found : null);
-                            writeTarget = new SegmentWriteTarget(
-                                node,
-                                entry.schemaKey,
-                                client.ChildOwnership(member, node.ownership));
-                            targets.Add(placedChild, writeTarget);
-                        }
-                        if (!NeoAnimationPlayback.TryCropWindow(
-                                source.BaseDuration,
-                                offsetStart,
-                                offsetEnd,
-                                out NeoAnimationCropWindow window))
-                        {
-                            return;
-                        }
-                        int index = NeoAnimationPlayback.ContentIndexAtClipFrame(
-                            parentDuration,
-                            capturedFrame,
-                            startFrame,
-                            contentFramesPerClipFrame: 1d,
-                            direction,
-                            window);
-                        if (index == NeoAnimationPlayback.WritesNothing)
-                            return;
-                        if (!source.TryReadPayload(index, out NeoValueWritePayload? payload, out MemberValue? frameRow))
-                            return;
-                        // A held Class frame already is the leaf's value.
-                        // Writing it again would copy the whole graph.
-                        bool classFrame = frameRow is ObjectMemberValue;
-                        if (classFrame
-                            && ReferenceEquals(frameRow, writeTarget.WrittenFrame)
-                            && writeTarget.WrittenLeaf is not null
-                            && ReferenceEquals(writeTarget.LeafRow(client), writeTarget.WrittenLeaf))
-                        {
-                            return;
-                        }
-                        // A frame that authored an Index but bound no Value row
-                        // has nothing to say, which is §3.2's "writes nothing"
-                        // reached one more way. An EXPLICIT null value is a
-                        // different row and still writes — P42 §6's null leaf.
-                        if (payload.isValueReference)
-                        {
-                            // The frame keeps its row, so the leaf takes a
-                            // copy in its own store. A static segment's frames
-                            // own their values in Session, where assignment
-                            // adopts only unowned rows.
-                            client.TryGetValueOwnership(payload.valueId!, out NeoValueOwnership frameOwnership);
-                            client.TryInferMemberForValueId(payload.valueId!, out Member? frameMember);
-                            payload = NeoValueWritePayload.FromValueReference(
-                                client.CloneOwnedValueReferenceForNewParent(
-                                    writeTarget.LeafOwnership,
-                                    frameOwnership,
-                                    payload.valueId!,
-                                    frameMember));
-                        }
-                        WriteMember(client, writeTarget.Node, writeTarget.Key, payload);
-                        writeTarget.WrittenFrame = classFrame ? frameRow : null;
-                        writeTarget.WrittenLeaf = classFrame ? writeTarget.LeafRow(client) : null;
-                    });
-            }
+                if (sample.Frame < startFrame || (!sample.Enter && !source.HasEasing))
+                    return;
+                if (sample.Enter || selected == null)
+                    selected = selector.Resolve();
+                var placedChild = selected;
+                if (placedChild.value is null)
+                    return;
+                if (!targets.TryGetValue(placedChild, out var writeTarget))
+                {
+                    MergedSchemaEntry entry = ResolveSegmentTrackTarget(client, track, placedChild, label);
+                    NeoMemberClassWritable node = placedChild.AsWritableView();
+                    Member? member = entry.member
+                        ?? (client.TryGetMember(entry.memberId, out Member? found) ? found : null);
+                    writeTarget = new SegmentWriteTarget(
+                        node,
+                        entry.schemaKey,
+                        client.ChildOwnership(member, node.ownership), member is FloatMember or Vector2Member or Vector3Member or ColorMember, member?.id == NeoAnimationSampling.RotationMemberId);
+                    targets.Add(placedChild, writeTarget);
+                }
+                if (!NeoAnimationPlayback.TryCropWindow(
+                        source.BaseDuration,
+                        offsetStart,
+                        offsetEnd,
+                        out NeoAnimationCropWindow window))
+                {
+                    return;
+                }
+                int index = NeoAnimationPlayback.ContentIndexAtClipFrame(
+                    parentDuration,
+                    sample.Frame,
+                    startFrame,
+                    contentFramesPerClipFrame: 1d,
+                    direction,
+                    window);
+                if (index == NeoAnimationPlayback.WritesNothing)
+                    return;
+                lane.Continuous = source.HasEasing && writeTarget.Continuous;
+                source.TryReadPayload(index, out NeoValueWritePayload? payload, out MemberValue? frameRow);
+                if (source.HasEasing && writeTarget.Continuous)
+                {
+                    double offset = sample.Position - startFrame;
+                    double position = direction == NeoPlayDirection.Reverse ? window.End - 1 - offset : window.Start + offset;
+                    bool wrap = sample.Wrap && startFrame == sample.Window.Start && window.Length == sample.Window.Length;
+                    if (!wrap)
+                        position = Math.Max(window.Start, position);
+                    var sampled = source.Sample(position, window, wrap, writeTarget.Rotation);
+                    if (sampled != null)
+                        payload = sampled;
+                    else if (!sample.Enter)
+                        return;
+                }
+                else if (!sample.Enter)
+                    return;
+                if (payload == null)
+                    return;
+                // A held Class frame already is the leaf's value.
+                // Writing it again would copy the whole graph.
+                bool classFrame = frameRow is ObjectMemberValue;
+                if (classFrame
+                    && ReferenceEquals(frameRow, writeTarget.WrittenFrame)
+                    && writeTarget.WrittenLeaf is not null
+                    && ReferenceEquals(writeTarget.LeafRow(client), writeTarget.WrittenLeaf))
+                {
+                    return;
+                }
+                // A frame that authored an Index but bound no Value row
+                // has nothing to say, which is §3.2's "writes nothing"
+                // reached one more way. An EXPLICIT null value is a
+                // different row and still writes — P42 §6's null leaf.
+                if (payload.isValueReference)
+                {
+                    // The frame keeps its row, so the leaf takes a
+                    // copy in its own store. A static segment's frames
+                    // own their values in Session, where assignment
+                    // adopts only unowned rows.
+                    client.TryGetValueOwnership(payload.valueId!, out NeoValueOwnership frameOwnership);
+                    client.TryInferMemberForValueId(payload.valueId!, out Member? frameMember);
+                    payload = NeoValueWritePayload.FromValueReference(
+                        client.CloneOwnedValueReferenceForNewParent(
+                            writeTarget.LeafOwnership,
+                            frameOwnership,
+                            payload.valueId!,
+                            frameMember));
+                }
+                WriteMember(client, writeTarget.Node, writeTarget.Key, payload);
+                writeTarget.WrittenFrame = classFrame ? frameRow : null;
+                writeTarget.WrittenLeaf = classFrame ? writeTarget.LeafRow(client) : null;
+            }));
         }
 
         /// <summary>
@@ -3432,13 +3532,20 @@ namespace NeoCompose.Runtime
         /// </summary>
         private sealed class SegmentWriteTarget
         {
-            internal SegmentWriteTarget(NeoMemberClassWritable node, string key, NeoValueOwnership leafOwnership)
+            internal SegmentWriteTarget(NeoMemberClassWritable node, string key, NeoValueOwnership leafOwnership, bool continuous, bool rotation)
             {
+                Continuous = continuous;
+                Rotation = rotation;
                 Node = node;
                 Key = key;
                 LeafOwnership = leafOwnership;
             }
 
+            internal readonly bool Rotation;
+            internal bool Continuous
+            {
+                get;
+            }
             internal NeoMemberClassWritable Node
             {
                 get;
@@ -3553,22 +3660,6 @@ namespace NeoCompose.Runtime
                     $"Animation clip '{clipKey}' is missing required String member '{key}'.");
             }
             return value.value!.value!;
-        }
-
-        private static void AddFrameAction(
-            Dictionary<int, Action[]> actionsByIndex,
-            int frameIndex,
-            Action action)
-        {
-            if (!actionsByIndex.TryGetValue(frameIndex, out var existing))
-            {
-                actionsByIndex[frameIndex] = new[] { action };
-                return;
-            }
-            var combined = new Action[existing.Length + 1];
-            Array.Copy(existing, combined, existing.Length);
-            combined[existing.Length] = action;
-            actionsByIndex[frameIndex] = combined;
         }
 
         private static Action[] CompileActions(

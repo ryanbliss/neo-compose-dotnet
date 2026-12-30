@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-  "codegenRevision": "36b8463a67301c6f852fa3272723aecd69d06ed3d83d7af3a53538ce14f1e73d",
+  "codegenRevision": "4ff6c507bc50560605462a3e42c02ff8b5a61f9317cb5911eac0e3f088fc3db1",
   "files": [
     {
       "id": "class:11177bd5-0678-4bff-86b8-46718ff1827b",
@@ -141,12 +141,12 @@
     {
       "id": "class:system_2866011d-30fe-410a-8a04-d2ff291b77cd",
       "path": "Generated/Classes/NeoAnimationSegment.g.cs",
-      "hash": "ebf7b95cfae0383c8892fa883969e7f87dd32fcc3137441bcf892a20f5da1797"
+      "hash": "888aa823b43d175260ff97bd6f70a8156e05689c541b5ca10241b0ae3c3ff949"
     },
     {
       "id": "class:system_9c4f3bfb-f0d8-4231-a7e7-9115bab8d5ab",
       "path": "Generated/Classes/NeoAnimationSegmentFrame.g.cs",
-      "hash": "b5544cafb8526b856bc0cc76297e0c0017f61996791bcea1f117376cb7bf0a7b"
+      "hash": "d6c717795251c3e79d8dfbd2f9dc61bc4b92acfd23be2c70ff1191976534fba2"
     },
     {
       "id": "class:system_fd551dd8-6e6b-4044-9f32-7445ab344200",
@@ -331,7 +331,7 @@
     {
       "id": "class:system_ffc766b3-f3ac-4c20-91cf-38ff7e8e88f3",
       "path": "Generated/Classes/NeoSpriteAnimationSegment.g.cs",
-      "hash": "da6f30610a91e5f680cd3c06e20f6e8e93127f558024c213b3802c6165e19daa"
+      "hash": "a520cfb8ec237011fca816d76c605c065a937197992f8d3646bf3e521740e1b8"
     },
     {
       "id": "class:system_24b70585-0798-49ad-b650-4c118bac1eb1",
@@ -499,6 +499,11 @@
       "hash": "ae3930fed674db89556df90701e0f3815608c4017985f484a84c2cebf240c0d8"
     },
     {
+      "id": "enum:system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8",
+      "path": "Generated/Enums/NeoEase.g.cs",
+      "hash": "9eb9995125ca7f1bf6d4834a8160cc95e954ed577798f4723948f73c04b516dd"
+    },
+    {
       "id": "enum:system_fb8a4243-fa52-4142-8097-765d9e86ff25",
       "path": "Generated/Enums/NeoSelectorRefreshKind.g.cs",
       "hash": "f205705b87f6c4d9010a9eae6cae40a64b259e1989d51b344a5758b873c9fd03"
@@ -551,7 +556,7 @@
     {
       "id": "project:factories",
       "path": "Generated/HelloWorldNeo.Factories.g.cs",
-      "hash": "f98d66043deb864ce2dd9c47eafe3a4057a8179d7ee8193e5a7c3a1b40a87655"
+      "hash": "eba907b55f80f613b15d853761cd2231ba0d3f47e47ac9d69c1e56569ba286d2"
     },
     {
       "id": "project:functions",
@@ -561,7 +566,7 @@
     {
       "id": "project:client",
       "path": "Generated/HelloWorldNeo.g.cs",
-      "hash": "b6d1ea754214ae70908e9542e5979e8f63abee16e6d642b2f87be0cbc4fab965"
+      "hash": "a3d6e50dc8735358829e70e4c20e06a33b7e58605d5dbdfca9f3ff77e87965af"
     },
     {
       "id": "project:user-client",

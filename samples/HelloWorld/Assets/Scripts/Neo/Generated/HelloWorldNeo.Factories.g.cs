@@ -472,6 +472,7 @@ namespace HelloWorld.Assets.Scripts.Neo
                 [typeof(global::System.Globalization.NumberStyles)] = "system_727c12c2-6d52-4b54-866e-f16b1fef95f1",
                 [typeof(JupiterMoon)] = "a2d44a04-35a6-4529-8fd2-f54a55cf518b",
                 [typeof(NeoCellPatternExcluding)] = "system_072f749f-62fe-5917-9f7e-f9f29c3a7063",
+                [typeof(NeoEase)] = "system_5cd0e717-c51e-4e10-bab4-d28a8d233eb8",
                 [typeof(NeoPlayDirection)] = "system_705ccc39-e46e-4c9f-af3e-3ec8fd818709",
                 [typeof(NeoSelectorRefreshKind)] = "system_fb8a4243-fa52-4142-8097-765d9e86ff25",
                 [typeof(NeoSmartTileCollider)] = "system_6ff1b376-1b30-449d-8439-d822be95cec1",

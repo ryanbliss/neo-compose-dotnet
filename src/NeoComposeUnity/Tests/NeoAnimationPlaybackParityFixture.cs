@@ -29,6 +29,88 @@ namespace NeoCompose.Tests
   ""$expectationComment"": ""`frames` is the whole assertion. `writes` is the ordered list of writes the pipeline actually performs at that clip frame — an empty list is the load-bearing case, because P48 section 2.3 says a track outside its window writes NOTHING rather than holding its last frame, and the two are only distinguishable when a second track writes the same member. `values` is the resulting member state after last-write-wins, carried forward from the previous frame when nothing wrote, which is how 'the member keeps its last value' is pinned without inventing a hold mode."",
   ""$coverageComment"": ""Every case declares what it `covers`; the coverage test asserts the union equals the list P48 section 10 requires, so a case deleted or narrowed fails loudly instead of quietly reducing the table."",
   ""$truncationComment"": ""Truncation has two branches and they are not the same fact. `truncation` is WINDOW exhaustion: the crop window runs out of content while the clip is still playing, and the frames that follow are observably empty. `clipEndTruncation` is the CLIP-END branch: the clip's Duration arrives while the track still has content left. That branch cannot be observed by a row in `frames` — a clip has no frame past its Duration, so there is nothing to assert emptiness on. It is asserted instead as a property over this table: some case must still be mid-content at `clipDuration - 1`, which the coverage test checks by asking whether one more clip frame would have written."",
+  ""easing"": [
+    {
+      ""name"": ""cropped early key"",
+      ""keys"": [0, 4],
+      ""start"": 2,
+      ""end"": 8,
+      ""position"": 7.5,
+      ""wrap"": true,
+      ""held"": 4,
+      ""expected"": 4
+    },
+    {
+      ""name"": ""cropped zero span"",
+      ""keys"": [0, 6],
+      ""start"": 2,
+      ""end"": 8,
+      ""position"": 6,
+      ""wrap"": true,
+      ""held"": 6,
+      ""expected"": 6
+    },
+    {
+      ""name"": ""cropped late key"",
+      ""keys"": [3, 9],
+      ""start"": 2,
+      ""end"": 8,
+      ""position"": 2,
+      ""wrap"": true,
+      ""held"": 2,
+      ""expected"": 2
+    },
+    {
+      ""name"": ""outgoing seam"",
+      ""keys"": [2, 5],
+      ""start"": 2,
+      ""end"": 8,
+      ""position"": 6.5,
+      ""wrap"": true,
+      ""held"": 5,
+      ""expected"": 3.5
+    },
+    {
+      ""name"": ""reversed seam"",
+      ""keys"": [2, 5],
+      ""start"": 2,
+      ""end"": 8,
+      ""position"": 1.5,
+      ""wrap"": true,
+      ""held"": 2,
+      ""expected"": 2.5
+    },
+    {
+      ""name"": ""boomerang hold"",
+      ""keys"": [2, 5],
+      ""start"": 2,
+      ""end"": 8,
+      ""position"": 6.5,
+      ""wrap"": false,
+      ""held"": 5,
+      ""expected"": 5
+    },
+    {
+      ""name"": ""reverse retrace"",
+      ""keys"": [2, 5],
+      ""start"": 2,
+      ""end"": 8,
+      ""position"": 3.5,
+      ""wrap"": false,
+      ""held"": 4,
+      ""expected"": 3.5
+    },
+    {
+      ""name"": ""nested quarter speed"",
+      ""keys"": [2, 6],
+      ""start"": 2,
+      ""end"": 8,
+      ""position"": 2.25,
+      ""wrap"": false,
+      ""held"": 2,
+      ""expected"": 2.25
+    }
+  ],
   ""requiredCoverage"": [
     ""childClipTrack"",
     ""clipEndTruncation"",

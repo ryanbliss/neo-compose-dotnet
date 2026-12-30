@@ -537,7 +537,7 @@ namespace NeoCompose.Runtime
                 definition.Duration,
                 animationCoordinator,
                 definition.PreparePlayback,
-                definition.ApplyFrame);
+                null, definition);
             animationClips.Add(cacheKey, clip);
             // The definition is what P48 §3.1's segment sources hang off, and
             // they hold OnWritableValueChanged handlers. The handle has no

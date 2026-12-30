@@ -18,6 +18,181 @@ namespace NeoCompose.Tests
     public sealed class NeoAnimationClipTests
     {
         [Test]
+        public void SharedCropAndSeamPoses()
+        {
+            foreach (var row in JObject.Parse(NeoAnimationPlaybackParityFixture.Json)["easing"]!)
+            {
+                var keys = row["keys"]!.Values<int>().Select(k => (k, (double)k, AnimationEase.Linear)).ToList();
+                var window = new NeoAnimationCropWindow(row.Value<int>("start"), row.Value<int>("end"));
+                double actual = row.Value<double>("held");
+                if (NeoAnimationSampling.TrySpan(keys, row.Value<double>("position"), window, row.Value<bool>("wrap"), out int left, out int right, out double t))
+                    actual = NeoAnimationSampling.Mix(keys[left].Item2, keys[right].Item2, t, false);
+                Assert.That(actual, Is.EqualTo(row.Value<double>("expected")).Within(1e-6), row.Value<string>("name"));
+            }
+        }
+
+        private static NeoAnimationDefinition Clock(NeoClient client, string name, int fps, int duration,
+            Action<string> entered, NeoAnimationDefinition? child = null, bool continuous = false,
+            int start = 0, int? end = null, NeoPlayDirection direction = NeoPlayDirection.Forward)
+        {
+            var actions = new Dictionary<int, Action[]>();
+            for (int i = 0; i < duration; i++)
+            {
+                string key = name + i;
+                actions[i] = new Action[] { () => entered(key) };
+            }
+            var empty = new Dictionary<int, NeoAnimationCompiledWrite[]>();
+            var lanes = new List<AnimationLane>();
+            if (child != null)
+                lanes.Add(AnimationLane.Child(() => child, fps, start, null, end, direction, name));
+            if (continuous)
+                lanes.Add(new AnimationLane((lane, _) => lane.Continuous = true));
+            return new NeoAnimationDefinition(client, fps, duration, empty, empty, actions, Array.Empty<Action>(),
+                Array.Empty<IDisposable>(), new HashSet<string>(), name, name, tracks: lanes.ToArray());
+        }
+
+        private static NeoAnimationClip<TestTarget> Player(NeoClient client, NeoAnimationDefinition definition) =>
+            new(new TestTarget(client), "clock", definition.FPS, definition.Duration,
+                client.AnimationCoordinator, definition.PreparePlayback, null, definition);
+
+        [TestCase(1, 1, 2, 60, NeoPlayMode.Repeat, NeoPlayDirection.Reverse)]
+        [TestCase(1, 1, 2, 60, NeoPlayMode.Boomerang, NeoPlayDirection.Forward)]
+        [TestCase(15, 10, 4, 60, NeoPlayMode.Repeat, NeoPlayDirection.Forward)]
+        [TestCase(6, 4, 4, 24, NeoPlayMode.Repeat, NeoPlayDirection.Forward)]
+        public void RenderSamplesNeverChangeChildEventTiming(int fps, int childFps, int length, int hz, NeoPlayMode mode, NeoPlayDirection direction)
+        {
+            List<string> Run(bool continuous)
+            {
+                using var client = CreateClient();
+                var events = new List<string>();
+                int tick = 0;
+                void Enter(string key) => events.Add($"{key}@{tick}");
+                using var child = Clock(client, "c", childFps, length, Enter, continuous: continuous);
+                // Keep the parent rendering even while the child is out of range.
+                using var rendering = Clock(client, "p", fps, 4, Enter, child, continuous);
+                var clip = Player(client, rendering);
+                clip.PlayLoop(mode, direction);
+                for (tick = 1; tick <= hz * 8; tick++)
+                    clip.Tick(1f / hz);
+                return events;
+            }
+            CollectionAssert.AreEqual(Run(false), Run(true));
+        }
+
+        [Test]
+        public void BoomerangSchedulesTheNestedWindowStartAfterTurning()
+        {
+            List<string> Run(bool continuous)
+            {
+                using var client = CreateClient();
+                var events = new List<string>();
+                int tick = 0;
+                void Enter(string key) => events.Add($"{key}@{tick}");
+                using var leaf = Clock(client, "g", 6, 8, Enter);
+                using var middle = Clock(client, "c", 3, 5, Enter, leaf, continuous, 2, 5, NeoPlayDirection.Reverse);
+                using var parent = Clock(client, "p", 4, 5, Enter, middle, continuous, 1, 5, NeoPlayDirection.Reverse);
+                var clip = Player(client, parent);
+                clip.PlayLoop(NeoPlayMode.Boomerang);
+                for (tick = 1; tick <= 120; tick++)
+                    clip.Tick(1f / 60);
+                return events;
+            }
+            var stepped = Run(false);
+            CollectionAssert.Contains(stepped, "g4@65");
+            CollectionAssert.AreEqual(stepped, Run(true));
+        }
+
+        [TestCase(2, 2, 1, 1, 1f, "p0 c0 p1 p0 c0")]
+        [TestCase(10, 2, 40, 3, .1f, "p0 c0 c1 c2 p1")]
+        [TestCase(2, 4, 4, 8, .5f, "p0 c0 c1 p1 c2")]
+        public void ChildBoundariesFollowTheirClock(int fps, int duration, int childFps, int childDuration, float delta, string expected)
+        {
+            using var client = CreateClient();
+            var events = new List<string>();
+            using var child = Clock(client, "c", childFps, childDuration, events.Add);
+            using var parent = Clock(client, "p", fps, duration, events.Add, child);
+            var clip = Player(client, parent);
+            clip.PlayLoop();
+            clip.Tick(delta);
+            Assert.That(string.Join(" ", events), Is.EqualTo(expected));
+        }
+
+        [TestCase(1, 4, 16, .25f, "p0 c0 g0 g1 g2 g3 c1 g4")]
+        [TestCase(4, 1, 4, .8f, "p0 c0 g0 p1 g1 p2 g2 p3 g3")]
+        [TestCase(1, 1, 1, 10f, "p0 c0 g0 p1 c1 g1 p2 c2 g2 p3 c3 g3 p4 c4 g4 p5 c5 g5 p6 c6 g6 p7 c7 g7 p8 p9 p0 c0 g0")]
+        public void NestedActionsAreChronologicalEvenOnHitches(int fps, int childFps, int nestedFps, float delta, string expected)
+        {
+            using var client = CreateClient();
+            var events = new List<string>();
+            using var nested = Clock(client, "g", nestedFps, 8, events.Add);
+            using var child = Clock(client, "c", childFps, 8, events.Add, nested);
+            using var parent = Clock(client, "p", fps, 10, events.Add, child);
+            var clip = Player(client, parent);
+            clip.PlayLoop();
+            clip.Tick(delta);
+            Assert.That(string.Join(" ", events), Is.EqualTo(expected));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ChildActionCanInterruptAHitch(bool pause)
+        {
+            using var client = CreateClient();
+            var events = new List<string>();
+            NeoAnimationClip<TestTarget>? clip = null;
+            using var child = Clock(client, "c", 4, 4, key =>
+            {
+                events.Add(key);
+                if (key != "c1")
+                    return;
+                if (pause)
+                    clip!.Pause();
+                else
+                    clip!.Stop();
+            });
+            using var parent = Clock(client, "p", 1, 2, events.Add, child);
+            clip = Player(client, parent);
+            clip.PlayLoop();
+            clip.Tick(1);
+            Assert.That(string.Join(" ", events), Is.EqualTo("p0 c0 c1"));
+            if (!pause)
+                return;
+            clip.Resume();
+            clip.Tick(.25f);
+            Assert.That(events.Last(), Is.EqualTo("c2"));
+        }
+
+        [Test]
+        public void ReverseRepeatTraversesTheChildSeam()
+        {
+            using var client = CreateClient();
+            var events = new List<string>();
+            using var child = Clock(client, "c", 4, 8, events.Add);
+            using var parent = Clock(client, "p", 2, 4, events.Add, child);
+            var clip = Player(client, parent);
+            clip.PlayLoop(NeoPlayMode.Repeat, NeoPlayDirection.Reverse);
+            clip.Tick(2);
+            Assert.That(string.Join(" ", events), Is.EqualTo("p3 c6 c5 p2 c4 c3 p1 c2 c1 p0 c0 c7 p3 c6"));
+        }
+
+        [Test]
+        public void PlaybackSpeedScalesRemainingTimeAndPreservesCrossedEvents()
+        {
+            using var client = CreateClient();
+            var entered = new List<int>();
+            var clip = CreateClip(new TestTarget(client), "speed", 5, entered);
+            clip.PlayOnce();
+            clip.Tick(.05f);
+            clip.PlaybackSpeed = 2f;
+            Assert.That(clip.CurrentFrame, Is.Zero);
+            clip.Tick(.13f);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, entered);
+            Assert.Throws<ArgumentOutOfRangeException>(() => clip.PlaybackSpeed = 0);
+            Assert.Throws<ArgumentOutOfRangeException>(() => clip.PlaybackSpeed = float.NaN);
+            Assert.Throws<ArgumentOutOfRangeException>(() => clip.PlaybackSpeed = float.PositiveInfinity);
+        }
+
+        [Test]
         public void FrameCallbackPauseStopsTheCurrentTick()
         {
             using var client = CreateClient();

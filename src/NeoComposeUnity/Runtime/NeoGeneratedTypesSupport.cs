@@ -4204,7 +4204,7 @@ namespace NeoCompose.Runtime
                 referenceOwnershipByPath,
             bool requireRequiredMembers = true,
             bool trustedMaterialization = false,
-            RuntimeClassPlan? knownClassPlan = null)
+            RuntimeClassPlan? knownClassPlan = null, bool partial = false)
         {
             if (!traversal.Add(row.id))
             {
@@ -4278,7 +4278,7 @@ namespace NeoCompose.Runtime
                         // Sparse replay gets omitted members from its stored
                         // overlay, and a constant reads its shared value.
                         if (member.Requirement == NeoMemberRequirementKind.Required
-                            && requireRequiredMembers
+                            && requireRequiredMembers && !partial
                             && !client.IsReplayingVirtualInstance
                             && !(member.Storage == NeoMemberStorage.Immutable && HasExplicitDefaultValue(member))
                             && !IsConstantMember(client, member))
@@ -4323,7 +4323,7 @@ namespace NeoCompose.Runtime
                         member.ownerEnvironment ?? env,
                         referenceOwnershipByPath,
                         trustedMaterialization,
-                        requireNonNull: requireRequiredMembers);
+                        requireNonNull: requireRequiredMembers, partial: partial);
                 }
 
             }
@@ -4353,7 +4353,7 @@ namespace NeoCompose.Runtime
             bool trustedMaterialization = false,
             string? expectedContainerId = null,
             bool requireNonNull = true,
-            ObjectMemberValue? keyParent = null)
+            ObjectMemberValue? keyParent = null, bool partial = false)
         {
             bool isStaged = stagedById.TryGetValue(
                 valueId,
@@ -4451,6 +4451,11 @@ namespace NeoCompose.Runtime
                 }
                 row.containerId = expectedContainerId;
             }
+            if (partial && row is PartialLeafMemberValue { value: { } fields } && NeoAnimationLeafFields.KindOf(member) != NeoAnimationLeafKind.None)
+            {
+                NeoAnimationLeafFields.Compile(NeoAnimationLeafFields.KindOf(member), fields, path);
+                return;
+            }
             if (!trustedMaterialization)
             {
                 ValidateConstructedRowShape(client, member, row, path, requireNonNull, env);
@@ -4503,6 +4508,7 @@ namespace NeoCompose.Runtime
                             traversal,
                             referenceOwnershipByPath,
                             trustedMaterialization: trustedMaterialization,
+                            partial: partial || classMember.Payload == NeoMemberPayloadKind.Partial,
                             knownClassPlan: ResolveSlotClassPlan(
                                 client,
                                 classMember,
@@ -10564,7 +10570,7 @@ namespace NeoCompose.Runtime
             NeoTimestamp nowIso,
             NeoConstructionScope scope,
             string path,
-            Dictionary<string, string> clonedIdsBySourceId)
+            Dictionary<string, string> clonedIdsBySourceId, bool partial = false)
         {
             // The clone takes this dictionary and adds its defaulted members.
             var result = new Dictionary<string, string>((source.value?.Count ?? 0) + plan.defaultedMemberCount);
@@ -10574,6 +10580,8 @@ namespace NeoCompose.Runtime
             bool sourceIsBare = false;
             foreach (MergedSchemaEntry entry in plan.schema)
             {
+                if (partial && source.value?.ContainsKey(entry.schemaKey) != true)
+                    continue;
                 MemberValue? sourceRow = client.ResolveClonedClassChildRow(
                     source,
                     entry.schemaKey,
@@ -10612,7 +10620,7 @@ namespace NeoCompose.Runtime
                     // The member's own type reads its params where its binding does.
                     effectiveMember.ownerEnvironment ?? env,
                     $"{path}.{entry.schemaKey}",
-                    clonedIdsBySourceId);
+                    clonedIdsBySourceId, partial);
                 rows.Add(cloned);
                 result[entry.schemaKey] = cloned.id;
                 clonedIdsBySourceId[sourceRow.id] = cloned.id;
@@ -10700,10 +10708,10 @@ namespace NeoCompose.Runtime
             NeoConstructionScope scope,
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
             string path,
-            Dictionary<string, string> clonedIdsBySourceId)
+            Dictionary<string, string> clonedIdsBySourceId, bool partial = false)
         {
             MemberValue clone = CloneStoredValueForMemberCore(
-                client, member, source, rows, nowIso, scope, env, path, clonedIdsBySourceId);
+                client, member, source, rows, nowIso, scope, env, path, clonedIdsBySourceId, partial);
             clone.sourceValueId = client.CopiedSourceId(source);
             clonedIdsBySourceId[source.id] = clone.id;
             client.CaptureAuthoredListenerDefaults(
@@ -10721,7 +10729,7 @@ namespace NeoCompose.Runtime
             NeoConstructionScope scope,
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
             string path,
-            Dictionary<string, string> clonedIdsBySourceId)
+            Dictionary<string, string> clonedIdsBySourceId, bool partial = false)
         {
             // Exported nulls have no payload shape from which the JSON reader can
             // infer a carrier. Resolve it from the member before cloning.
@@ -10740,6 +10748,9 @@ namespace NeoCompose.Runtime
                 typedSource.genericBindings = source.genericBindings;
                 source = typedSource;
             }
+
+            if (partial && source is PartialLeafMemberValue leaf)
+                return new PartialLeafMemberValue { id = NewRowId(), createdAt = nowIso, updatedAt = nowIso, value = leaf.value?.Clone() };
 
             switch (member)
             {
@@ -10918,25 +10929,43 @@ namespace NeoCompose.Runtime
                             env,
                             sourceValue.genericBindings,
                             classArguments);
-                        ObjectMemberValue clone = CreateWritableClassValueRow(
-                            client,
-                            classId,
-                            CloneResolvedClassChildren(
+                        // Frame overrides describe only the authored paths. Filling
+                        // a Partial<T> with T's defaults would construct the clip
+                        // again when T is also the owner of that animation.
+                        ObjectMemberValue clone;
+                        if (partial || classMember.Payload == NeoMemberPayloadKind.Partial)
+                        {
+                            clone = new ObjectMemberValue
+                            {
+                                id = NewRowId(),
+                                classId = classId,
+                                createdAt = nowIso,
+                                updatedAt = nowIso,
+                                value = CloneResolvedClassChildren(client, sourceValue, classPlan, rows, nowIso, scope, path, clonedIdsBySourceId, partial: true),
+                            };
+                        }
+                        else
+                        {
+                            clone = CreateWritableClassValueRow(
                                 client,
-                                sourceValue,
-                                classPlan,
+                                classId,
+                                CloneResolvedClassChildren(
+                                    client,
+                                    sourceValue,
+                                    classPlan,
+                                    rows,
+                                    nowIso,
+                                    scope,
+                                    path,
+                                    clonedIdsBySourceId),
                                 rows,
                                 nowIso,
                                 scope,
                                 path,
-                                clonedIdsBySourceId),
-                            rows,
-                            nowIso,
-                            scope,
-                            path,
-                            classArguments,
-                            classPlan,
-                            requireCompleteDefault: true);
+                                classArguments,
+                                classPlan,
+                                requireCompleteDefault: true);
+                        }
                         CopyDefaultConstructionProvenance(
                             client,
                             sourceValue,

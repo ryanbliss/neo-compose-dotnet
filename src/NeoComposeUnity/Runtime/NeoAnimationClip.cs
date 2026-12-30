@@ -199,9 +199,12 @@ namespace NeoCompose.Runtime
         private readonly Action preparePlayback;
         private readonly Action<int, bool> applyFrame;
         private readonly Dictionary<int, Action[]> frameEvents = new();
-        private readonly float secondsPerFrame;
+        private readonly double secondsPerFrame;
         private readonly int duration;
-        private float elapsed;
+        private double elapsed;
+        private double nextBoundary = 1;
+        private float playbackSpeed = 1f;
+        private readonly NeoAnimationDefinition? definition;
         private int step;
         private int initialStep;
         private int loopsRemaining;
@@ -255,8 +258,9 @@ namespace NeoCompose.Runtime
             int duration,
             NeoAnimationCoordinator coordinator,
             Action? preparePlayback,
-            Action<int, bool>? applyFrame)
+            Action<int, bool>? applyFrame, NeoAnimationDefinition? definition = null)
         {
+            this.definition = definition;
             Target = target ?? throw new ArgumentNullException(nameof(target));
             if (string.IsNullOrWhiteSpace(instanceIdentity))
             {
@@ -275,7 +279,7 @@ namespace NeoCompose.Runtime
             InstanceIdentity = instanceIdentity;
             this.duration = duration;
             FPS = fps;
-            secondsPerFrame = 1f / fps;
+            secondsPerFrame = 1d / fps;
             CurrentFrame = 0;
         }
 
@@ -288,6 +292,18 @@ namespace NeoCompose.Runtime
         {
             get;
         }
+        /// <summary>Positive time multiplier for this clip and its children.</summary>
+        public float PlaybackSpeed
+        {
+            get => playbackSpeed;
+            set
+            {
+                if (!(value > 0f) || float.IsInfinity(value))
+                    throw new ArgumentOutOfRangeException(nameof(value));
+                playbackSpeed = value;
+            }
+        }
+
         public bool IsPlaying
         {
             get; private set;
@@ -454,22 +470,59 @@ namespace NeoCompose.Runtime
             }
             if (!IsPlaying || IsPaused || scaledDeltaTime <= 0f)
                 return;
-            elapsed += scaledDeltaTime;
-            int steps = 0;
+            elapsed += (double)scaledDeltaTime * playbackSpeed;
             long generation = playbackGeneration;
-            while (IsPlaying && !IsPaused && playbackGeneration == generation && elapsed >= secondsPerFrame)
+            int steps = 0;
+            double sampledAt = -1;
+            while (IsPlaying && !IsPaused && playbackGeneration == generation)
             {
-                elapsed -= secondsPerFrame;
-                AdvanceOneFrame();
-                if (IsPaused)
-                    elapsed = 0f;
-                steps += 1;
-                if (steps >= MaxFrameStepsPerTick)
+                double progress = elapsed / secondsPerFrame;
+                if (progress < nextBoundary)
                 {
-                    elapsed = 0f;
-                    break;
+                    if (progress > 0 && progress != sampledAt && definition?.NeedsSampling == true)
+                        Sample(progress, crossing: false);
+                    return;
+                }
+                if (nextBoundary < 1)
+                {
+                    sampledAt = nextBoundary;
+                    Sample(sampledAt, crossing: true);
+                }
+                else
+                {
+                    elapsed -= secondsPerFrame;
+                    sampledAt = -1;
+                    AdvanceOneFrame();
+                }
+                if (playbackGeneration != generation)
+                    return;
+                if (IsPaused || ++steps >= MaxFrameStepsPerTick)
+                {
+                    elapsed = IsPaused && sampledAt > 0 ? sampledAt * secondsPerFrame : 0;
+                    return;
                 }
             }
+        }
+
+        // A finite repeat holds the final key on its last pass.
+        private bool Wrap => !isOnce && !isBoomerang && loopsRemaining != 1;
+
+        private void Sample(double fraction, bool crossing)
+        {
+            double position = CurrentFrame + step * fraction;
+            if (!Wrap)
+                position = Math.Max(0, position);
+            definition!.Apply(new AnimationSample(CurrentFrame, position, false, Wrap,
+                new NeoAnimationCropWindow(0, duration), step, crossing: crossing), false);
+            // Render samples never advance or reschedule the event clock.
+            if (crossing)
+                ScheduleBoundary(fraction);
+        }
+
+        private void ScheduleBoundary(double fraction)
+        {
+            double next = fraction + (definition?.UntilNext ?? double.PositiveInfinity);
+            nextBoundary = next >= 1 - 1e-9 ? 1 : next;
         }
 
         void INeoAnimationPlayer.StopFromCoordinator() =>
@@ -551,7 +604,7 @@ namespace NeoCompose.Runtime
                 if (IsPlaying && playbackGeneration == generation)
                     OnPlay?.Invoke();
                 if (IsPlaying && playbackGeneration == generation)
-                    EnterFrame(CurrentFrame, useResolvedState: direction == NeoPlayDirection.Reverse);
+                    EnterFrame(CurrentFrame, useResolvedState: direction == NeoPlayDirection.Reverse, restart: true);
             }
             catch
             {
@@ -570,7 +623,7 @@ namespace NeoCompose.Runtime
                 if (isOnce || CompleteLoop())
                     CompleteNaturally();
                 else
-                    EnterFrame(0, useResolvedState: true);
+                    EnterFrame(0, useResolvedState: true, restart: true);
                 return;
             }
 
@@ -601,7 +654,7 @@ namespace NeoCompose.Runtime
                 }
                 EnterFrame(
                     initialStep > 0 ? 0 : duration - 1,
-                    useResolvedState: true);
+                    useResolvedState: true, restart: true);
                 return;
             }
 
@@ -635,10 +688,18 @@ namespace NeoCompose.Runtime
             return loopsRemaining == 0;
         }
 
-        private void EnterFrame(int frameIndex, bool useResolvedState)
+        private void EnterFrame(int frameIndex, bool useResolvedState, bool restart = false)
         {
             CurrentFrame = frameIndex;
-            applyFrame(frameIndex, useResolvedState);
+            if (definition is null)
+                applyFrame(frameIndex, useResolvedState);
+            else
+            {
+                int outgoing = isBoomerang && !restart && (frameIndex == 0 || frameIndex == duration - 1) ? -step : step;
+                definition.Apply(new AnimationSample(frameIndex, frameIndex, true, Wrap,
+                    new NeoAnimationCropWindow(0, duration), outgoing, restart), useResolvedState);
+            }
+            ScheduleBoundary(0);
             if (!frameEvents.TryGetValue(frameIndex, out Action[]? handlers))
                 return;
             foreach (Action handler in handlers)
