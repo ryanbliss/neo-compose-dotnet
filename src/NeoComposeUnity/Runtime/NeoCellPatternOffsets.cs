@@ -37,6 +37,8 @@ namespace NeoCompose.Runtime
             this.entries = entries;
         }
 
+        internal static NeoCellPatternOffsets ForQuery(Vector2Int[] offsets) => new(offsets);
+
         internal bool Contains(Vector2Int offset)
         {
             // Keep single probes and the common four/eight-neighbor patterns cheap.

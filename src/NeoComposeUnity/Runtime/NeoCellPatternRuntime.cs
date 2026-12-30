@@ -22,6 +22,29 @@ namespace NeoCompose.Runtime
         internal const string TranslateId = "system_efc67858-0c95-573f-a8a9-d7e07d0a1d55";
         internal const string UnionId = "system_77b14581-e34c-5eb1-a820-788618276e46";
 
+        // Only these System factories depend exclusively on their arguments.
+        // Never cache a variable, a user factory, or an arbitrary instance.
+        internal static bool IsLiteralPattern(Pointer? expression)
+        {
+            while (expression is CallFunctionPointer call && call.interfaceMember == null && call.memberKey == null)
+            {
+                foreach (var arg in call.args)
+                    if (arg is not ValuePointer)
+                        return false;
+                if (call.receiver.IsStatic)
+                    return call.memberId is
+                    "system_aaad2df6-e31e-5f5d-95b9-e265211faed5" or // Box
+                    "system_df8ebca6-a1d1-57c1-8762-227943fc51d8" or // Cross
+                    "system_82222600-f67f-5127-bb2d-278381b4ef2f" or // Ring
+                    "system_d803cfd5-ce53-57da-abc2-7cd69befeb01" or // Rect
+                    "system_ef0d4cbb-7182-5d93-9bb8-60a5a18f81a5"; // Line
+                if (call.memberId is not (TranslateId or WithCenterId or WithoutCenterId))
+                    return false;
+                expression = call.receiver.pointer;
+            }
+            return false;
+        }
+
         internal static bool Handles(string memberId) => memberId is
             ContainsId or CellsId or WithCenterId or WithoutCenterId or TranslateId or UnionId;
 

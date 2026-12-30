@@ -827,6 +827,7 @@ namespace NeoCompose.Runtime
     internal sealed class NeoTilePlacementRecord
     {
         internal NeoTileRange? ViewRange;
+        internal NeoClient? PendingCell;
         internal NeoTileProjection? Projection;
         internal long ProjectionRevision;
         public NeoTilePlacementRecord(
@@ -891,7 +892,7 @@ namespace NeoCompose.Runtime
         }
         public string? CellValueId
         {
-            get;
+            get; internal set;
         }
         public bool IsObjectCarried => SourceObjectInstanceId is not null;
 
@@ -1584,8 +1585,8 @@ namespace NeoCompose.Runtime
             string expectedTileFamilyClassId)
             where TTile : class, INeoValueReference
         {
-            if (LookupCache.TileRanges(layerId) is { Exclusive: true })
-                return ResolveTile(layerId, cell, expectedTileFamilyClassId)?.Tile as TTile;
+            if (LookupCache.TileRanges(layerId) is { } ranges && !ranges.Contested(cell))
+                return ResolveDisjointTile(ranges, layerId, cell, expectedTileFamilyClassId)?.Tile as TTile;
             var candidates = LookupCache.TileCandidatesAt(layerId, cell);
             for (int i = candidates.Count - 1; i >= 0; i--)
             {
@@ -1717,6 +1718,14 @@ namespace NeoCompose.Runtime
                         result.Add(item.Tile);
                 return result;
             }
+            if (LookupCache.RangeCells(layerId) is { } positions)
+            {
+                var result = new List<NeoGeneratedClassValue>(positions.Count);
+                foreach (var cell in positions)
+                    if (ResolveTile(layerId, cell, expectedTileFamilyClassId) is { } item)
+                        result.Add(item.Tile);
+                return result;
+            }
             var cells = LookupCache.TileCandidatesInCellOrder(layerId);
             var values = new List<NeoGeneratedClassValue>(cells.Count);
             foreach (var candidates in cells)
@@ -1742,33 +1751,36 @@ namespace NeoCompose.Runtime
             Vector2Int cell,
             string expectedTileFamilyClassId = "")
         {
-            if (LookupCache.TileRanges(layerId) is { Exclusive: true } ranges)
-            {
-                var winner = ranges.SingleAt(cell);
-                if (winner == null)
-                    return null;
-                if (!client.ReadsUnobserved)
-                    return ResolveRecord(layerId, client.TileView(winner, cell), expectedTileFamilyClassId);
-                ref var slot = ref winner.ViewSlot(cell);
-                if (slot is { Projection: { } projection } record && record.ProjectionRevision == client.NodeRevision &&
-                    ReferenceEquals(record.ViewRange, winner) && record.AssetClassId == winner.TypeAt(cell) &&
-                    ClassExtendsClass(record.AssetClassId, expectedTileFamilyClassId))
-                {
-                    return projection;
-                }
-                var current = client.TileView(winner, cell);
-                var result = ResolveRecord(layerId, current, expectedTileFamilyClassId);
-                if (result != null)
-                {
-                    slot = current;
-                    current.ProjectionRevision = client.NodeRevision;
-                }
-                return result;
-            }
+            if (LookupCache.TileRanges(layerId) is { } ranges && !ranges.Contested(cell))
+                return ResolveDisjointTile(ranges, layerId, cell, expectedTileFamilyClassId);
             return ResolveWinner(
                 layerId,
                 LookupCache.TileCandidatesAt(layerId, cell),
                 expectedTileFamilyClassId);
+        }
+
+        private NeoTileProjection? ResolveDisjointTile(NeoTileGridLookupCache.RangeIndex ranges, string layerId, Vector2Int cell, string expectedTileFamilyClassId)
+        {
+            var winner = ranges.SingleAt(cell, out var type);
+            if (winner == null)
+                return ranges.Exclusive ? null : ResolveWinner(layerId, LookupCache.TileCandidatesAt(layerId, cell), expectedTileFamilyClassId);
+            if (!client.ReadsUnobserved)
+                return ResolveRecord(layerId, client.TileView(winner, cell), expectedTileFamilyClassId);
+            ref var slot = ref winner.ViewSlot(cell);
+            if (slot is { Projection: { } projection } record && record.ProjectionRevision == client.NodeRevision &&
+                ReferenceEquals(record.ViewRange, winner) && record.AssetClassId == type &&
+                ClassExtendsClass(record.AssetClassId, expectedTileFamilyClassId))
+            {
+                return projection;
+            }
+            var current = client.TileView(winner, cell);
+            var result = ResolveRecord(layerId, current, expectedTileFamilyClassId);
+            if (result != null)
+            {
+                slot = current;
+                current.ProjectionRevision = client.NodeRevision;
+            }
+            return result;
         }
 
         internal NeoTileProjection? ResolveTileCached(

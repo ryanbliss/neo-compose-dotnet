@@ -723,6 +723,8 @@ namespace NeoCompose.Runtime
                 get; set;
             }
 
+            public Vector3Int[] BatchPositions = Array.Empty<Vector3Int>();
+            public TileBase[] BatchTiles = Array.Empty<TileBase>();
             public bool HalfOffset;
             public bool UsesCorners;
             public bool HasOtherRules;
@@ -1524,20 +1526,21 @@ namespace NeoCompose.Runtime
                 renderedTilesByLayerId[layer.LayerId] = renderedTiles;
             }
 
-            foreach (var cell in change.CellsToClear)
-            {
-                if (change.SourceKind == NeoTileGridChangeSourceKind.Direct)
+            if (change.SourceKind != NeoTileGridChangeSourceKind.Direct || smartTileMatcher != null ||
+                !TryRenderRangeBatch(registration, renderedTiles, change.CellsToClear, clear: true))
+                foreach (var cell in change.CellsToClear)
                 {
-                    SetTileBaseAt(registration, renderedTiles, cell, null);
-                    continue;
+                    if (change.SourceKind == NeoTileGridChangeSourceKind.Direct)
+                    {
+                        SetTileBaseAt(registration, renderedTiles, cell, null);
+                        continue;
+                    }
+                    SetResolvedTileAt(registration, renderedTiles, cell);
                 }
-                SetResolvedTileAt(registration, renderedTiles, cell);
-            }
 
-            foreach (var cell in change.CellsToSetOrRefresh)
-            {
-                SetResolvedTileAt(registration, renderedTiles, cell);
-            }
+            if (!TryRenderRangeBatch(registration, renderedTiles, change.CellsToSetOrRefresh))
+                foreach (var cell in change.CellsToSetOrRefresh)
+                    SetResolvedTileAt(registration, renderedTiles, cell);
             UpdateChunkCulling(registration);
 
             registration.Provider?.OnRenderTargetChanged(
@@ -1547,6 +1550,65 @@ namespace NeoCompose.Runtime
                     registration.Content,
                     registration.Target,
                     change));
+        }
+
+        // A change to ordinary terrain needs one Tilemap submission. Check the
+        // entire batch before writing so smart neighbors, corner maps and
+        // overlapping links still follow their normal refresh rules.
+        private bool TryRenderRangeBatch(TileLayerTargetRegistration registration,
+            Dictionary<Vector2Int, TileBase> rendered, IReadOnlyList<Vector2Int> cells, bool clear = false)
+        {
+            if (cells.Count < 8 || registration.UsesCorners || registration.HalfOffset || registration.AdditionalMaps != null ||
+                registration.Layer is not NeoGeneratedTileLayerValue layer ||
+                layer.BoundPrimitive.LookupCache.TileRanges(layer.LayerId) is not { } ranges)
+                return false;
+            // Unity expects exact lengths. Keep the large weather buffers
+            // when a smaller brush intervenes between two field updates.
+            if (registration.BatchPositions.Length < cells.Count)
+            {
+                registration.BatchPositions = new Vector3Int[cells.Count];
+                registration.BatchTiles = new TileBase[cells.Count];
+            }
+            var positions = registration.BatchPositions.Length == cells.Count ? registration.BatchPositions : new Vector3Int[cells.Count];
+            var tiles = registration.BatchTiles.Length == cells.Count ? registration.BatchTiles : new TileBase[cells.Count];
+            if (clear)
+            {
+                Array.Clear(tiles, 0, cells.Count);
+                for (int i = 0; i < cells.Count; i++)
+                {
+                    var cell = cells[i];
+                    rendered.Remove(cell);
+                    positions[i] = new Vector3Int(cell.x, cell.y, 0);
+                }
+                registration.Target.Tilemap.SetTiles(positions, tiles);
+                return true;
+            }
+            string? last = null;
+            TileBase? tile = null;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                var cell = cells[i];
+                ranges.WinnerAt(cell, out _, out var type);
+                if (type.Length == 0)
+                    return false;
+                if (last != type)
+                {
+                    if (!tileBasesByClassId.TryGetValue(type, out tile))
+                    {
+                        var resolved = layer.RenderProjection(cell);
+                        tile = resolved == null ? null : TileBaseFor(resolved.Tile);
+                    }
+                    if (tile is not Tile && tile is not NeoRuleTile { AdditionalOrders: { Count: 0 } })
+                        return false;
+                    last = type;
+                }
+                positions[i] = new Vector3Int(cell.x, cell.y, 0);
+                tiles[i] = tile!;
+            }
+            for (int i = 0; i < cells.Count; i++)
+                rendered[cells[i]] = tiles[i];
+            SetTileBatch(registration.Target.Tilemap, positions, tiles, cells.Count);
+            return true;
         }
 
         private void SetResolvedTileAt(

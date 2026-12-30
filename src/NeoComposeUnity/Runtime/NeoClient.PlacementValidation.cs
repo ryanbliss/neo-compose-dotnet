@@ -673,8 +673,13 @@ namespace NeoCompose.Runtime
         private void ValidateWritePlan(NeoWritePlan plan, WriteValidationScratch scratch)
         {
             // Only a fully validated, geometry-preserving conversion qualifies.
-            if (plan.Recolor is { } recolor && recolor.IsCurrent(plan))
+            var recolor = plan.Recolor;
+            if (recolor != null && !recolor.IsCurrent(plan))
+                recolor = null;
+            if (recolor is { StandaloneCount: 0 })
                 return;
+            // Mixed batches still validate the individual rows and their
+            // containment routes against the candidate placement graph.
             plan.Recolor = null;
             if (plan.ObjectInsertion is null && TryValidateCachedObjectRemoval(plan))
                 return;
@@ -787,8 +792,11 @@ namespace NeoCompose.Runtime
                     return;
                 if (plan.ObjectInsertion is not null && TryValidateObjectInsertion(plan, primitives))
                     return;
-                if (TryValidateDirectTileConversions(plan, scratch))
+                if (TryValidateDirectTileConversions(plan, scratch, recolor))
+                {
+                    plan.Recolor = recolor;
                     return;
+                }
                 foreach (string tileId in tiles)
                     ValidateTileRow(tileId);
 #if NEO_COMPOSE_PROFILING

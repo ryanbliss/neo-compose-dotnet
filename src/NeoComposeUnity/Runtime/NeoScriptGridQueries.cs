@@ -311,6 +311,24 @@ namespace NeoCompose.Runtime
 
         internal static bool ReturnsFreshList(string? memberId) => false;
 
+        // A query consumes only offsets. A literal System pattern can be
+        // shared across receivers without retaining a script object, a
+        // receiver or a query result. Always evaluate dynamic arguments.
+        internal static object? PatternArgument(NSGetterEvaluator.CallSiteTarget target, Pointer expression, NeoScriptScope scope, NSGetterEvaluator.Context ctx)
+        {
+            if (target.constantPattern is { } snapshot)
+                return snapshot;
+            var value = NSGetterEvaluator.EvaluatePointer(expression, scope, ctx);
+            if (target.memberId is GetObjectsId or GetTileId or GetTilesId or TileGetObjectsId or TileGetTileId or TileGetTilesId &&
+                NeoCellPatternRuntime.IsLiteralPattern(expression))
+            {
+                var offsets = NeoCellPatternOffsets.Read(value, ctx);
+                if (offsets.Length <= 4096)
+                    return target.constantPattern = NeoCellPatternOffsets.ForQuery(offsets);
+            }
+            return value;
+        }
+
         internal bool TryInvoke(
             string memberId,
             object? receiver,
@@ -508,7 +526,7 @@ namespace NeoCompose.Runtime
             Vector2Int[]? pattern = null;
             if (query != Query.ObjectOffsets)
             {
-                pattern = source is NeoGeneratedCellPatternValue view ? view.Offsets
+                pattern = source is NeoCellPatternOffsets fixedPattern ? fixedPattern.Values : source is NeoGeneratedCellPatternValue view ? view.Offsets
                     : NeoCellPatternOffsets.Read(source, ctx ??= QueryContext(receiverId));
             }
 
@@ -562,8 +580,29 @@ namespace NeoCompose.Runtime
             {
                 var cell = Cell(origin, offset);
                 client.NoteGridRead(content, receiverId, cell, true);
-                if (content.GetTile(cell)?.valueId is string tileId)
-                    yield return tileId;
+                // Script cursors read the row directly. Do not create a generated
+                // C# wrapper only to discard it after reading its id.
+                var layers = content.TileLayersInOrder;
+                for (int i = layers.Count - 1; i >= 0; i--)
+                {
+                    var layer = layers[i];
+                    if (layer is NeoGeneratedTileLayerValue generated &&
+                       generated.BoundPrimitive.LookupCache.TileRanges(layer.LayerId) is { } ranges && !ranges.Contested(cell))
+                    {
+                        if (ranges.SingleAt(cell, out _) is { } range)
+                        {
+                            yield return client.TileView(range, cell).PlacementValueId;
+                            break;
+                        }
+                        if (ranges.Standalone == null)
+                            continue;
+                    }
+                    if (layer.GetTile(cell) is not { } tile)
+                        continue;
+                    if (tile.valueId is string tileId)
+                        yield return tileId;
+                    break;
+                }
             }
         }
 

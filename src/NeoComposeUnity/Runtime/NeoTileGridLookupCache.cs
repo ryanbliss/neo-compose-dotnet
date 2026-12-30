@@ -358,12 +358,18 @@ namespace NeoCompose.Runtime
                 return;
             }
             if (plan.Recolor is { } edit && edit.GridId == primitive.GridValueId && tileLayers.TryGetValue(edit.LayerId, out var index)
-                && index.Ranges is { CanBatch: true } ranges && edit.Apply(ranges))
+                && index.Ranges is { UniqueRows: true } ranges && edit.Apply(ranges))
             {
+                if (plan.ValidatedTileConversions is { Count: > 0 } singles)
+                {
+                    ApplyTileConversions(singles);
+                    // The recolor delta already includes those exact positions.
+                    convertedTileCells.Remove(edit.LayerId);
+                }
                 publishedRecolor = edit;
                 return;
             }
-            if (plan.ValidatedTileConversions is { Count: not 0 } conversions)
+            if (plan.Recolor == null && plan.ValidatedTileConversions is { Count: not 0 } conversions)
             {
                 ApplyTileConversions(conversions);
                 return;
@@ -633,6 +639,19 @@ namespace NeoCompose.Runtime
                     if (!pair.Value.CandidatesByCell.TryGetValue(cell.Key, out var previous)
                         || TileCandidatesChanged(previous, cell.Value, changedIds))
                         refresh.Add(cell.Key);
+                if (pair.Value.Ranges is { Exclusive: true } previousRanges && next.CandidatesByCell.Count == 0 &&
+                    (next.Ranges == null || next.Ranges.Items.TrueForAll(static range => range.State.UniformlyEmpty)))
+                {
+                    int count = 0;
+                    foreach (var range in previousRanges.Items)
+                        count += range.State.Count(range.Width, range.Height);
+                    clear.Capacity = count;
+                    foreach (var range in previousRanges.Items)
+                        clear.AddRange(range.Cells());
+                    if (clear.Count != 0)
+                        tiles.Add(new NeoTileLayerChangedArgs(pair.Key, clear, cleared: true));
+                    continue;
+                }
                 RangeDelta(pair.Value, next, clear, refresh);
                 if (clear.Count == 0 && refresh.Count == 0)
                     continue;
@@ -848,7 +867,7 @@ namespace NeoCompose.Runtime
                 Dictionary<Vector2Int, List<NeoTilePlacementRecord>> candidatesByCell)
             {
                 Ranges = build.Ranges;
-                Ranges?.IncludeStandalone(build.Records);
+                Ranges?.IncludeStandalone(build.Records, candidatesByCell);
                 SkippedEntries = build.SkippedEntries;
                 var records = build.Records;
                 Records = records;

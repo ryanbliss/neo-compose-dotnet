@@ -36,8 +36,73 @@ namespace NeoCompose.Runtime
         internal struct Block
         {
             public int color;
+            [JsonIgnore] public int[]? pixels;
+            // Early builds of schema 49 wrote a JSON index array.
+            [JsonProperty("pixels")]
+            private int[]? LegacyPixels
+            {
+                set
+                {
+                    if (value is not { Length: Side * Side } || Array.Exists(value, i => i < 0))
+                        throw new JsonSerializationException("Invalid legacy tile block.");
+                    pixels = value;
+                }
+            }
+
+            // A partial block always has 256 entries. Its byte length therefore
+            // encodes the index width without a header. A two-class field needs
+            // just 32 bytes per mixed block, instead of 256 JSON integers.
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-            public int[]? pixels;
+            private byte[]? packed
+            {
+                get
+                {
+                    if (pixels == null)
+                        return null;
+                    int bits = 1;
+                    foreach (int index in pixels)
+                        while (bits < 31 && (index >> bits) != 0)
+                            bits++;
+                    var bytes = new byte[Side * Side / 8 * bits];
+                    ulong buffer = 0;
+                    int used = 0, offset = 0;
+                    foreach (int index in pixels)
+                    {
+                        buffer |= (ulong)(uint)index << used;
+                        used += bits;
+                        while (used >= 8)
+                        {
+                            bytes[offset++] = (byte)buffer;
+                            buffer >>= 8;
+                            used -= 8;
+                        }
+                    }
+                    return bytes;
+                }
+                set
+                {
+                    if (value == null)
+                        return;
+                    const int plane = Side * Side / 8;
+                    int bits = value.Length / plane;
+                    if (bits < 1 || bits > 31 || value.Length % plane != 0)
+                        throw new JsonSerializationException("Invalid tile palette block size.");
+                    pixels = new int[Side * Side];
+                    ulong buffer = 0, mask = (1UL << bits) - 1;
+                    int used = 0, offset = 0;
+                    for (int i = 0; i < pixels.Length; i++)
+                    {
+                        while (used < bits)
+                        {
+                            buffer |= (ulong)value[offset++] << used;
+                            used += 8;
+                        }
+                        pixels[i] = (int)(buffer & mask);
+                        buffer >>= bits;
+                        used -= bits;
+                    }
+                }
+            }
         }
 
         internal NeoTileState Copy() => new NeoTileState
@@ -62,6 +127,17 @@ namespace NeoCompose.Runtime
         {
             ref var block = ref Blocks[Index(x, y, width)];
             return Palette[block.pixels is null ? block.color : block.pixels[Pixel(x, y)]];
+        }
+
+        internal bool UniformlyEmpty
+        {
+            get
+            {
+                foreach (var block in Blocks)
+                    if (block.pixels != null || Palette[block.color].Length != 0)
+                        return false;
+                return true;
+            }
         }
 
         internal int Count(int width, int height)
@@ -128,22 +204,33 @@ namespace NeoCompose.Runtime
                     }
                     continue;
                 }
-                int same = 0;
+                // Most two-class edits collapse a mixed block. Record the
+                // delta first and only copy pixels if another class survives.
+                int start = delta.Count;
+                bool uniform = true;
                 for (int dy = 0; dy < h; dy++)
                     for (int dx = 0; dx < w; dx++)
                     {
                         int before = block.pixels![dy * Side + dx];
                         if (eligible[before])
                         {
-                            Set(x + dx, y + dy, width, code);
                             delta.Add(origin + new Vector2Int(x + dx, y + dy));
                             changed++;
                         }
-                        if (before == code || eligible[before])
-                            same++;
+                        else if (before != code)
+                            uniform = false;
                     }
-                if (same == w * h)
+                if (uniform)
                     block = new Block { color = code };
+                else if (delta.Count > start)
+                {
+                    block.pixels = (int[])block.pixels!.Clone();
+                    for (int k = start; k < delta.Count; k++)
+                    {
+                        var p = delta[k] - origin;
+                        block.pixels[Pixel(p.x, p.y)] = code;
+                    }
+                }
             }
             return changed;
         }
@@ -183,13 +270,21 @@ namespace NeoCompose.Runtime
             if (State.Blocks.Length != NeoTileState.Columns(Width) * NeoTileState.Columns(Height) || State.Palette.Count == 0)
                 throw new InvalidOperationException($"Invalid tile blocks on '{row.id}'.");
         }
+        internal bool Contains(Vector2Int cell) =>
+            (uint)(cell.x - Anchor.Cell.x) < (uint)Width && (uint)(cell.y - Anchor.Cell.y) < (uint)Height;
+
         internal string TypeAt(Vector2Int cell)
         {
             var p = cell - Anchor.Cell;
             return (uint)p.x < (uint)Width && (uint)p.y < (uint)Height ? State.Read(p.x, p.y, Width) : string.Empty;
         }
+        internal double StampAt(Vector2Int cell)
+        {
+            var p = cell - Anchor.Cell;
+            return State.PlacedAt?.GetValueOrDefault(p.y * Width + p.x, Anchor.UpdatedAtMs) ?? Anchor.UpdatedAtMs;
+        }
         internal string Id(Vector2Int cell) => CellId(Anchor.SourceTileLayerLinkId, Local + (cell - Anchor.Cell));
-        internal static string CellId(string link, Vector2Int p) => NeoClient.VirtualValueId(link, FormattableString.Invariant($"cell:{p.x}:{p.y}"));
+        internal static string CellId(string link, Vector2Int p) => NeoClient.VirtualValueId(link, string.Concat("cell:", p.x.ToString(System.Globalization.CultureInfo.InvariantCulture), ":", p.y.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         internal IEnumerable<Vector2Int> Cells()
         {
             for (int y = 0; y < Height; y++)
@@ -206,41 +301,53 @@ namespace NeoCompose.Runtime
         internal NeoTilePlacementRecord TileView(NeoTileRange range, Vector2Int cell)
         {
             var anchor = range.Anchor;
-            var p = range.Local + (cell - anchor.Cell);
             ref var slot = ref range.ViewSlot(cell);
             string id = slot?.PlacementValueId ?? range.Id(cell);
             var found = VirtualRow(id, out var live) ? (live as ObjectMemberValue)?.tileView : null;
             var type = range.TypeAt(cell);
-            var delta = cell - anchor.Cell;
-            var stamp = range.State.PlacedAt?.GetValueOrDefault(delta.y * range.Width + delta.x, anchor.UpdatedAtMs) ?? anchor.UpdatedAtMs;
+            var stamp = range.StampAt(cell);
             if (found != null && found.Cell == cell && found.AssetClassId == type && found.UpdatedAtMs == stamp && found.Ownership == anchor.Ownership)
             {
                 found.ViewRange = range;
                 return slot = found;
             }
-            string cid = found?.CellValueId ?? VirtualValueId(id, "Cell");
+            string? cid = found?.CellValueId;
             var record = new NeoTilePlacementRecord(id, id, cell, type, anchor.Ownership, anchor.Order, anchor.SourceTileLayerLinkId, anchor.SourceObjectInstanceId, stamp, cid);
             record.ViewRange = range;
             if (found != null && found.AssetClassId != type && (nodesByValueId.ContainsKey(id) || generatedValuesByValueId.ContainsKey(id)))
                 DisposeWrappersTouchingRows(new[] { id });
             if (type.Length == 0)
                 return record;
-            var vector = new Vector2MemberValue { id = cid, value = new NeoVector2Value { x = p.x, y = p.y }, mapKey = range.Row.mapKey };
             var tile = new ObjectMemberValue
             {
                 id = id,
                 classId = type,
                 tileView = record,
                 mapKey = range.Row.mapKey,
-                containerId = range.Row.containerId,
-                value = new Dictionary<string, string> { { "Cell", cid } }
+                containerId = range.Row.containerId
             };
             var ownership = anchor.Ownership ?? (TryGetValueOwnership(range.Row.id, out var current) ? current : NeoValueOwnership.Asset);
-            SetVirtualValue(cid, vector, ownership);
+            record.PendingCell = this;
+            if (cid != null)
+                OpenTileCell(tile, record, ownership);
             SetVirtualValue(id, tile, ownership);
-            SyncVirtualValueNode(cid, vector, ownership);
             SyncVirtualValueNode(id, tile, ownership);
             return slot = record;
+        }
+
+        // Getting a tile, its identity or its class does not read Cell. Keep the
+        // vector and child map out of the row index until a field read needs them.
+        internal void OpenTileCell(ObjectMemberValue tile, NeoTilePlacementRecord record, NeoValueOwnership? owner = null)
+        {
+            var range = record.ViewRange!;
+            var p = range.Local + (record.Cell - range.Anchor.Cell);
+            var cid = record.CellValueId ??= VirtualValueId(tile.id, "Cell");
+            var ownership = owner ?? record.Ownership ?? (TryGetValueOwnership(range.Row.id, out var current) ? current : NeoValueOwnership.Asset);
+            var vector = new Vector2MemberValue { id = cid, value = new NeoVector2Value { x = p.x, y = p.y }, mapKey = range.Row.mapKey };
+            tile.value = new() { { "Cell", cid } };
+            record.PendingCell = null;
+            SetVirtualValue(cid, vector, ownership);
+            SyncVirtualValueNode(cid, vector, ownership);
         }
 
         internal bool TryTileAddress(string id, out (NeoTileRange range, Vector2Int cell) address)
@@ -457,30 +564,46 @@ namespace NeoCompose.Runtime
             internal readonly List<NeoTileRange> Items = new();
             internal readonly Dictionary<string, NeoTileRange> ById = new();
             private readonly Dictionary<Vector2Int, List<NeoTileRange>> buckets = new();
-            internal bool Exclusive = true;
-            internal bool CanBatch = true;
+            // Only competing cells need priority resolution. All other
+            // locations on the same layer still use the shared block edit.
+            private HashSet<Vector2Int>? conflicts;
+            internal bool UniqueRows => Items.Count == ById.Count;
+            internal bool Exclusive => CanBatch && Standalone == null;
+            internal bool CanBatch => UniqueRows && conflicts is not { Count: > 0 };
+            internal bool Contested(Vector2Int cell) => conflicts?.Contains(cell) == true;
             internal List<NeoTilePlacementRecord>? Standalone;
-            internal void IncludeStandalone(List<NeoTilePlacementRecord> records)
+            internal List<Vector2Int>? Ordered;
+            private Dictionary<Vector2Int, List<NeoTilePlacementRecord>>? standaloneByCell;
+            internal void IncludeStandalone(List<NeoTilePlacementRecord> records, Dictionary<Vector2Int, List<NeoTilePlacementRecord>> candidates)
             {
-                CanBatch = Exclusive;
                 if (records.Count == 0)
                     return;
-                Exclusive = false;
                 Standalone = records;
+                standaloneByCell = candidates;
                 var seen = new HashSet<Vector2Int>();
                 foreach (var record in records)
-                {
-                    if (!seen.Add(record.Cell))
-                        CanBatch = false;
-                    if (At(record.Cell) is not { } nearby)
-                        continue;
+                    if (!seen.Add(record.Cell) || Covers(record.Cell))
+                        (conflicts ??= new()).Add(record.Cell);
+            }
+            private bool Covers(Vector2Int cell)
+            {
+                if (At(cell) is { } nearby)
                     foreach (var range in nearby)
-                    {
-                        var delta = record.Cell - range.Anchor.Cell;
-                        if ((uint)delta.x < (uint)range.Width && (uint)delta.y < (uint)range.Height)
-                            CanBatch = false;
-                    }
-                }
+                        if (range.Contains(cell))
+                            return true;
+                return false;
+            }
+            internal void RefreshConflict(Vector2Int cell, int singles)
+            {
+                Ordered = null;
+                if (At(cell) is { } nearby)
+                    foreach (var range in nearby)
+                        if (range.Contains(cell))
+                            singles++;
+                if (singles > 1)
+                    (conflicts ??= new()).Add(cell);
+                else
+                    conflicts?.Remove(cell);
             }
             private Dictionary<string, (NeoTileRange range, Vector2Int cell)>? addresses;
             internal bool TryAddress(string id, out (NeoTileRange range, Vector2Int cell) result)
@@ -503,8 +626,7 @@ namespace NeoCompose.Runtime
             internal void Add(NeoTileRange range)
             {
                 Items.Add(range);
-                if (!ById.TryAdd(range.Row.id, range))
-                    Exclusive = false;
+                ById.TryAdd(range.Row.id, range);
                 var p = range.Anchor.Cell;
                 var first = Bucket(p);
                 var last = Bucket(p + new Vector2Int(range.Width - 1, range.Height - 1));
@@ -517,21 +639,100 @@ namespace NeoCompose.Runtime
                         foreach (var other in list)
                         {
                             var q = other.Anchor.Cell;
-                            if ((long)p.x < (long)q.x + other.Width && (long)q.x < (long)p.x + range.Width &&
-                               (long)p.y < (long)q.y + other.Height && (long)q.y < (long)p.y + range.Height)
-                                Exclusive = false;
+                            int left = Math.Max(Math.Max(p.x, q.x), x << 4), bottom = Math.Max(Math.Max(p.y, q.y), y << 4);
+                            long right = Math.Min(Math.Min((long)p.x + range.Width, (long)q.x + other.Width), ((long)x + 1) << 4);
+                            long top = Math.Min(Math.Min((long)p.y + range.Height, (long)q.y + other.Height), ((long)y + 1) << 4);
+                            for (long cy = bottom; cy < top; cy++)
+                                for (long cx = left; cx < right; cx++)
+                                    (conflicts ??= new()).Add(new Vector2Int((int)cx, (int)cy));
                         }
                         list.Add(range);
                     }
             }
-            internal NeoTileRange? SingleAt(Vector2Int cell)
+            // Movement changes the world buckets, never link-local identity.
+            // Only occupied cells of the old and new footprints need a delta.
+            internal void Replace(NeoTileRange before, NeoTileRange after)
+            {
+                Items[Items.IndexOf(before)] = after;
+                ById[before.Row.id] = after;
+                addresses = null;
+                Ordered = null;
+                UpdateBuckets(before, false);
+                UpdateBuckets(after, true);
+            }
+
+            private void UpdateBuckets(NeoTileRange range, bool add)
+            {
+                var first = Bucket(range.Anchor.Cell);
+                var last = Bucket(range.Anchor.Cell + new Vector2Int(range.Width - 1, range.Height - 1));
+                for (int y = first.y; y <= last.y; y++)
+                    for (int x = first.x; x <= last.x; x++)
+                    {
+                        var key = new Vector2Int(x, y);
+                        if (add)
+                        {
+                            if (!buckets.TryGetValue(key, out var list))
+                                buckets[key] = list = new();
+                            list.Add(range);
+                        }
+                        else
+                        {
+                            var list = buckets[key];
+                            list.Remove(range);
+                            if (list.Count == 0)
+                                buckets.Remove(key);
+                        }
+                    }
+            }
+            // Match CompareLoserToWinner without opening value rows. The
+            // standalone bucket is already sorted. Only equal stamps need ids.
+            internal NeoTileRange? WinnerAt(Vector2Int cell, out NeoTilePlacementRecord? single, out string type)
+            {
+                single = null;
+                if (!Contested(cell))
+                {
+                    var only = SingleAt(cell, out type);
+                    if (only != null || standaloneByCell == null)
+                        return only;
+                }
+                if (standaloneByCell != null && standaloneByCell.TryGetValue(cell, out var records) && records.Count > 0)
+                    single = records[records.Count - 1];
+                type = single?.AssetClassId ?? string.Empty;
+                double stamp = single?.UpdatedAtMs ?? double.NegativeInfinity;
+                NeoTileRange? best = null;
+                if (At(cell) is { } nearby)
+                    foreach (var range in nearby)
+                    {
+                        string candidate = range.TypeAt(cell);
+                        if (candidate.Length == 0)
+                            continue;
+                        double next = range.StampAt(cell);
+                        int comparison = next.CompareTo(stamp);
+                        if (comparison < 0 || comparison == 0 && string.CompareOrdinal(range.Id(cell), best?.Id(cell) ?? single?.InstanceId) >= 0)
+                            continue;
+                        best = range;
+                        stamp = next;
+                        type = candidate;
+                        single = null;
+                    }
+                return best;
+            }
+            internal NeoTileRange? SingleAt(Vector2Int cell, out string type)
             {
                 if (Items.Count == 1)
-                    return Items[0].TypeAt(cell).Length == 0 ? null : Items[0];
+                {
+                    var only = Items[0];
+                    type = only.TypeAt(cell);
+                    return type.Length == 0 ? null : only;
+                }
                 if (At(cell) is { } candidates)
                     foreach (var candidate in candidates)
-                        if (candidate.TypeAt(cell).Length != 0)
+                    {
+                        type = candidate.TypeAt(cell);
+                        if (type.Length != 0)
                             return candidate;
+                    }
+                type = string.Empty;
                 return null;
             }
             internal List<NeoTileRange>? At(Vector2Int cell) => buckets.TryGetValue(Bucket(cell), out var list) ? list : null;
@@ -544,12 +745,27 @@ namespace NeoCompose.Runtime
             var index = GetTileLayerIndex(layerId);
             if (index.Ranges is not { } ranges)
                 return null;
-            var cells = new HashSet<Vector2Int>(index.CandidatesByCell.Keys);
-            foreach (var range in ranges.Items)
-                cells.UnionWith(range.Cells());
-            var ordered = new List<Vector2Int>(cells);
+            if (ranges.Ordered != null)
+                return ranges.Ordered;
+            var ordered = new List<Vector2Int>(index.CandidatesByCell.Keys);
+            if (ranges.CanBatch)
+            {
+                int count = ordered.Count;
+                foreach (var range in ranges.Items)
+                    count += range.State.Count(range.Width, range.Height);
+                ordered.Capacity = count;
+                foreach (var range in ranges.Items)
+                    ordered.AddRange(range.Cells());
+            }
+            else
+            {
+                var cells = new HashSet<Vector2Int>(ordered);
+                foreach (var range in ranges.Items)
+                    cells.UnionWith(range.Cells());
+                ordered = new List<Vector2Int>(cells);
+            }
             ordered.Sort(static (a, b) => a.y != b.y ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x));
-            return ordered;
+            return ranges.Ordered = ordered;
         }
 
         private NeoTilePlacementRecord? FindRangeTile(TileLayerIndex index, string id)
@@ -577,13 +793,7 @@ namespace NeoCompose.Runtime
 
         internal NeoTileRange? RenderRange(string layer, Vector2Int cell)
         {
-            var index = GetTileLayerIndex(layer);
-            if (index.Ranges is { Exclusive: true } single)
-                return single.SingleAt(cell);
-            if (index.Ranges == null)
-                return null;
-            var candidates = TileCandidatesAt(layer, cell);
-            return candidates.Count == 0 ? null : candidates[candidates.Count - 1].ViewRange;
+            return GetTileLayerIndex(layer).Ranges?.WinnerAt(cell, out _, out _);
         }
 
         private static void RangeDelta(TileLayerIndex before, TileLayerIndex after, List<Vector2Int> clear, List<Vector2Int> refresh)
@@ -673,7 +883,7 @@ namespace NeoCompose.Runtime
         internal readonly string GridId, LayerId;
         internal readonly List<Vector2Int> Cells = new();
         internal readonly Dictionary<string, ObjectMemberValue> Rows = new();
-        internal int Version;
+        internal int Version, StandaloneCount;
         internal NeoTileRecolor(string grid, string layer)
         {
             GridId = grid;
@@ -681,7 +891,7 @@ namespace NeoCompose.Runtime
         }
         internal bool IsCurrent(NeoWritePlan plan)
         {
-            if (plan.Version != Version || plan.Bindings.Count != 0 || plan.Rows.Count != Rows.Count)
+            if (plan.Version != Version || plan.Bindings.Count != 0 || plan.Rows.Count != Rows.Count + StandaloneCount)
                 return false;
             foreach (var pair in Rows)
                 if (!ReferenceEquals(plan.Resolve(pair.Key), pair.Value))
@@ -709,7 +919,7 @@ namespace NeoCompose.Runtime
             string layer, NeoTileGridLookupCache.RangeIndex index, string from, string to, Vector2Int center, Vector2Int[]? offsets)
         {
             var edit = new NeoTileRecolor(grid.GridValueId, layer);
-            bool Matches(string type) => type.Length != 0 && type != to && ClassExtendsClass(type, from);
+            bool Matches(string type) => type.Length != 0 && type != to && ClassChainContains(type, from);
             ObjectMemberValue Stage(NeoTileRange range, NeoTileState state)
             {
                 var next = (ObjectMemberValue)CloneRowForWrite(range.Row);
@@ -727,8 +937,17 @@ namespace NeoCompose.Runtime
                         continue;
                     if (offsets != null && Array.IndexOf(offsets, record.Cell - center) < 0)
                         continue;
+                    if (index.Contested(record.Cell))
+                    {
+                        index.WinnerAt(record.Cell, out var winner, out _);
+                        if (!ReferenceEquals(record, winner))
+                            continue;
+                    }
                     if (StageTileConversion(plan, ownership, record.PlacementValueId, to))
+                    {
                         standalone++;
+                        edit.Cells.Add(record.Cell);
+                    }
                 }
             if (offsets == null)
             {
@@ -737,7 +956,29 @@ namespace NeoCompose.Runtime
                     if (WritableTileSource(ownership, range) is not { } source)
                         continue;
                     var state = source.Copy();
-                    if (state.Recolor(range.Width, range.Height, Matches, to, range.Anchor.Cell, edit.Cells) > 0)
+                    int start = edit.Cells.Count;
+                    if (state.Recolor(range.Width, range.Height, Matches, to, range.Anchor.Cell, edit.Cells) == 0)
+                        continue;
+                    if (!index.CanBatch)
+                    {
+                        // Undo the hidden portion in the staged copy. Compare
+                        // against the committed winners until the entire edit
+                        // is ready, including the other overlapping ranges.
+                        int write = start;
+                        for (int i = start; i < edit.Cells.Count; i++)
+                        {
+                            var cell = edit.Cells[i];
+                            if (index.Contested(cell) && !ReferenceEquals(index.WinnerAt(cell, out _, out _), range))
+                            {
+                                var p = cell - range.Anchor.Cell;
+                                state.Set(p.x, p.y, range.Width, state.Color(source.Read(p.x, p.y, range.Width)));
+                            }
+                            else
+                                edit.Cells[write++] = cell;
+                        }
+                        edit.Cells.RemoveRange(write, edit.Cells.Count - write);
+                    }
+                    if (edit.Cells.Count > start)
                         Stage(range, state);
                 }
             }
@@ -746,26 +987,21 @@ namespace NeoCompose.Runtime
                 foreach (var offset in offsets)
                 {
                     var cell = NeoReadOnlyTileGridPrimitive.CheckedPlacementCell(center, offset);
-                    if (index.At(cell) is not { } candidates)
+                    // Resolve through holes before matching the visible class.
+                    if (index.WinnerAt(cell, out _, out _) is not { } range)
                         continue;
-                    foreach (var range in candidates)
-                    {
-                        var p = cell - range.Anchor.Cell;
-                        if ((uint)p.x >= (uint)range.Width || (uint)p.y >= (uint)range.Height)
-                            continue;
-                        edit.Rows.TryGetValue(range.Row.id, out var row);
-                        var source = row?.tileState ?? WritableTileSource(ownership, range);
-                        if (source == null || !Matches(source.Read(p.x, p.y, range.Width)))
-                            break;
-                        row ??= Stage(range, source.Copy());
-                        var state = row.tileState!;
-                        state.Set(p.x, p.y, range.Width, state.Color(to));
-                        edit.Cells.Add(cell);
-                        break;
-                    }
+                    var p = cell - range.Anchor.Cell;
+                    edit.Rows.TryGetValue(range.Row.id, out var row);
+                    var source = row?.tileState ?? WritableTileSource(ownership, range);
+                    if (source == null || !Matches(source.Read(p.x, p.y, range.Width)))
+                        continue;
+                    row ??= Stage(range, source.Copy());
+                    var state = row.tileState!;
+                    state.Set(p.x, p.y, range.Width, state.Color(to));
+                    edit.Cells.Add(cell);
                 }
             }
-            if (edit.Cells.Count != 0 || standalone != 0)
+            if (edit.Cells.Count != 0)
             {
                 if (ownership == NeoValueOwnership.Session || sessionData.values.Count != 0)
                     foreach (var pair in edit.Rows)
@@ -795,11 +1031,12 @@ namespace NeoCompose.Runtime
                         }
                     }
                 edit.Version = plan.Version;
-                if (standalone == 0)
+                edit.StandaloneCount = standalone;
+                if (edit.Rows.Count != 0)
                     plan.Recolor = edit;
                 plan.Commit();
             }
-            return edit.Cells.Count + standalone;
+            return edit.Cells.Count;
         }
     }
 }

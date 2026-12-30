@@ -84,12 +84,12 @@ namespace NeoCompose.Runtime
 
             // A hook may inspect the live grid. Snapshot candidates before invoking it,
             // skip individual validation rejections, then publish one accepted batch.
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             var plan = new NeoWritePlan(this);
             var callbacks = grid.LookupCache.Lifecycle is null ? null : new List<string>();
             int count = 0;
-            if ((whole || offsets != null) && callbacks == null && grid.LookupCache.TileRanges(layerId) is { CanBatch: true } ranges && ownership != NeoValueOwnership.Asset)
+            if ((whole || offsets != null) && callbacks == null && grid.LookupCache.TileRanges(layerId) is { UniqueRows: true } ranges && ownership != NeoValueOwnership.Asset)
                 return RecolorTiles(plan, ownership, grid, layerId, ranges, from, to, center, offsets);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string id in winners)
             {
                 if (!seen.Add(id) || !Matches(id))

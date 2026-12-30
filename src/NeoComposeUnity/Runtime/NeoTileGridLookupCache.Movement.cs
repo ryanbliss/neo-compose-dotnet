@@ -17,6 +17,7 @@ namespace NeoCompose.Runtime
         {
             internal readonly NeoTileGridLookupCache Cache;
             private readonly List<(string layer, ObjectLayerIndex index, NeoObjectPlacementRecord before, NeoObjectPlacementRecord after)> objects = new();
+            private readonly List<(string layer, RangeIndex index, NeoTileRange before, NeoTileRange after)> rectangles = new();
             private readonly List<(string layer, TileLayerIndex index, int slot, NeoTilePlacementRecord before, NeoTilePlacementRecord after)> tiles = new();
             private readonly List<(NeoReadOnlyTileGridPrimitive.PlacementNode node, (double x, double y) offset)> nodes = new();
             private readonly HashSet<string> moving = new(StringComparer.Ordinal);
@@ -91,24 +92,28 @@ namespace NeoCompose.Runtime
                             var index = cache.GetTileLayerIndex(link.LayerId);
                             if (index.Ranges is { } ranges)
                                 foreach (var range in ranges.Items)
-                                    if (range.Anchor.SourceTileLayerLinkId == link.LinkValueId)
+                                {
+                                    var anchor = range.Anchor;
+                                    if (anchor.SourceTileLayerLinkId != link.LinkValueId)
+                                        continue;
+                                    if (!ranges.UniqueRows)
                                     {
                                         fullPlan = true;
                                         move.Release();
                                         return null;
                                     }
+                                    var next = Translate(anchor.Cell, dx, dy);
+                                    Translate(next, range.Width - 1, range.Height - 1);
+                                    var shifted = new NeoTilePlacementRecord(anchor.InstanceId, anchor.PlacementValueId, next, anchor.AssetClassId, anchor.Ownership,
+                                        anchor.Order, anchor.SourceTileLayerLinkId, anchor.SourceObjectInstanceId, anchor.UpdatedAtMs, anchor.CellValueId);
+                                    move.rectangles.Add((link.LayerId, ranges, range, new NeoTileRange(shifted, range.Row, range.Local)));
+                                }
                             if (!index.RecordIndicesByLink.TryGetValue(link.LinkValueId, out var slots))
                                 continue;
                             foreach (int slot in slots)
                             {
                                 var before = index.Records[slot];
                                 var next = Translate(before.Cell, dx, dy);
-                                if (index.Ranges != null && (index.Ranges.At(before.Cell) != null || index.Ranges.At(next) != null || index.CandidatesByCell.ContainsKey(next)))
-                                {
-                                    fullPlan = true;
-                                    move.Release();
-                                    return null;
-                                }
                                 move.tiles.Add((link.LayerId, index, slot, before, new NeoTilePlacementRecord(before.InstanceId,
                                     before.PlacementValueId, next, before.AssetClassId, before.Ownership, before.Order,
                                     before.SourceTileLayerLinkId, before.SourceObjectInstanceId, before.UpdatedAtMs, before.CellValueId)));
@@ -134,10 +139,11 @@ namespace NeoCompose.Runtime
 
             internal void Release()
             {
-                if (nodes.Count > 64 || occupied.Count > 64 || tiles.Count > 64)
+                if (nodes.Count > 64 || occupied.Count > 64 || tiles.Count > 64 || rectangles.Count > 64)
                     return;
                 objects.Clear();
                 tiles.Clear();
+                rectangles.Clear();
                 nodes.Clear();
                 moving.Clear();
                 occupied.Clear();
@@ -162,11 +168,11 @@ namespace NeoCompose.Runtime
                 {
                     state.node.Offset = state.offset;
                 }
-                if (objects.Count == 0 && tiles.Count == 0)
+                if (objects.Count == 0 && tiles.Count == 0 && rectangles.Count == 0)
                     return;
                 // A single unoccupied object still changes cell and must notify
                 // observers, but has no footprint buckets or tile edits to merge.
-                if (objects.Count == 1 && tiles.Count == 0 && objects[0].before.Footprint.Count == 0)
+                if (objects.Count == 1 && tiles.Count == 0 && rectangles.Count == 0 && objects[0].before.Footprint.Count == 0)
                 {
                     var item = objects[0];
                     item.index.Replace(item.after);
@@ -213,6 +219,14 @@ namespace NeoCompose.Runtime
                     cells.Add(item.before.Cell);
                     cells.Add(item.after.Cell);
                 }
+                foreach (var item in rectangles)
+                {
+                    item.index.Replace(item.before, item.after);
+                    if (!tileCells.TryGetValue(item.layer, out var cells))
+                        tileCells[item.layer] = cells = new();
+                    cells.UnionWith(item.before.Cells());
+                    cells.UnionWith(item.after.Cells());
+                }
                 var objectChanges = new List<NeoObjectLayerChangedArgs>();
                 foreach (var entry in objectCells)
                     objectChanges.Add(new NeoObjectLayerChangedArgs(entry.Key, Array.Empty<NeoObjectInstanceId>(),
@@ -225,8 +239,14 @@ namespace NeoCompose.Runtime
                 {
                     var clear = new List<Vector2Int>();
                     var refresh = new List<Vector2Int>();
+                    var index = Cache.tileLayers[entry.Key];
                     foreach (var cell in entry.Value)
-                        (Cache.tileLayers[entry.Key].CandidatesByCell.ContainsKey(cell) ? refresh : clear).Add(cell);
+                    {
+                        int singles = index.CandidatesByCell.TryGetValue(cell, out var records) ? records.Count : 0;
+                        index.Ranges?.RefreshConflict(cell, singles);
+                        bool occupied = singles > 0 || index.Ranges?.SingleAt(cell, out _) != null;
+                        (occupied ? refresh : clear).Add(cell);
+                    }
                     tileChanges.Add(new NeoTileLayerChangedArgs(entry.Key, clear, refresh, NeoTileGridChangeSourceKind.Direct, null));
                 }
                 Change = new NeoTileGridChangedArgs(Cache.primitive.GridValueId, tileChanges, objectChanges,

@@ -4675,6 +4675,16 @@ namespace NeoCompose.Runtime.NeoScript
             return pointer.interfaceMember != null && TryPrimitiveInterfaceCall(pointer, receiver, scope, ctx, out result, out implementation);
         }
 
+        internal static void EvaluateArguments(CallFunctionPointer pointer, object?[] args, NeoScriptScope scope, Context ctx, CallSiteTarget? target)
+        {
+            for (int i = 0; i < pointer.args.Length; i++)
+            {
+                args[i] = i == 0 && pointer.interfaceMember == null && target?.nativeFunction?.gridQuery == true
+                    ? NeoScriptGridQueries.PatternArgument(target, pointer.args[i], scope, ctx)
+                    : EvalPointer(pointer.args[i], scope, ctx);
+            }
+        }
+
         private static object? EvalFunctionCall(
             CallFunctionPointer pointer,
             NeoScriptScope scope,
@@ -4708,10 +4718,7 @@ namespace NeoCompose.Runtime.NeoScript
             object?[] args = RentArguments(pointer);
             try
             {
-                for (int i = 0; i < pointer.args.Length; i++)
-                {
-                    args[i] = EvalPointer(pointer.args[i], scope, ctx);
-                }
+                EvaluateArguments(pointer, args, scope, ctx, target);
                 if (target is null)
                 {
                     return EvaluateMissingMemberFallback(pointer, receiver, args, ctx);
@@ -5878,6 +5885,8 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly FunctionMember? native;
             /// <summary>The signature <see cref="native"/> calls fill and validate against: its own, or the one it extends.</summary>
             internal readonly NeoClient.ResolvedNativeFunction? nativeFunction;
+            // Owned by this resolved site, so a schema change drops the snapshot.
+            internal volatile NeoCellPatternOffsets? constantPattern;
             internal readonly CallSiteTarget? next;
             internal readonly bool forwardsCollectionCursor;
             internal readonly int count;
@@ -15744,6 +15753,19 @@ namespace NeoCompose.Runtime.NeoScript
         internal static bool MatchesCallReceiver(object? receiver, Context ctx, string? id) =>
             receiver is NeoObjectRecord { reference: { } row } record && ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex)
                 && IsSettled(receiver, ctx) && (id == null || row.classId == id);
+
+        // A flat query result holds only rows already owned by the shared
+        // client cache. Its backing array has no link to the evaluation frame.
+        internal static bool IsSharedRowList(object? value, Context ctx)
+        {
+            if (value is not object?[] rows)
+                return false;
+            foreach (var row in rows)
+                if (row is not NeoObjectRecord { reference: not null, HasLocalFields: false, attachedObject: null, detachedTo: null } record ||
+                    !ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex))
+                    return false;
+            return true;
+        }
 
         private sealed class NeoObjectRecord
             : IDictionary<string, object?>, IReadOnlyDictionary<string, object?>, IDictionary, INeoValueReference

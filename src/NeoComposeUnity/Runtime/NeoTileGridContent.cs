@@ -1237,12 +1237,14 @@ namespace NeoCompose.Runtime
                 CellsToSetOrRefresh);
         }
 
-        // Recoloring disjoint ranges produces unique cells by construction.
-        internal NeoTileLayerChangedArgs(string layerId, List<Vector2Int> recolored)
+        // A winner-only recolor or a clear of disjoint ranges already
+        // produces unique coordinates. Do not deduplicate them a second time.
+        internal NeoTileLayerChangedArgs(string layerId, List<Vector2Int> cells, bool cleared = false)
         {
             LayerId = layerId;
-            CellsToClear = Array.Empty<Vector2Int>();
-            ChangedCells = CellsToSetOrRefresh = recolored;
+            CellsToClear = cleared ? cells : Array.Empty<Vector2Int>();
+            CellsToSetOrRefresh = cleared ? Array.Empty<Vector2Int>() : cells;
+            ChangedCells = cells;
             SourceKind = NeoTileGridChangeSourceKind.Direct;
         }
 
