@@ -2618,7 +2618,7 @@ namespace NeoCompose.Runtime
             {
                 var schema = client.ResolveClassNode(classId);
                 foreach (string key in keyCandidates)
-                    if (schema.SurfaceMemberIgnoreCase(key) is { } entry)
+                    if (schema.SurfaceMember(key) is { } entry)
                         return entry;
                 return null;
             }
