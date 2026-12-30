@@ -372,11 +372,13 @@ namespace NeoCompose.Runtime
             return null;
         }
 
-        internal NeoTileSaveLocation? AuthoredTileLocation(string id)
+        internal NeoTileSaveLocation? AuthoredTileLocation(string id) =>
+            AuthoredTileLocation(data.values, data.values.GetValueOrDefault(id));
+
+        private NeoTileSaveLocation? AuthoredTileLocation(IReadOnlyDictionary<string, MemberValue> rows, MemberValue? value)
         {
-            if (data.values.TryGetValue(id, out var value) &&
-                value is ObjectMemberValue { tileSize: null, containerId: { } list, classId: { } type } row &&
-                TileOrigin(data.values, row) is { } cell && IsTileClass(type))
+            if (value is ObjectMemberValue { tileSize: null, containerId: { } list, classId: { } type } row &&
+                TileOrigin(rows, row) is { } cell && IsTileClass(type))
                 return new NeoTileSaveLocation(list, cell);
             return null;
         }
@@ -387,7 +389,18 @@ namespace NeoCompose.Runtime
         {
             authored.TryGetValue(item.id, out var current);
             if (current is ObjectMemberValue { tileSize: null })
+            {
+                // A standalone placement still follows its id. Refresh its fallback
+                // address in case a later export compacts it after a move.
+                if (AuthoredTileLocation(authored, current) is { } updated)
+                {
+                    if (item is ObjectMemberValue converted)
+                        converted.tileEdit = updated;
+                    else if (item is NullMemberValue removed)
+                        removed.tileEdit = updated;
+                }
                 return null;
+            }
             if (item is NullMemberValue { IsRemoved: true } removal)
             {
                 if (removal.tileEdit != null)
@@ -400,8 +413,9 @@ namespace NeoCompose.Runtime
             }
             if (item is not ObjectMemberValue { containerId: { } list, classId: { } type } row)
                 return null;
-            if (row.tileEdit != null)
-                return row.tileEdit;
+            if (row.tileEdit is { } previous)
+                return TileOrigin(saveData.values, row) is { } moved
+                    ? new NeoTileSaveLocation(list, moved) : previous;
             if (row.StoredFieldId("Cell", expand: false) is not { } key ||
                 (current == null && saveData.values.ContainsKey(key)) || !TryGetClass(type, out _) || !IsTileClass(type))
                 return null; // Runtime placements own their vector and stay standalone.
@@ -459,6 +473,10 @@ namespace NeoCompose.Runtime
                     if (address.list != null)
                         Add(address.list, new Vector2Int(address.x, address.y), item.IsRemoved ? string.Empty : item.classId!, (item as ObjectMemberValue)?.tilePlacedAt);
                     (stale ??= new()).Add(item);
+                    // A moved anchor's saved vector would translate its whole rectangle.
+                    if (item is ObjectMemberValue moved && moved.StoredFieldId("Cell") is { } id &&
+                        saveData.values.GetValueOrDefault(id) is Vector2MemberValue savedCell)
+                        stale.Add(savedCell);
                     continue;
                 }
                 if (size.Length != 2 || row.tileState?.Origin is not { Length: 2 } p)

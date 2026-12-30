@@ -506,6 +506,75 @@ namespace NeoCompose.Tests
             Check(reloaded);
         }
 
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        public void SavedTileFollowsStandaloneMovesBeforeCompaction(bool legacy, bool removed)
+        {
+            const string a = "class-backed-placement";
+            const string b = "second";
+            const string list = "background-link-tiles";
+            ProjectData Terrain()
+            {
+                var data = BuildGridGetterProjectData();
+                ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link" };
+                data.classes[OtherTileClassId].extendsClassId = TileClassId;
+                return data;
+            }
+            using var original = NeoTestSaveStack.ClientFromSchema(Terrain());
+            if (removed)
+                original.WriteRemovalTombstone(NeoValueOwnership.Save, a);
+            else
+                original.ConvertTile(NeoValueOwnership.Save, a, OtherTileClassId);
+            var first = JObject.Parse(original.SerializeSaveData());
+            if (legacy)
+                ((JObject)first["values"]![a]!).Remove("tileEdit");
+
+            var moved = Terrain();
+            ((Vector2MemberValue)moved.values[a + "-cell"]).value!.x = 4;
+            moved.values[b] = new ObjectMemberValue { id = b, classId = TileClassId, containerId = list, value = new() { ["Cell"] = "second-cell" } };
+            moved.values["second-cell"] = new Vector2MemberValue { id = "second-cell", value = new NeoVector2Value { x = 2, y = 3 } };
+            ((ArrayMemberValue)moved.values[list]).value = new[] { a, b };
+            using var next = NeoTestSaveStack.ClientFromSchema(moved, loadedSaveContent: first.ToString());
+            next.ConvertTile(NeoValueOwnership.Save, b, OtherTileClassId);
+
+            var after = Terrain();
+            after.values.Remove(a);
+            after.values.Remove(a + "-cell");
+            after.values[b] = new ObjectMemberValue { id = b, classId = TileClassId, containerId = list, tileSize = new[] { 3, 1 }, value = new() { ["Cell"] = "second-cell" } };
+            after.values["second-cell"] = moved.values["second-cell"];
+            ((ArrayMemberValue)after.values[list]).value = new[] { b };
+            using var loaded = NeoTestSaveStack.ClientFromSchema(after, loadedSaveContent: next.SerializeSaveData());
+            var grid = NeoTileGridPrimitive.ResolveForSave(loaded, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            string? At(int x) => grid.ResolveTile(BackgroundLayerClassId, new Vector2Int(x, 3), TileClassId)?.Tile.classId;
+            Assert.AreEqual(OtherTileClassId, At(2));
+            Assert.AreEqual(TileClassId, At(3));
+            Assert.AreEqual(removed ? null : OtherTileClassId, At(4));
+        }
+
+        [Test]
+        public void SavedCellOverridesTheOriginalLocationWithoutMovingTheRectangle()
+        {
+            const string id = "class-backed-placement";
+            var data = BuildGridGetterProjectData();
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            using var original = NeoTestSaveStack.ClientFromSchema(data);
+            original.ConvertTile(NeoValueOwnership.Save, id, OtherTileClassId);
+            original.SetWritableValue(NeoValueOwnership.Save, new Vector2MemberValue
+            {
+                id = id + "-cell",
+                value = new NeoVector2Value { x = 4, y = 3 },
+            });
+            var after = BuildGridGetterProjectData();
+            after.classes[OtherTileClassId].extendsClassId = TileClassId;
+            ((ObjectMemberValue)after.values[id]).tileSize = new[] { 3, 1 };
+            using var loaded = NeoTestSaveStack.ClientFromSchema(after, loadedSaveContent: original.SerializeSaveData());
+            var grid = NeoTileGridPrimitive.ResolveForSave(loaded, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            Assert.AreEqual(TileClassId, grid.ResolveTile(BackgroundLayerClassId, new Vector2Int(2, 3), TileClassId)?.Tile.classId);
+            Assert.AreEqual(OtherTileClassId, grid.ResolveTile(BackgroundLayerClassId, new Vector2Int(4, 3), TileClassId)?.Tile.classId);
+            Assert.IsFalse(loaded.saveValues.ContainsKey(id + "-cell"));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void SavedConversionFallsAwayWhenAuthoredTileOrLinkIsDeleted(bool deleteLink)

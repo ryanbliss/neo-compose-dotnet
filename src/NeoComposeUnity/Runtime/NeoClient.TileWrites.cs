@@ -276,7 +276,7 @@ namespace NeoCompose.Runtime
                 id = source.id,
                 createdAt = source.createdAt,
                 tilePlacedAt = source.tilePlacedAt ?? source.updatedAt.EpochMilliseconds,
-                tileEdit = ownership == NeoValueOwnership.Save ? source.tileEdit ?? AuthoredTileLocation(source.id) : null,
+                tileEdit = ownership == NeoValueOwnership.Save ? AuthoredTileLocation(source.id) ?? source.tileEdit : null,
                 updatedAt = NeoTimestamp.Now(),
                 classId = targetClassId,
                 containerId = source.containerId,
