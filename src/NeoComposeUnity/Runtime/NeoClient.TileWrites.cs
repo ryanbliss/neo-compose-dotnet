@@ -185,17 +185,11 @@ namespace NeoCompose.Runtime
             bool Removed(string id) => plan.Rows.TryGetValue((session, id), out var removed)
                 && removed == null && !HasGridInput(id) && !IsSharedValue(id);
 
-            if (tile == null || !Removed(tile))
+            if (tile == null || !Removed(tile) || !TryGetWritableValue(session, tile, out ObjectMemberValue? root))
                 return false;
-            if (plan.Rows.Count == 2)
-                return true;
-            if (plan.Rows.Count != 3 ||
-                !TryGetWritableValue(session, tile, out ObjectMemberValue? root) ||
-                root.StoredFieldId("Cell", expand: false) is not { } cell ||
-                !Removed(cell) || !TryGetWritableValue(session, cell, out Vector2MemberValue? _))
-                return false;
-            using var parents = new PlacementParents(this, cell);
-            return parents.Ids.Count == 1 && parents.Ids[0] == tile;
+            if (root.StoredFieldId("Cell", expand: false) is not { } cell)
+                return plan.Rows.Count == 2;
+            return plan.Rows.Count == 3 && Removed(cell) && TryGetWritableValue(session, cell, out Vector2MemberValue? _);
         }
 
         // A class change on one indexed cell preserves the placement graph. Use the
@@ -211,9 +205,14 @@ namespace NeoCompose.Runtime
                     is not { IsTileLink: true } link ||
                 input.Grid.TileRanges(link.LayerId) is not { UniqueRows: true } index ||
                 !ReferenceEquals(index.ById.GetValueOrDefault(id), range) ||
-                range.TypeAt(cell) is not { Length: > 0 } prior || prior == targetClassId ||
+                !range.Contains(cell) ||
                 !plan.Rows.TryGetValue((ownership, id), out var staged) ||
                 staged is not ObjectMemberValue { tileState: not null } next)
+                return;
+            string prior = range.TypeAt(cell);
+            // A new placement stamp can change the winner of a contested cell.
+            // Refilling a hole there also needs the full overlap check.
+            if ((prior.Length == 0 || prior == targetClassId) && index.Contested(cell))
                 return;
             string gridId = input.Grid.Primitive.GridValueId;
             if (ResolveValueRow(gridId) is not ObjectMemberValue grid ||
@@ -224,9 +223,11 @@ namespace NeoCompose.Runtime
             {
                 Version = plan.Version,
                 ConsumedRows = plan.Rows.Count - 1,
-                Cells = { cell },
+                MembershipChanged = prior.Length == 0,
                 Rows = { { id, next } },
             };
+            if (prior != targetClassId)
+                plan.Recolor.Cells.Add(cell);
         }
 
         private bool StageTileConversion(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, string targetClassId, bool single = false)

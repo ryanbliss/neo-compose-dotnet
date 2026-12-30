@@ -16,9 +16,10 @@ namespace NeoCompose.Tests
 {
     public partial class NeoTileGridRendererTests
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public void ScriptTrySetReplacesARangeCellWithoutRebuildingTheGrid(bool defaultCell)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ScriptTrySetReplacesARangeCell(bool defaultCell, bool shared)
         {
             var data = BuildClassBackedTileGridProjectData();
             AddPlacementResultSchema(data);
@@ -38,12 +39,30 @@ namespace NeoCompose.Tests
                 "background-link", NeoValueOwnership.Save), false);
             var cell = new Vector2Int(11, 12);
             var entry = new TestTile(client, NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>()), false);
+            var original = (ObjectMemberValue)client.ResolveValueRow(entry.valueId!)!;
+            string? vector = original.StoredFieldId("Cell", expand: false);
+            if (shared)
+            {
+                Assert.NotNull(vector);
+                client.SetWritableValue(NeoValueOwnership.Session, new ObjectMemberValue
+                {
+                    id = "second-parent",
+                    classId = TileClassId,
+                    value = new Dictionary<string, string> { { "Cell", vector! } },
+                });
+            }
             var changes = new List<Vector2Int>();
             using var sub = grid.OnChanged(args => changes.AddRange(args.TileLayers.Single().ChangedCells));
             Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySetId, link, new object?[] { cell, entry }, ctx, out _));
             Assert.AreEqual(NeoTileRange.CellId("background-link", cell), entry.valueId);
             CollectionAssert.AreEqual(new[] { cell }, changes);
-            Assert.AreSame(index, grid.LookupCache.TileRanges(BackgroundLayerClassId));
+            if (shared)
+            {
+                Assert.IsInstanceOf<Vector2MemberValue>(client.ResolveValueRow(vector!));
+                Assert.AreNotSame(index, grid.LookupCache.TileRanges(BackgroundLayerClassId));
+            }
+            else
+                Assert.AreSame(index, grid.LookupCache.TileRanges(BackgroundLayerClassId));
         }
 
         [Test]

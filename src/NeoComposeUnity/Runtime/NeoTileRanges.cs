@@ -1017,6 +1017,7 @@ namespace NeoCompose.Runtime
         internal readonly Dictionary<string, ObjectMemberValue> Rows = new();
         internal int Version, StandaloneCount;
         internal int ConsumedRows;
+        internal bool MembershipChanged;
         internal NeoTileRecolor(string grid, string layer)
         {
             GridId = grid;
@@ -1036,6 +1037,8 @@ namespace NeoCompose.Runtime
             foreach (var pair in Rows)
                 if (!index.ById.ContainsKey(pair.Key))
                     return false;
+            if (MembershipChanged)
+                index.Ordered = null;
             foreach (var pair in Rows)
             {
                 var range = index.ById[pair.Key];

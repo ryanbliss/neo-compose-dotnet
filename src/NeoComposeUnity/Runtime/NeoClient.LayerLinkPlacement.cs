@@ -160,7 +160,7 @@ namespace NeoCompose.Runtime
                                 var write = preparedPlan ?? new NeoWritePlan(this);
                                 StageTileCell(write, store.Value, range, cell, entry.ClassId!, placed: true);
                                 if (entryIdForRange != range.Id(cell))
-                                    StageOwnedRemoval(write, transfer.store, entryIdForRange, collection.EntryMember);
+                                    StageTileRemoval(write, transfer.store, incoming, collection.EntryMember);
                                 AttachTileAfterCommit(write, entry, collection, transfer.store, store.Value, range, cell, aliasContext);
                                 if (owner.Lifecycle != null || preparedPlan != null)
                                     ValidatePlacementCandidate(write);
@@ -396,6 +396,24 @@ namespace NeoCompose.Runtime
             plan.Set(ownership, next);
             var anchor = new NeoTilePlacementRecord(id, id, cell, next.classId!, ownership, 0, linkId, null, next.updatedAt.EpochMilliseconds, next.StoredFieldId("Cell"));
             AttachTileAfterCommit(plan, entry, list, ownership, ownership, new NeoTileRange(anchor, next, local), cell, context);
+        }
+
+        private void StageTileRemoval(NeoWritePlan plan, NeoValueOwnership store, ObjectMemberValue tile, Member member)
+        {
+            if (tile.StoredFieldId("Cell", expand: false) is { } cell)
+            {
+                using var parents = new PlacementParents(this, cell);
+                foreach (string parent in parents.Ids)
+                {
+                    if (parent == tile.id)
+                        continue;
+                    // Removing the temporary tile cannot retire a coordinate
+                    // that another row still references.
+                    StageOwnedRemoval(plan, store, tile.id, member, false, new HashSet<string> { cell }, null);
+                    return;
+                }
+            }
+            StageOwnedRemoval(plan, store, tile.id, member);
         }
 
         private void AttachTileAfterCommit(NeoWritePlan plan, NeoPlacementEntry entry, NeoMemberList list, NeoValueOwnership source, NeoValueOwnership target, NeoTileRange range, Vector2Int cell, NeoScript.NSGetterEvaluator.Context? context)

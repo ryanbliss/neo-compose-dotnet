@@ -44,6 +44,13 @@ namespace NeoCompose.Runtime
                 && !ctx.client.TryGetGeneratedClassValue(NeoGeneratedTypesSupport.UnplacedClassMemberId(classId),
                     row.id, reference.ownership, out _))
                 return new NeoPlacementEntry(ctx.client, null, row);
+            // Building a generated view can detach it from its script local.
+            // Register the local before the placement moves its Session row.
+            if (tile && argument is NeoScriptObject held)
+            {
+                string id = NSGetterEvaluator.AttachDetached(held, ctx);
+                NSGetterEvaluator.RememberAttachedObject(held, id, ctx);
+            }
             return NeoLayerLinkRuntime.View(argument, ctx);
         }
 
