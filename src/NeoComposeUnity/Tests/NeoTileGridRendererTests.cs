@@ -150,6 +150,116 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void RangePointWritesInOneTransaction()
+        {
+            var data = BuildGridGetterProjectData();
+            data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer", InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            ((ObjectMemberValue)data.values["class-backed-placement"]).tileSize = new[] { 100, 100 };
+            ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link" };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var allowed = new[] { TileClassId, OtherTileClassId };
+            var cells = (from y in Enumerable.Range(41, 5) from x in Enumerable.Range(37, 7) select new Vector2Int(x, y)).ToArray();
+            var center = new[] { Vector2Int.zero };
+            const string layer = BackgroundLayerClassId;
+            Action Transaction(Func<Vector2Int, bool> write) => () => client.RunTransaction(() =>
+            {
+                foreach (var cell in cells)
+                    if (grid.ResolveTile(layer, cell)!.Tile.classId != TileClassId || !write(cell))
+                        Assert.Fail($"Could not change {cell}");
+            });
+            long Measure(string name, Action use)
+            {
+                var samples = new double[21];
+                long bytes = 0;
+                for (int i = -4; i < samples.Length; i++)
+                {
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    long time = System.Diagnostics.Stopwatch.GetTimestamp();
+                    use();
+                    if (i >= 0)
+                    {
+                        samples[i] = (System.Diagnostics.Stopwatch.GetTimestamp() - time) * 1000d / System.Diagnostics.Stopwatch.Frequency;
+                        bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                    }
+                    Assert.AreEqual(35, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), OtherTileClassId, TileClassId, layer, grid, whole: true));
+                }
+                Array.Sort(samples);
+                Debug.Log($"35 range cells {name} median {samples[10]:F3} ms, mean {bytes / samples.Length} B");
+                return bytes / samples.Length;
+            }
+            var index = grid.LookupCache.TileRanges(layer);
+            long set = Measure("TrySet", Transaction(cell => grid.TrySet(layer, cell, OtherTileClassId, allowed).Ok));
+            long convert = Measure("TryConvert", Transaction(cell => grid.TryConvertClass(grid.ResolveTile(layer, cell)!.InstanceId, OtherTileClassId, allowed).Ok));
+            long single = Measure("ConvertAll", Transaction(cell => client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, layer, grid, center: cell, offsets: center) == 1));
+            // A regular script execution owns its change batch, without RunTransaction.
+            var type = new ClassTypeInfo { type = MemberKind.Class, classId = TileClassId, required = true };
+            var loop = new ForEachInstruction
+            {
+                type = InstructionKind.ForEach,
+                binding = new LoopBinding { id = "tile", typeInfo = type, isReadonly = true, writability = WritabilityKind.ReadOnly },
+                collectionPointer = new VariablePointer { type = PointerKind.Variable, variableId = "tiles" },
+                collectionTypeInfo = new CollectionTypeInfo { type = MemberKind.List, required = true, entryTypeInfo = type },
+                instructions = new Instruction[]
+                {
+                    new FunctionCallInstruction
+                    {
+                        type = InstructionKind.FunctionCall,
+                        call = new TileConvertPointer
+                        {
+                            type = PointerKind.TileConvert,
+                            receiverPointer = new VariablePointer { type = PointerKind.Variable, variableId = "tile" },
+                            callSiteId = "water",
+                            targetClassId = OtherTileClassId,
+                        },
+                    },
+                },
+            };
+            var body = new FunctionWithReturnType
+            {
+                compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
+                parameters = Array.Empty<Variable>(),
+                typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null, required = true },
+                instructions = new Instruction[] { loop },
+            };
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            var tiles = new object?[cells.Length];
+            var scope = new Dictionary<string, object?> { ["tiles"] = tiles };
+            long script = Measure("NeoScript TryConvert", () =>
+            {
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    var id = grid.ResolveTile(layer, cells[i])!.InstanceId.Value;
+                    tiles[i] = NSGetterEvaluator.UnwrapRow(client.ResolveValueRow(id)!, ctx, NeoValueOwnership.Save);
+                }
+                NeoScriptExecutor.Execute(client, body, scope, ctx);
+            });
+            Assert.Less(script, single * 3);
+            Assert.AreSame(index, grid.LookupCache.TileRanges(layer));
+            Assert.Less(set, single * 2);
+            Assert.Less(convert, single * 2);
+        }
+
+        [Test]
+        public void RangePointWriteRejectsAnIncompatibleClassWithoutPublishing()
+        {
+            var data = BuildGridGetterProjectData();
+            ((ObjectMemberValue)data.values["class-backed-placement"]).tileSize = new[] { 8, 8 };
+            data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var cell = new Vector2Int(5, 6);
+            var changes = new List<Vector2Int>();
+            using var sub = grid.OnChanged(args => changes.AddRange(args.TileLayers.Single().ChangedCells));
+            Assert.IsFalse(grid.TrySet(BackgroundLayerClassId, cell, OtherTileClassId, new[] { OtherTileClassId }).Ok);
+            Assert.IsEmpty(changes);
+            Assert.AreEqual(TileClassId, grid.ResolveTile(BackgroundLayerClassId, cell)!.Tile.classId);
+        }
+
+        [Test]
         public void RangeCellsKeepIdentityAcrossRemovalReplacementAndSave()
         {
             var data = BuildGridGetterProjectData();
@@ -2001,6 +2111,82 @@ namespace NeoCompose.Tests
             {
                 client.EndGridChange();
             }
+        }
+
+        [Test]
+        public void DisposingOneClientReleasesRowMemosWhileTheProjectStaysLive()
+        {
+            var data = BuildGridGetterProjectData();
+            ((ObjectMemberValue)data.values["class-backed-placement"]).tileSize = new[] { 4, 4 };
+            using var sibling = NeoTestSaveStack.ClientFromSchema(data);
+            const string id = "class-backed-placement-cell";
+            static object? Read(NeoClient owner, string key) => NSGetterEvaluator.UnwrapRow(owner.ResolveValueRow(key)!,
+                owner.CreateGetterContext(NeoValueOwnership.Asset), NeoValueOwnership.Asset, owner.ValueNode(key));
+
+            // Repeated vector reads memoize the client's row cache on the shared value's node.
+            var otherView = Read(sibling, id);
+            Assert.AreSame(otherView, Read(sibling, id));
+            var closed = WeakLifetime.OnTemporaryStack(() =>
+            {
+                using var client = NeoTestSaveStack.ClientFromSchema(data);
+                var grid = RegisterGridGetterContent(client);
+                var tile = grid.GetTile(new Vector2Int(2, 3))!;
+                Assert.IsNotNull(Read(client, tile.valueId!));
+                Assert.AreSame(Read(client, id), Read(client, id));
+                var node = client.ValueNode(id)!;
+                Assert.IsNotNull(node.unwrapMemo);
+                client.Dispose();
+                Assert.IsNull(node.unwrapMemo);
+                return new WeakReference(client);
+            });
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            Assert.IsFalse(closed.IsAlive);
+            Assert.IsNotNull(sibling.ValueNode(id)!.unwrapMemo);
+            Assert.AreSame(otherView, Read(sibling, id));
+        }
+
+        [TestCase(NeoValueOwnership.Save)]
+        [TestCase(NeoValueOwnership.Session)]
+        public void ScriptConvertAllBeforeRenderingUsesTheGameplayStore(NeoValueOwnership store)
+        {
+            var data = BuildGridGetterProjectData();
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            data.internalRecordRelations["wet-import"] = Relation("wet-import",
+                InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer",
+                InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.ScriptGridQueries.RegisterFactories(new Dictionary<string, Func<NeoClient, string, INeoTileGridContent>>
+            {
+                [GridClassId] = (c, id) =>
+                {
+                    var primitive = NeoReadOnlyTileGridPrimitive.Resolve(c, id,
+                        BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+                    return new TestTileGridContent(primitive, new[] {
+                        primitive.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId, OtherTileClassId })
+                    });
+                },
+            });
+            TypeInfo[] types = {
+                new ClassTypeInfo { type = MemberKind.Class, classId = TileClassId, required = true },
+                new ClassTypeInfo { type = MemberKind.Class, classId = OtherTileClassId, required = true },
+            };
+            object? Convert(NeoValueOwnership scope)
+            {
+                var ctx = client.CreateGetterContext(scope);
+                var layer = NeoWorldLayerRuntime.ResolveGridLayer("town-grid", BackgroundLayerClassId, ctx);
+                return NeoWorldLayerRuntime.Invoke((true, false, "ConvertAll"), layer, Array.Empty<object?>(), types, ctx, null, null);
+            }
+            Assert.Throws<InvalidOperationException>(() => Convert(NeoValueOwnership.Asset));
+            Assert.AreEqual(3L, Convert(store));
+            Assert.AreEqual(0L, Convert(store));
+            Assert.Throws<InvalidOperationException>(() => Convert(NeoValueOwnership.Asset));
+            const string id = "class-backed-placement";
+            Assert.AreEqual(OtherTileClassId, client.ResolveValueRow(id)?.classId);
+            using var loaded = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: client.SerializeSaveData());
+            Assert.AreEqual(store == NeoValueOwnership.Save ? OtherTileClassId : TileClassId, loaded.ResolveValueRow(id)?.classId);
         }
 
         [Test]

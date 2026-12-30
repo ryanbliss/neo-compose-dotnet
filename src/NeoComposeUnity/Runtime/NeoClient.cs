@@ -1263,6 +1263,9 @@ namespace NeoCompose.Runtime
                     continue;
                 node.subscribers = null;
                 node.retainedRoot = null;
+                // Shared project values can still reference this node after the save closes.
+                if (node.unwrapMemo != null)
+                    NeoScript.NSGetterEvaluator.UnwrapMemo.Release(node);
             }
             writableValueSubscriptions.Clear();
             OnStaticBindingChanged = null;

@@ -775,6 +775,8 @@ namespace NeoCompose.Runtime
             var client = primitive.Client;
             if (client.TryTileAddress(id, out var old))
             {
+                if (ReferenceEquals(ranges.ById.GetValueOrDefault(old.range.Row.id), old.range) && old.range.TypeAt(old.cell).Length != 0)
+                    return client.TileView(old.range, old.cell);
                 foreach (var range in ranges.Items)
                 {
                     if (range.Anchor.SourceTileLayerLinkId != old.range.Anchor.SourceTileLayerLinkId)
@@ -884,6 +886,7 @@ namespace NeoCompose.Runtime
         internal readonly List<Vector2Int> Cells = new();
         internal readonly Dictionary<string, ObjectMemberValue> Rows = new();
         internal int Version, StandaloneCount;
+        internal string? ConsumedTile;
         internal NeoTileRecolor(string grid, string layer)
         {
             GridId = grid;
@@ -891,7 +894,7 @@ namespace NeoCompose.Runtime
         }
         internal bool IsCurrent(NeoWritePlan plan)
         {
-            if (plan.Version != Version || plan.Bindings.Count != 0 || plan.Rows.Count != Rows.Count + StandaloneCount)
+            if (plan.Version != Version || plan.Bindings.Count != 0 || plan.Rows.Count != Rows.Count + StandaloneCount + (ConsumedTile == null ? 0 : 1))
                 return false;
             foreach (var pair in Rows)
                 if (!ReferenceEquals(plan.Resolve(pair.Key), pair.Value))

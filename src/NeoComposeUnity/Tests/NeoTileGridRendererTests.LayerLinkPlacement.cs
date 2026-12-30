@@ -17,6 +17,32 @@ namespace NeoCompose.Tests
     public partial class NeoTileGridRendererTests
     {
         [Test]
+        public void ScriptTrySetReplacesARangeCellWithoutRebuildingTheGrid()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            AddPlacementResultSchema(data);
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            var row = (ObjectMemberValue)data.values["class-backed-placement"];
+            row.tileSize = new[] { 64, 64 };
+            row.classId = OtherTileClassId;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var index = grid.LookupCache.TileRanges(BackgroundLayerClassId);
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            var link = new TestTileLayerLink(client, (NeoMemberClass)NeoMember.CreateWritable(client,
+                new ClassMember { id = "link", kind = MemberKind.Class, DeclaredClassId = TileLayerLinkClassId },
+                "background-link", NeoValueOwnership.Save), false);
+            var cell = new Vector2Int(11, 12);
+            var entry = new TestTile(client, NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>()), false);
+            var changes = new List<Vector2Int>();
+            using var sub = grid.OnChanged(args => changes.AddRange(args.TileLayers.Single().ChangedCells));
+            Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySetId, link, new object?[] { cell, entry }, ctx, out _));
+            Assert.AreEqual(NeoTileRange.CellId("background-link", cell), entry.valueId);
+            CollectionAssert.AreEqual(new[] { cell }, changes);
+            Assert.AreSame(index, grid.LookupCache.TileRanges(BackgroundLayerClassId));
+        }
+
+        [Test]
         public void LayerLinkPlacementUsesEffectiveCollectionStorage(
             [Values(false, true)] bool tile, [Values(false, true)] bool native,
             [Values(NeoMemberStorage.Save, NeoMemberStorage.Session, NeoMemberStorage.Immutable, NeoMemberStorage.Inherit)] NeoMemberStorage storage)

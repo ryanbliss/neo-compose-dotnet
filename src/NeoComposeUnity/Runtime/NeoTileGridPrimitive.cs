@@ -2993,10 +2993,16 @@ namespace NeoCompose.Runtime
             string assetClassId,
             NeoGeneratedClassValue generatedTile)
         {
-            NeoTilePlacementRecord? existing = null;
-            foreach (var candidate in LookupCache.TileCandidatesAt(layerId, cell))
+            NeoTilePlacementRecord? existing;
+            if (LookupCache.TileRanges(layerId) is { } index)
             {
-                existing = candidate;
+                if (index.WinnerAt(cell, out existing, out _) is { } winner)
+                    existing = client.TileView(winner, cell);
+            }
+            else
+            {
+                var candidates = LookupCache.TileCandidatesAt(layerId, cell);
+                existing = candidates.Count == 0 ? null : candidates[candidates.Count - 1];
             }
 
             if (existing is not null)
@@ -3333,7 +3339,7 @@ namespace NeoCompose.Runtime
             [NotNullWhen(true)] out NeoTilePlacementRecord? record,
             out string layerId)
         {
-            foreach (var candidateLayerId in ResolveTileLayerIds())
+            foreach (var candidateLayerId in LookupCache.TileLayerIds)
             {
                 if (LookupCache.ExactTileInstanceRecord(candidateLayerId, instanceId) is not { } candidate)
                     continue;

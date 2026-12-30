@@ -372,7 +372,10 @@ namespace NeoCompose.Runtime
 
         private int ConvertTiles(IEnumerable<string> winners, TypeInfo[] types, bool whole = false, Vector2Int cell = default, Vector2Int[]? offsets = null)
         {
-            if (!tile || link != null || Grid is null || readOnlyLayer ||
+            // Script grid factories supply a read-only view until a renderer binds content.
+            // Gameplay writes target the executing store, just like TrySet and Clear.
+            if (!tile || link != null || Grid is null ||
+                (readOnlyLayer && context?.valueOwnership is not (NeoValueOwnership.Save or NeoValueOwnership.Session)) ||
                 (context is null && Grid is not NeoTileGridPrimitive))
                 throw new InvalidOperationException("ConvertAll requires a writable tile layer.");
             if (types is not { Length: 2 } || types[0] is not ClassTypeInfo { classId: { } from }
