@@ -19,7 +19,6 @@ namespace NeoCompose.Runtime
     internal sealed class NeoClassNode
     {
         private readonly Dictionary<string, int> surfaceIndexByKey;
-        private Dictionary<string, MergedSchemaEntry>? surfaceByKeyIgnoreCase;
         private HashSet<string>? ancestorIds;
         private Dictionary<string, string>? keysByMemberId;
         internal ClassMember? LastUnplacedMember;
@@ -151,17 +150,6 @@ namespace NeoCompose.Runtime
                 (placedMembers ??= new())[(member, key.Snapshot(), owner)] = resolved;
             }
             return resolved;
-        }
-
-        internal MergedSchemaEntry? SurfaceMemberIgnoreCase(string key)
-        {
-            if (surfaceByKeyIgnoreCase is null)
-            {
-                surfaceByKeyIgnoreCase = new(System.StringComparer.OrdinalIgnoreCase);
-                foreach (var entry in Surface)
-                    surfaceByKeyIgnoreCase.TryAdd(entry.schemaKey, entry);
-            }
-            return surfaceByKeyIgnoreCase.GetValueOrDefault(key);
         }
 
         internal NeoClassNode(

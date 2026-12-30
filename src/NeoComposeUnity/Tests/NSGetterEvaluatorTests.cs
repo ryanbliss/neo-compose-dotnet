@@ -126,7 +126,8 @@ namespace NeoCompose.Tests
             var last = client.ResolveInstanceSurfaceMember("wide", "Field1999");
             Assert.AreEqual("Field1999", last!.memberId);
             Assert.AreSame(last, client.ResolveInstanceSurfaceMember("wide", "Field1999"));
-            Assert.AreSame(last, client.ResolveClassNode("wide").SurfaceMemberIgnoreCase("fIELD1999"));
+            Assert.IsNull(client.ResolveClassNode("wide").SurfaceMember("fIELD1999"));
+            data.classes["wide"].schema["field1999"] = "Field1";
             Assert.IsNotNull(client.FindSchemaPlacement("Field1999"));
             Assert.IsNull(client.FindSchemaPlacement("not-a-member"));
             var firstContext = client.CreateGetterContext(NeoValueOwnership.Session);
@@ -135,7 +136,8 @@ namespace NeoCompose.Tests
             data.classes["wide"].schema["Field1999"] = "Field0";
             client.InvalidateSchemaResolutionCaches();
             Assert.AreEqual("Field0", client.ResolveInstanceSurfaceMember("wide", "Field1999")!.memberId);
-            Assert.AreEqual("Field0", client.ResolveClassNode("wide").SurfaceMemberIgnoreCase("FIELD1999")!.memberId);
+            Assert.AreEqual("Field1", client.ResolveClassNode("wide").SurfaceMember("field1999")!.memberId);
+            Assert.IsNull(client.ResolveClassNode("wide").SurfaceMember("FIELD1999"));
             Assert.IsEmpty(firstContext.callableDispatchCache);
             Assert.IsNull(client.FindSchemaPlacement("Field1999"));
             Assert.IsNotNull(client.FindSchemaPlacement("Field0"));
