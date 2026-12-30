@@ -1554,7 +1554,7 @@ namespace NeoCompose.Runtime
             Dictionary<Vector2Int, TileBase> renderedTiles,
             Vector2Int cell)
         {
-            var resolved = NeoWorldLayerRuntimeSupport.GetTile(registration.Layer, cell);
+            var resolved = registration.Layer is NeoGeneratedTileLayerValue layer ? layer.RenderProjection(cell) : NeoWorldLayerRuntimeSupport.GetTile(registration.Layer, cell);
             SetTileBaseAt(registration, renderedTiles, cell, resolved == null ? null : TileBaseFor(resolved.Tile));
         }
 

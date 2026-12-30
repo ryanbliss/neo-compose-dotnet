@@ -33,8 +33,9 @@ namespace NeoCompose.Runtime
             /// object is not indexed there or stays in its cell; throws on a
             /// collision. Changes no index.
             /// </summary>
-            internal static ObjectMove? Prepare(NeoTileGridLookupCache cache, string objectId, (double x, double y) position)
+            internal static ObjectMove? Prepare(NeoTileGridLookupCache cache, string objectId, (double x, double y) position, out bool fullPlan)
             {
+                fullPlan = false;
                 if (!cache.primitive.PlacementGraph.Nodes.TryGetValue(objectId, out var root)
                     || root.Position == position)
                     return null;
@@ -88,12 +89,26 @@ namespace NeoCompose.Runtime
                         if ((dx != 0 || dy != 0) && node.Link is { IsTileLink: true } link)
                         {
                             var index = cache.GetTileLayerIndex(link.LayerId);
+                            if (index.Ranges is { } ranges)
+                                foreach (var range in ranges.Items)
+                                    if (range.Anchor.SourceTileLayerLinkId == link.LinkValueId)
+                                    {
+                                        fullPlan = true;
+                                        move.Release();
+                                        return null;
+                                    }
                             if (!index.RecordIndicesByLink.TryGetValue(link.LinkValueId, out var slots))
                                 continue;
                             foreach (int slot in slots)
                             {
                                 var before = index.Records[slot];
                                 var next = Translate(before.Cell, dx, dy);
+                                if (index.Ranges != null && (index.Ranges.At(before.Cell) != null || index.Ranges.At(next) != null || index.CandidatesByCell.ContainsKey(next)))
+                                {
+                                    fullPlan = true;
+                                    move.Release();
+                                    return null;
+                                }
                                 move.tiles.Add((link.LayerId, index, slot, before, new NeoTilePlacementRecord(before.InstanceId,
                                     before.PlacementValueId, next, before.AssetClassId, before.Ownership, before.Order,
                                     before.SourceTileLayerLinkId, before.SourceObjectInstanceId, before.UpdatedAtMs, before.CellValueId)));

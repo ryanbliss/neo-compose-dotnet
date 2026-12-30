@@ -2178,6 +2178,12 @@ namespace NeoCompose.Runtime.Json
     /// <summary>Stored value for a Dictionary / Class member.</summary>
     public sealed class ObjectMemberValue : MemberValue<Dictionary<string, string>?>
     {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int[]? tileSize;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        internal NeoTileState? tileState;
+        [JsonIgnore] internal NeoTilePlacementRecord? tileView;
+
         // A private placement can keep one edge inline. Its dictionary
         // belongs to the row and is built only if a map consumer asks for it.
         [JsonIgnore]

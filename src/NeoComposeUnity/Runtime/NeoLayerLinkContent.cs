@@ -339,16 +339,32 @@ namespace NeoCompose.Runtime
                 string? assetClassId = placement.classId;
                 if (assetClassId is null)
                     continue;
+                var cell = ReadRowCell(client, instanceValueId);
+                if (cell is null)
+                    continue;
+                var projectedCell = origin + cell.Value;
+                if (placement.tileSize != null)
+                {
+                    var anchor = new NeoTilePlacementRecord(instanceValueId, instanceValueId, projectedCell, assetClassId, ownership, order, sourceId, null, 0, placement.value.GetValueOrDefault("Cell"));
+                    var range = new NeoTileRange(anchor, placement, cell.Value);
+                    foreach (var point in range.Cells())
+                    {
+                        var view = client.TileView(range, point);
+                        Add(view.AssetClassId, view.PlacementValueId, point);
+                    }
+                }
+                else
+                    Add(assetClassId, instanceValueId, projectedCell);
+            }
+
+            void Add(string assetClassId, string instanceValueId, Vector2Int projectedCell)
+            {
                 var tileValue = client.ResolveRegisteredGeneratedAsset(
                     assetClassId,
                     instanceValueId,
                     ownership == NeoValueOwnership.Asset ? null : ownership);
                 if (tileValue is null)
-                    continue;
-                var cell = ReadRowCell(client, instanceValueId);
-                if (cell is null)
-                    continue;
-                var projectedCell = origin + cell.Value;
+                    return;
                 byCell[projectedCell] = new NeoTileProjection(
                     instanceValueId,
                     layerId,

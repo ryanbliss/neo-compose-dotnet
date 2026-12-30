@@ -2574,7 +2574,7 @@
         "rootSessionMemberId": "f0ce0706-def6-41ff-b8e9-baa2a7a84de6",
         "rootUserMemberId": "a28b5ad5-135b-592b-8c37-bed89f863f50",
         "id": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-        "updatedAt": 1798648059104
+        "updatedAt": 1798655970772
     },
     "members": {
         "01225bc0-9381-4c01-946c-488dd3c89bce": {
@@ -8300,7 +8300,7 @@
         "system_0fee15ff-d775-5740-a1ea-feda8a4836db": {
             "id": "system_0fee15ff-d775-5740-a1ea-feda8a4836db",
             "name": "RemoveAt",
-            "kind": 23,
+            "kind": 13,
             "modifier": 1,
             "system": {
                 "kind": "worldAuthoring"
@@ -8317,124 +8317,6 @@
                     "required": true
                 }
             ],
-            "code": "Tiles.RemoveAt(index);",
-            "action": {
-                "compilerRevision": 20,
-                "source": {
-                    "name": "RemoveAt",
-                    "coordinateSpace": "body"
-                },
-                "parameters": [
-                    {
-                        "id": "__this__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__root__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "__root__"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "__root__"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__arg_0__",
-                        "typeInfo": {
-                            "type": 2,
-                            "required": true
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 2,
-                                    "required": true
-                                },
-                                "value": null
-                            }
-                        }
-                    }
-                ],
-                "instructions": [
-                    {
-                        "type": "collectionCall",
-                        "target": {
-                            "pointer": {
-                                "type": "keyOf",
-                                "memberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22",
-                                "keyOf": {
-                                    "pointer": {
-                                        "type": "variable",
-                                        "variableId": "__this__"
-                                    },
-                                    "key": {
-                                        "type": "value",
-                                        "value": {
-                                            "typeInfo": {
-                                                "type": 3,
-                                                "required": true
-                                            },
-                                            "value": "Tiles"
-                                        }
-                                    }
-                                }
-                            },
-                            "typeInfo": {
-                                "type": 6,
-                                "required": true,
-                                "entryTypeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                },
-                                "listMemberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22"
-                            },
-                            "writability": "runtime"
-                        },
-                        "mutation": "RemoveAt",
-                        "args": [
-                            {
-                                "type": "variable",
-                                "variableId": "__arg_0__"
-                            }
-                        ],
-                        "source": {
-                            "line": 1,
-                            "column": 1
-                        }
-                    }
-                ],
-                "typeInfo": {
-                    "type": 0,
-                    "required": true
-                }
-            },
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
@@ -13406,7 +13288,7 @@
         "system_56704561-a4d9-5c0e-b1c9-ae5413f057c7": {
             "id": "system_56704561-a4d9-5c0e-b1c9-ae5413f057c7",
             "name": "Remove",
-            "kind": 23,
+            "kind": 13,
             "modifier": 1,
             "system": {
                 "kind": "worldAuthoring"
@@ -13424,251 +13306,6 @@
                     "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
                 }
             ],
-            "code": "int index = Tiles.IndexOf(obj);\nif (index < 0) return false;\nTiles.RemoveAt(index);\nreturn true;",
-            "action": {
-                "compilerRevision": 20,
-                "source": {
-                    "name": "Remove",
-                    "coordinateSpace": "body"
-                },
-                "parameters": [
-                    {
-                        "id": "__this__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__root__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "__root__"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "__root__"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__arg_0__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                },
-                                "value": null
-                            }
-                        }
-                    }
-                ],
-                "instructions": [
-                    {
-                        "type": "variable",
-                        "variable": {
-                            "id": "index",
-                            "typeInfo": {
-                                "type": 2,
-                                "required": true
-                            },
-                            "pointer": {
-                                "type": "function",
-                                "function": {
-                                    "type": "indexOf",
-                                    "info": {
-                                        "collectionPointer": {
-                                            "type": "keyOf",
-                                            "memberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22",
-                                            "keyOf": {
-                                                "pointer": {
-                                                    "type": "variable",
-                                                    "variableId": "__this__"
-                                                },
-                                                "key": {
-                                                    "type": "value",
-                                                    "value": {
-                                                        "typeInfo": {
-                                                            "type": 3,
-                                                            "required": true
-                                                        },
-                                                        "value": "Tiles"
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        "valuePointer": {
-                                            "type": "variable",
-                                            "variableId": "__arg_0__"
-                                        },
-                                        "reference": true,
-                                        "equality": {
-                                            "type": {
-                                                "type": 7,
-                                                "required": true,
-                                                "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                            }
-                                        }
-                                    }
-                                },
-                                "source": {
-                                    "line": 1,
-                                    "column": 26
-                                }
-                            }
-                        },
-                        "source": {
-                            "line": 1,
-                            "column": 1
-                        }
-                    },
-                    {
-                        "type": "if",
-                        "branches": [
-                            {
-                                "expression": {
-                                    "condition": {
-                                        "type": "lessThan",
-                                        "operand1": {
-                                            "type": "variable",
-                                            "variableId": "index"
-                                        },
-                                        "operand2": {
-                                            "type": "value",
-                                            "value": {
-                                                "typeInfo": {
-                                                    "type": 2,
-                                                    "required": true
-                                                },
-                                                "value": 0
-                                            }
-                                        }
-                                    }
-                                },
-                                "instructions": [
-                                    {
-                                        "type": "return",
-                                        "pointer": {
-                                            "type": "value",
-                                            "value": {
-                                                "typeInfo": {
-                                                    "type": 1,
-                                                    "required": true
-                                                },
-                                                "value": false
-                                            }
-                                        },
-                                        "source": {
-                                            "line": 2,
-                                            "column": 16
-                                        }
-                                    }
-                                ]
-                            }
-                        ],
-                        "else": null,
-                        "source": {
-                            "line": 2,
-                            "column": 1
-                        }
-                    },
-                    {
-                        "type": "collectionCall",
-                        "target": {
-                            "pointer": {
-                                "type": "keyOf",
-                                "memberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22",
-                                "keyOf": {
-                                    "pointer": {
-                                        "type": "variable",
-                                        "variableId": "__this__"
-                                    },
-                                    "key": {
-                                        "type": "value",
-                                        "value": {
-                                            "typeInfo": {
-                                                "type": 3,
-                                                "required": true
-                                            },
-                                            "value": "Tiles"
-                                        }
-                                    }
-                                }
-                            },
-                            "typeInfo": {
-                                "type": 6,
-                                "required": true,
-                                "entryTypeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                },
-                                "listMemberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22"
-                            },
-                            "writability": "runtime"
-                        },
-                        "mutation": "RemoveAt",
-                        "args": [
-                            {
-                                "type": "variable",
-                                "variableId": "index"
-                            }
-                        ],
-                        "source": {
-                            "line": 3,
-                            "column": 1
-                        }
-                    },
-                    {
-                        "type": "return",
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 1,
-                                    "required": true
-                                },
-                                "value": true
-                            }
-                        },
-                        "source": {
-                            "line": 4,
-                            "column": 1
-                        }
-                    }
-                ],
-                "typeInfo": {
-                    "type": 1,
-                    "required": true
-                }
-            },
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
@@ -15016,7 +14653,7 @@
         "system_700e8f5a-5634-53ec-90e4-d4e75335e61c": {
             "id": "system_700e8f5a-5634-53ec-90e4-d4e75335e61c",
             "name": "GetEnumerator",
-            "kind": 23,
+            "kind": 13,
             "modifier": 1,
             "system": {
                 "kind": "worldAuthoring"
@@ -15035,104 +14672,6 @@
                 }
             },
             "argumentTypes": [],
-            "code": "return Tiles.GetEnumerator();",
-            "action": {
-                "compilerRevision": 20,
-                "source": {
-                    "name": "GetEnumerator",
-                    "coordinateSpace": "body"
-                },
-                "parameters": [
-                    {
-                        "id": "__this__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__root__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "__root__"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "__root__"
-                                },
-                                "value": null
-                            }
-                        }
-                    }
-                ],
-                "instructions": [
-                    {
-                        "type": "return",
-                        "pointer": {
-                            "type": "sequenceConversion",
-                            "pointer": {
-                                "type": "keyOf",
-                                "memberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22",
-                                "keyOf": {
-                                    "pointer": {
-                                        "type": "variable",
-                                        "variableId": "__this__"
-                                    },
-                                    "key": {
-                                        "type": "value",
-                                        "value": {
-                                            "typeInfo": {
-                                                "type": 3,
-                                                "required": true
-                                            },
-                                            "value": "Tiles"
-                                        }
-                                    }
-                                }
-                            },
-                            "operation": "getEnumerator",
-                            "elementType": {
-                                "type": 7,
-                                "required": true,
-                                "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                            }
-                        },
-                        "source": {
-                            "line": 1,
-                            "column": 1
-                        }
-                    }
-                ],
-                "typeInfo": {
-                    "type": 22,
-                    "required": true,
-                    "interfaceId": "system_1604985c-2d92-4aca-9fcb-16a667aaaf1a",
-                    "typeArguments": {
-                        "system_8c8392fe-41f0-4116-9ac8-e325a187d8aa": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                        }
-                    }
-                }
-            },
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
@@ -19671,7 +19210,7 @@
         "system_96db0020-5d58-572d-a5f4-97d33fd73dee": {
             "id": "system_96db0020-5d58-572d-a5f4-97d33fd73dee",
             "name": "IndexOf",
-            "kind": 23,
+            "kind": 13,
             "modifier": 1,
             "system": {
                 "kind": "worldAuthoring"
@@ -19689,130 +19228,6 @@
                     "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
                 }
             ],
-            "code": "return Tiles.IndexOf(obj);",
-            "action": {
-                "compilerRevision": 20,
-                "source": {
-                    "name": "IndexOf",
-                    "coordinateSpace": "body"
-                },
-                "parameters": [
-                    {
-                        "id": "__this__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__root__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "__root__"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "__root__"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__arg_0__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                },
-                                "value": null
-                            }
-                        }
-                    }
-                ],
-                "instructions": [
-                    {
-                        "type": "return",
-                        "pointer": {
-                            "type": "function",
-                            "function": {
-                                "type": "indexOf",
-                                "info": {
-                                    "collectionPointer": {
-                                        "type": "keyOf",
-                                        "memberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22",
-                                        "keyOf": {
-                                            "pointer": {
-                                                "type": "variable",
-                                                "variableId": "__this__"
-                                            },
-                                            "key": {
-                                                "type": "value",
-                                                "value": {
-                                                    "typeInfo": {
-                                                        "type": 3,
-                                                        "required": true
-                                                    },
-                                                    "value": "Tiles"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "valuePointer": {
-                                        "type": "variable",
-                                        "variableId": "__arg_0__"
-                                    },
-                                    "reference": true,
-                                    "equality": {
-                                        "type": {
-                                            "type": 7,
-                                            "required": true,
-                                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                        }
-                                    }
-                                }
-                            },
-                            "source": {
-                                "line": 1,
-                                "column": 21
-                            }
-                        },
-                        "source": {
-                            "line": 1,
-                            "column": 1
-                        }
-                    }
-                ],
-                "typeInfo": {
-                    "type": 2,
-                    "required": true
-                }
-            },
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
@@ -20807,7 +20222,7 @@
         "system_a71f3e71-0cab-587d-9c57-32e69cf8cd48": {
             "id": "system_a71f3e71-0cab-587d-9c57-32e69cf8cd48",
             "name": "Clear",
-            "kind": 23,
+            "kind": 13,
             "modifier": 1,
             "system": {
                 "kind": "worldAuthoring"
@@ -20818,102 +20233,6 @@
                 "required": true
             },
             "argumentTypes": [],
-            "code": "Tiles.Clear();",
-            "action": {
-                "compilerRevision": 20,
-                "source": {
-                    "name": "Clear",
-                    "coordinateSpace": "body"
-                },
-                "parameters": [
-                    {
-                        "id": "__this__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__root__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "__root__"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "__root__"
-                                },
-                                "value": null
-                            }
-                        }
-                    }
-                ],
-                "instructions": [
-                    {
-                        "type": "collectionCall",
-                        "target": {
-                            "pointer": {
-                                "type": "keyOf",
-                                "memberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22",
-                                "keyOf": {
-                                    "pointer": {
-                                        "type": "variable",
-                                        "variableId": "__this__"
-                                    },
-                                    "key": {
-                                        "type": "value",
-                                        "value": {
-                                            "typeInfo": {
-                                                "type": 3,
-                                                "required": true
-                                            },
-                                            "value": "Tiles"
-                                        }
-                                    }
-                                }
-                            },
-                            "typeInfo": {
-                                "type": 6,
-                                "required": true,
-                                "entryTypeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                },
-                                "listMemberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22"
-                            },
-                            "writability": "runtime"
-                        },
-                        "mutation": "Clear",
-                        "args": [],
-                        "source": {
-                            "line": 1,
-                            "column": 1
-                        }
-                    }
-                ],
-                "typeInfo": {
-                    "type": 0,
-                    "required": true
-                }
-            },
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
@@ -23065,7 +22384,7 @@
                 "type": 2,
                 "required": true
             },
-            "code": "return Tiles.Count;",
+            "code": "return GetCount();",
             "getter": {
                 "compilerRevision": 20,
                 "source": {
@@ -23116,35 +22435,20 @@
                     {
                         "type": "return",
                         "pointer": {
-                            "type": "function",
-                            "function": {
-                                "type": "count",
-                                "info": {
-                                    "collectionPointer": {
-                                        "type": "keyOf",
-                                        "memberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22",
-                                        "keyOf": {
-                                            "pointer": {
-                                                "type": "variable",
-                                                "variableId": "__this__"
-                                            },
-                                            "key": {
-                                                "type": "value",
-                                                "value": {
-                                                    "typeInfo": {
-                                                        "type": 3,
-                                                        "required": true
-                                                    },
-                                                    "value": "Tiles"
-                                                }
-                                            }
-                                        }
-                                    }
+                            "type": "callFunction",
+                            "memberId": "system_e61d3dc8-d4d9-437a-b7a6-2f409e4aee62",
+                            "receiver": {
+                                "kind": "instance",
+                                "pointer": {
+                                    "type": "variable",
+                                    "variableId": "__this__"
                                 }
                             },
+                            "args": [],
+                            "callSiteId": "1:16:0",
                             "source": {
                                 "line": 1,
-                                "column": 13
+                                "column": 16
                             }
                         },
                         "source": {
@@ -24081,7 +23385,7 @@
         "system_cd844400-5942-53d4-9cc4-dc428532cbd1": {
             "id": "system_cd844400-5942-53d4-9cc4-dc428532cbd1",
             "name": "Contains",
-            "kind": 23,
+            "kind": 13,
             "modifier": 1,
             "system": {
                 "kind": "worldAuthoring"
@@ -24099,139 +23403,6 @@
                     "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
                 }
             ],
-            "code": "return Tiles.Contains(obj);",
-            "action": {
-                "compilerRevision": 20,
-                "source": {
-                    "name": "Contains",
-                    "coordinateSpace": "body"
-                },
-                "parameters": [
-                    {
-                        "id": "__this__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_c45e7270-954c-4eb5-8cf1-709e877d4d59"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__root__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "__root__"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "__root__"
-                                },
-                                "value": null
-                            }
-                        }
-                    },
-                    {
-                        "id": "__arg_0__",
-                        "typeInfo": {
-                            "type": 7,
-                            "required": true,
-                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                        },
-                        "pointer": {
-                            "type": "value",
-                            "value": {
-                                "typeInfo": {
-                                    "type": 7,
-                                    "required": true,
-                                    "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                },
-                                "value": null
-                            }
-                        }
-                    }
-                ],
-                "instructions": [
-                    {
-                        "type": "return",
-                        "pointer": {
-                            "type": "function",
-                            "function": {
-                                "type": "contains",
-                                "info": {
-                                    "collectionPointer": {
-                                        "type": "sequenceConversion",
-                                        "operation": "queryEnumerable",
-                                        "pointer": {
-                                            "type": "keyOf",
-                                            "memberId": "system_98655d2b-ad0b-45e2-a901-62600b4d3a22",
-                                            "keyOf": {
-                                                "pointer": {
-                                                    "type": "variable",
-                                                    "variableId": "__this__"
-                                                },
-                                                "key": {
-                                                    "type": "value",
-                                                    "value": {
-                                                        "typeInfo": {
-                                                            "type": 3,
-                                                            "required": true
-                                                        },
-                                                        "value": "Tiles"
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        "elementType": {
-                                            "type": 7,
-                                            "required": true,
-                                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                        }
-                                    },
-                                    "valuePointer": {
-                                        "type": "variable",
-                                        "variableId": "__arg_0__"
-                                    },
-                                    "reference": true,
-                                    "equality": {
-                                        "type": {
-                                            "type": 7,
-                                            "required": true,
-                                            "classId": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0"
-                                        }
-                                    }
-                                }
-                            },
-                            "source": {
-                                "line": 1,
-                                "column": 22
-                            }
-                        },
-                        "source": {
-                            "line": 1,
-                            "column": 1
-                        }
-                    }
-                ],
-                "typeInfo": {
-                    "type": 1,
-                    "required": true
-                }
-            },
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
@@ -27690,6 +26861,25 @@
                     "required": true
                 }
             },
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "createdAt": 1777766565598,
+            "updatedAt": 1777766565598
+        },
+        "system_e61d3dc8-d4d9-437a-b7a6-2f409e4aee62": {
+            "id": "system_e61d3dc8-d4d9-437a-b7a6-2f409e4aee62",
+            "name": "GetCount",
+            "kind": 13,
+            "access": 2,
+            "modifier": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "dispatch": 0,
+            "returnTypeInfo": {
+                "type": 2,
+                "required": true
+            },
+            "argumentTypes": [],
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "createdAt": 1777766565598,
             "updatedAt": 1777766565598
@@ -39963,6 +39153,7 @@
                 "Clear": "system_a71f3e71-0cab-587d-9c57-32e69cf8cd48",
                 "Contains": "system_cd844400-5942-53d4-9cc4-dc428532cbd1",
                 "Count": "system_bfdd3a1e-9e81-55ca-911d-e004560ce99a",
+                "GetCount": "system_e61d3dc8-d4d9-437a-b7a6-2f409e4aee62",
                 "GetEnumerator": "system_700e8f5a-5634-53ec-90e4-d4e75335e61c",
                 "GetTile#system_d8484b9c-4463-504e-a9e6-f20a0ebcd9d0": "system_d8484b9c-4463-504e-a9e6-f20a0ebcd9d0",
                 "GetTile#system_ed52c435-3d4a-555c-bc63-9db796f471fe": "system_ed52c435-3d4a-555c-bc63-9db796f471fe",

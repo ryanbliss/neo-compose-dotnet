@@ -138,6 +138,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
 
+
         protected virtual global::NeoCompose.Runtime.NeoList<NeoTile> Tiles
         {
             get
@@ -157,18 +158,22 @@ namespace HelloWorld.Assets.Scripts.Neo
         [global::NeoCompose.Runtime.NeoMemberMethod("system_a71f3e71-0cab-587d-9c57-32e69cf8cd48")]
         public void Clear()
         {
-            InvokeFunction("Clear");
+            client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).Clear();
         }
 
         public bool Contains(IReadOnlyNeoTile obj)
         {
-            var result = InvokeFunction("Contains", (object?)(obj));
-            return (bool)result!;
+            return client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).Contains(obj);
+        }
+
+        private int GetCount()
+        {
+            return client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).GetCount();
         }
 
         public global::System.Collections.Generic.IEnumerator<IReadOnlyNeoTile> GetEnumerator()
         {
-            var result = InvokeFunction("GetEnumerator");
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).GetEnumerator();
             return global::NeoCompose.Runtime.NeoSequences.ReadEnumerator<IReadOnlyNeoTile>(client, result, global::NeoCompose.Runtime.NeoSequences.ElementType<IReadOnlyNeoTile>(client, false), resultSequenceElement => { return global::NeoCompose.Runtime.NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"); }) ?? throw new global::System.InvalidOperationException("Required sequence returned null.");
         }
 
@@ -201,20 +206,18 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         public int IndexOf(IReadOnlyNeoTile obj)
         {
-            var result = InvokeFunction("IndexOf", (object?)(obj));
-            return global::System.Convert.ToInt32(result);
+            return client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).IndexOf(obj);
         }
 
         public bool Remove(IReadOnlyNeoTile obj)
         {
-            var result = InvokeFunction("Remove", (object?)(obj));
-            return (bool)result!;
+            return client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).Remove(obj);
         }
 
         [global::NeoCompose.Runtime.NeoMemberMethod("system_0fee15ff-d775-5740-a1ea-feda8a4836db")]
         public void RemoveAt(int index)
         {
-            InvokeFunction("RemoveAt", (object?)(index));
+            client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).RemoveAt(index);
         }
 
 

@@ -24,6 +24,7 @@ namespace NeoCompose.Runtime
     internal sealed class NeoTileLayerBuild
     {
         internal readonly List<NeoTilePlacementRecord> Records = new();
+        internal NeoTileGridLookupCache.RangeIndex? Ranges;
         internal bool SkippedEntries;
         /// <summary>Every row read; a committed write to any re-flattens the layer.</summary>
         internal readonly HashSet<string> DependencyIds = new();
@@ -65,6 +66,7 @@ namespace NeoCompose.Runtime
         internal bool RemovingLayerEntries;
         // Collections most writes never fill are allocated on first use.
         internal HashSet<string>? UnchangedValueIds;
+        internal NeoTileRecolor? Recolor;
         internal List<NeoValidatedTileConversion>? ValidatedTileConversions;
         internal List<NeoValidatedObjectRefresh>? ValidatedObjectRefreshes;
         internal Dictionary<(string gridId, string layerId), NeoTileLayerBuild>? PreparedTileLayers;
@@ -305,7 +307,7 @@ namespace NeoCompose.Runtime
                 || ReplacesStaticConstructions || StaticConstructionSnapshot != null
                 || ClonedGraphs != null || ObjectInsertion != null || CheckedSessionMove != null
                 || PromotedRows != null || ValidatedObjectSlot != null || RefreshedInsertionList != null
-                || UnchangedValueIds != null || ValidatedTileConversions != null || ValidatedObjectRefreshes != null
+                || Recolor != null || UnchangedValueIds != null || ValidatedTileConversions != null || ValidatedObjectRefreshes != null
                 || PreparedTileLayers != null || PreparedObjectLayers != null
                 || DetachedMoveVersion != -1 || FreshPlacementVersion != -1)
                 return false;

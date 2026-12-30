@@ -1008,6 +1008,8 @@ namespace NeoCompose.Runtime
             ValidateRootClassMember(data.project.rootUserMemberId, nameof(Project.rootUserMemberId));
             loadedExistingSave = LoadSaveDataOrDefault(loadedSave);
             sessionData = BuildDefaultSessionData();
+            if (loadedExistingSave)
+                RebaseTileEdits(null);
             BuildMembershipIndex();
             // P127 §5.3: the walk collects the Lookup rows whose targets the
             // generic static check reads.
@@ -7689,6 +7691,8 @@ namespace NeoCompose.Runtime
                 },
                 ObjectMemberValue o => new ObjectMemberValue
                 {
+                    tileSize = o.tileSize,
+                    tileState = o.tileState,
                     value = o.value == null ? null : new Dictionary<string, string>(o.value),
                 },
                 VariantMemberValue v => new VariantMemberValue
@@ -8998,6 +9002,8 @@ namespace NeoCompose.Runtime
                 }
             }
             loadedPartitionRowIds[mapKey] = partition.RowIds;
+            if (RebaseTileEdits(mapKey))
+                RebuildStoreMembership(NeoValueOwnership.Save);
             data.valuesEpoch++;
             foreach (MemberValue row in rows.Values)
                 NoteEffectPartitionRow(row);
@@ -9546,6 +9552,22 @@ namespace NeoCompose.Runtime
         internal MemberValue? ResolveValueRow(string valueId)
         {
             NeoValueNode? node = null;
+            var value = ReadValue(valueId, ref node);
+            if (value is not ObjectMemberValue { tileView: { } view })
+                return value;
+            var range = view.ViewRange!;
+            if (!ReferenceEquals(range.Row, ResolveValueRow(range.Row.id)))
+            {
+                if (!TryTileAddress(valueId, out var address))
+                    return null;
+                range = address.range;
+            }
+            string type = range.TypeAt(view.Cell);
+            if (type.Length == 0)
+                return null;
+            if (type == view.AssetClassId)
+                return value;
+            TileView(range, view.Cell);
             return ReadValue(valueId, ref node);
         }
 

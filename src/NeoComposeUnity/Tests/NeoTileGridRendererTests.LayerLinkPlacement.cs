@@ -97,7 +97,11 @@ namespace NeoCompose.Tests
             Assert.AreEqual(tile ? "background-link-tiles" : "objects-link-objects", placed!.containerId);
             Assert.IsFalse(data.values.ContainsKey(entryId), "Placement must preserve authored values.");
             if (tile)
-                Assert.IsTrue(grid.BuildTileLayerRecords(BackgroundLayerClassId).Records.Any(row => row.PlacementValueId == entryId));
+            {
+                Assert.IsTrue(grid.BuildTileLayerRecords(BackgroundLayerClassId).Ranges!.ById.ContainsKey(entryId));
+                Assert.AreEqual(NeoTileRange.CellId(linkId, cell), entry.valueId);
+                Assert.AreEqual(entry.valueId, tileLink!.GetTile(cell)?.valueId);
+            }
             else
                 Assert.IsTrue(grid.BuildObjectLayerRecords(ObjectsLayerClassId, null).Any(row => row.InstanceId == entryId));
         }
@@ -201,10 +205,19 @@ namespace NeoCompose.Tests
             Assert.That(link.TrySpawn(new Vector2Int(70, 80), second).Ok, Is.True);
         }
 
-        [Test]
-        public void CarriedTileLinkTrySetUsesGridCoordinatesAndReplacesItsOwnTile()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CarriedTileLinkTrySetUsesGridCoordinatesAndReplacesItsOwnTile(bool rectangle)
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var data = BuildClassBackedTileGridProjectData();
+            if (rectangle)
+            {
+                ((ObjectMemberValue)data.values["floor-local"]).tileSize = new[] { 2, 1 };
+                ((Vector2MemberValue)data.values["class-backed-placement-cell"]).value = new NeoVector2Value { x = 9, y = 22 };
+                data.values["class-backed-placement"].updatedAt = new NeoTimestamp(500);
+                data.values["floor-local"].updatedAt = new NeoTimestamp(100);
+            }
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
             var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid",
                 BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
             var linkNode = (NeoMemberClass)NeoMember.CreateWritable(client,
@@ -212,13 +225,17 @@ namespace NeoCompose.Tests
                 "shop-floor-link", NeoValueOwnership.Save);
             var link = new TestTileLayerLink(client, linkNode, false);
             var cell = new Vector2Int(9, 22);
-            Assert.That(primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell)
-                .Any(row => row.PlacementValueId == "floor-local"), Is.True);
+            var before = primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell);
+            Assert.True(before.Any(row => row.SourceTileLayerLinkId == "shop-floor-link"));
+            if (rectangle)
+                Assert.AreEqual("background-link", before.Last().SourceTileLayerLinkId);
             var tileNode = NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>());
             var tile = new TestTile(client, tileNode, false);
             NeoPlacementOutcome result = link.TrySet(cell, tile);
             Assert.That(result.Ok, Is.True, result.Message);
-            var placed = primitive.BuildTileLayerRecords(BackgroundLayerClassId).Records.Single(row => row.PlacementValueId == tile.valueId);
+            Assert.AreEqual(NeoTileRange.CellId("shop-floor-link", new Vector2Int(-1, 2)), tile.valueId);
+            var placed = primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell).Single(row => row.PlacementValueId == tile.valueId);
+            Assert.AreEqual(tile.valueId, primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell).Last().PlacementValueId);
             Assert.That(placed.Cell, Is.EqualTo(cell));
             Assert.That(placed.SourceTileLayerLinkId, Is.EqualTo("shop-floor-link"));
             Assert.That(link.GetTile(cell)?.valueId, Is.EqualTo(tile.valueId), "A carried link query uses the same grid cell as TrySet.");
@@ -227,6 +244,12 @@ namespace NeoCompose.Tests
             var local = (Vector2MemberValue)client.ResolveClassChildRow(value, "Cell")!;
             Assert.That(local.value!.x, Is.EqualTo(-1));
             Assert.That(local.value.y, Is.EqualTo(2));
+            var query = new NeoLayerQuery(client, link, true, true, null);
+            Assert.True(query.Contains(tile));
+            Assert.True(query.Remove(tile));
+            Assert.False(query.Contains(tile));
+            if (rectangle)
+                Assert.IsNotNull(link.GetTile(cell + Vector2Int.right));
         }
 
         [Test]

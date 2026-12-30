@@ -736,7 +736,9 @@ namespace NeoCompose.Tests
             var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
             var outcome = grid.TryPlaceConstructedLayerEntry(BackgroundLayerClassId, new Vector2Int(60, 60), tile, true);
             Assert.That(outcome.Ok, Is.True, outcome.Message);
-            Assert.That(grid.LookupCache.TileCandidatesAt(BackgroundLayerClassId, new Vector2Int(60, 60)).Last().PlacementValueId, Is.EqualTo(cloneId));
+            Assert.That(client.saveValues.ContainsKey(cloneId));
+            Assert.That(tile.valueId, Is.EqualTo(NeoTileRange.CellId("background-link", new Vector2Int(60, 60))));
+            Assert.That(grid.LookupCache.TileCandidatesAt(BackgroundLayerClassId, new Vector2Int(60, 60)).Last().PlacementValueId, Is.EqualTo(tile.valueId));
         }
 
         [Test]
@@ -804,7 +806,7 @@ namespace NeoCompose.Tests
             cache.ObjectRecord(ObjectsLayerClassId, "door");
             void Move(double x)
             {
-                var move = NeoTileGridLookupCache.ObjectMove.Prepare(cache, "door", (x, 0))!;
+                var move = NeoTileGridLookupCache.ObjectMove.Prepare(cache, "door", (x, 0), out _)!;
                 move.Apply();
                 move.Release();
             }

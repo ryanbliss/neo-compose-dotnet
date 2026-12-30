@@ -59,7 +59,7 @@ namespace NeoCompose.Runtime
         }
 
         internal int ConvertTiles(NeoValueOwnership ownership, IEnumerable<string> winners,
-            string from, string to, string layerId, NeoReadOnlyTileGridPrimitive grid)
+            string from, string to, string layerId, NeoReadOnlyTileGridPrimitive grid, bool whole = false, UnityEngine.Vector2Int center = default, UnityEngine.Vector2Int[]? offsets = null)
         {
             if (!IsTileClass(from))
                 throw new ArgumentException($"ConvertAll source '{from}' is not a NeoTile class.", nameof(from));
@@ -88,6 +88,8 @@ namespace NeoCompose.Runtime
             var plan = new NeoWritePlan(this);
             var callbacks = grid.LookupCache.Lifecycle is null ? null : new List<string>();
             int count = 0;
+            if ((whole || offsets != null) && callbacks == null && grid.LookupCache.TileRanges(layerId) is { CanBatch: true } ranges && ownership != NeoValueOwnership.Asset)
+                return RecolorTiles(plan, ownership, grid, layerId, ranges, from, to, center, offsets);
             foreach (string id in winners)
             {
                 if (!seen.Add(id) || !Matches(id))
@@ -124,6 +126,7 @@ namespace NeoCompose.Runtime
             return count;
 
             bool Matches(string id) =>
+                TryTileAddress(id, out var location) ? location.range.TypeAt(location.cell) != to && ClassExtendsClass(location.range.TypeAt(location.cell), from) :
                 TryGetWritableShadowSource(ownership, id, out ObjectMemberValue? row)
                 && row.classId != to && ClassExtendsClass(row.classId, from);
         }
@@ -147,6 +150,11 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("Stored constructor replay cannot convert a placed tile.");
             if (ownership == NeoValueOwnership.Asset)
                 throw new InvalidOperationException("Cannot convert an immutable asset tile.");
+            if (TryTileAddress(valueId, out var address))
+            {
+                RequireTileConversionTarget(targetClassId);
+                return WritableTileSource(ownership, address.range) is { } writable && writable.Read(address.cell.x - address.range.Anchor.Cell.x, address.cell.y - address.range.Anchor.Cell.y, address.range.Width) != targetClassId && StageTileCell(plan, ownership, valueId, targetClassId);
+            }
             if (!TryGetWritableShadowSource(ownership, valueId, out ObjectMemberValue? source))
                 throw new InvalidOperationException($"Tile conversion receiver '{valueId}' has no class row.");
             if (string.IsNullOrEmpty(source.classId) || !IsTileClass(source.classId!))

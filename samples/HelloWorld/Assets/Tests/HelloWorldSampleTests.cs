@@ -227,7 +227,7 @@ namespace HelloWorld.Assets.Tests
             var partitions = SampleProjectFixture.Partitions().ToList();
             var allValues = partitions
                 .SelectMany(partition => partition.rows.Properties())
-                .Select(property => property.Value);
+                .Select(property => property.Value).OfType<JObject>();
             Assert.IsFalse(allValues.Any(value =>
                 value["classId"]?.Value<string>() == NeoTileLayerLinkClassId));
             Assert.IsFalse(allValues.Any(value =>
@@ -520,10 +520,9 @@ namespace HelloWorld.Assets.Tests
 
             Assert.IsTrue(blocked.ClearPath());
             Assert.AreEqual(0, blocked.Count);
-            // Clearing an unordered containment list persists as removal
-            // tombstones at the authored member ids (membership by join; the
-            // container's discriminator row is never rewritten).
-            StringAssert.Contains("\"mark\":\"removed\"", client.SerializeSaveData());
+            // Clearing preserves the authored rectangle and records empty
+            // cells so the removal survives a later split in the editor.
+            StringAssert.Contains("\"tileState\"", client.SerializeSaveData());
         }
 
         [Test]

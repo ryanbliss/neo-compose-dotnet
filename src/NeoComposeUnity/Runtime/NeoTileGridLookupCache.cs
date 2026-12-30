@@ -47,6 +47,7 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, ObjectLayerIndex> changedObjectLayers = new();
         private readonly HashSet<string> knownTileLayers = new();
         private readonly HashSet<string> knownObjectLayers = new();
+        private NeoTileRecolor? publishedRecolor;
         private readonly Dictionary<string, HashSet<Vector2Int>> convertedTileCells = new();
         private event Action<NeoTileGridChangedArgs>? Changed;
         // Layer ids follow the grid's link rows, which only a structural write
@@ -103,6 +104,7 @@ namespace NeoCompose.Runtime
             knownTileLayers.Clear();
             knownObjectLayers.Clear();
             convertedTileCells.Clear();
+            publishedRecolor = null;
             refreshedObjects?.Clear();
             objectLayerIds = null;
             tileLayerIds = null;
@@ -119,7 +121,7 @@ namespace NeoCompose.Runtime
         {
             var index = GetTileLayerIndex(layerId);
             if (!index.FirstRecordIndexByPlacementId.TryGetValue(placementValueId, out int slot))
-                return null;
+                return FindRangeTile(index, placementValueId);
             if (index.AdditionalRecordIndicesByPlacementId.ContainsKey(placementValueId))
                 throw new NeoScript.NSGetterRuntimeError($"Placed tile '{placementValueId}' has ambiguous grid ownership.");
             return index.Records[slot];
@@ -132,12 +134,19 @@ namespace NeoCompose.Runtime
         {
             var index = GetTileLayerIndex(layerId);
             return index.RecordIndicesByInstanceId.TryGetValue(instanceId, out int slot)
-                ? index.Records[slot] : null;
+                ? index.Records[slot] : FindRangeTile(index, instanceId);
         }
 
         public IReadOnlyList<List<NeoTilePlacementRecord>> TileCandidatesInCellOrder(
-            string layerId) =>
-            GetTileLayerIndex(layerId).CandidatesInCellOrder;
+            string layerId)
+        {
+            if (RangeCells(layerId) is not { } cells)
+                return GetTileLayerIndex(layerId).CandidatesInCellOrder;
+            var result = new List<List<NeoTilePlacementRecord>>(cells.Count);
+            foreach (var p in cells)
+                result.Add(new List<NeoTilePlacementRecord>(TileCandidatesAt(layerId, p)));
+            return result;
+        }
 
         // The visible cell index covers replacement only for an enabled,
         // fully indexed link. Avoid building a layer just to edit one tile.
@@ -168,9 +177,26 @@ namespace NeoCompose.Runtime
             string layerId,
             Vector2Int cell)
         {
-            return GetTileLayerIndex(layerId).CandidatesByCell.TryGetValue(cell, out var records)
-                ? records
-                : EmptyTileRecords;
+            var index = GetTileLayerIndex(layerId);
+            index.CandidatesByCell.TryGetValue(cell, out var records);
+            if (index.Ranges?.At(cell) is { } ranges)
+            {
+                List<NeoTilePlacementRecord>? combined = null;
+                foreach (var range in ranges)
+                {
+                    if (range.TypeAt(cell).Length == 0)
+                        continue;
+                    combined ??= records == null ? new List<NeoTilePlacementRecord>(1) : new List<NeoTilePlacementRecord>(records);
+                    combined.Add(primitive.Client.TileView(range, cell));
+                }
+                if (combined != null)
+                {
+                    if (combined.Count > 1)
+                        combined.Sort(CompareLoserToWinner);
+                    return combined;
+                }
+            }
+            return records ?? EmptyTileRecords;
         }
 
         // ------------------------------------------------------------------
@@ -331,6 +357,12 @@ namespace NeoCompose.Runtime
                 primitive.InsertPlacementGraphObject(insertion.listId, insertion.instanceId, slot);
                 return;
             }
+            if (plan.Recolor is { } edit && edit.GridId == primitive.GridValueId && tileLayers.TryGetValue(edit.LayerId, out var index)
+                && index.Ranges is { CanBatch: true } ranges && edit.Apply(ranges))
+            {
+                publishedRecolor = edit;
+                return;
+            }
             if (plan.ValidatedTileConversions is { Count: not 0 } conversions)
             {
                 ApplyTileConversions(conversions);
@@ -442,6 +474,7 @@ namespace NeoCompose.Runtime
             changedTileLayers.Clear();
             changedObjectLayers.Clear();
             convertedTileCells.Clear();
+            publishedRecolor = null;
             refreshedObjects?.Clear();
             if (Changed is null || !primitive.Client.IsValuePartitionLoaded(mapKey))
                 return;
@@ -563,7 +596,7 @@ namespace NeoCompose.Runtime
         internal void NotifyPublishedValues(
             IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed)
         {
-            if (changedTileLayers.Count == 0 && changedObjectLayers.Count == 0 && convertedTileCells.Count == 0
+            if (publishedRecolor == null && changedTileLayers.Count == 0 && changedObjectLayers.Count == 0 && convertedTileCells.Count == 0
                 && refreshedObjects is not { Count: not 0 })
                 return;
             HashSet<string> changedIds = RentChanges(changed.Count);
@@ -583,6 +616,8 @@ namespace NeoCompose.Runtime
         {
             var tiles = new List<NeoTileLayerChangedArgs>();
             var objects = new List<NeoObjectLayerChangedArgs>();
+            if (publishedRecolor is { } edit)
+                tiles.Add(new NeoTileLayerChangedArgs(edit.LayerId, edit.Cells));
             foreach (var pair in convertedTileCells)
                 tiles.Add(new NeoTileLayerChangedArgs(pair.Key, Array.Empty<Vector2Int>(),
                     new List<Vector2Int>(pair.Value), NeoTileGridChangeSourceKind.Direct, null));
@@ -598,6 +633,7 @@ namespace NeoCompose.Runtime
                     if (!pair.Value.CandidatesByCell.TryGetValue(cell.Key, out var previous)
                         || TileCandidatesChanged(previous, cell.Value, changedIds))
                         refresh.Add(cell.Key);
+                RangeDelta(pair.Value, next, clear, refresh);
                 if (clear.Count == 0 && refresh.Count == 0)
                     continue;
                 tiles.Add(new NeoTileLayerChangedArgs(pair.Key, clear, refresh,
@@ -635,6 +671,7 @@ namespace NeoCompose.Runtime
             changedTileLayers.Clear();
             changedObjectLayers.Clear();
             convertedTileCells.Clear();
+            publishedRecolor = null;
             if (tiles.Count != 0 || objects.Count != 0)
                 NotifyChanged(new NeoTileGridChangedArgs(
                     primitive.GridValueId, tiles, objects, primitive.Client.CurrentChangeSource));
@@ -804,11 +841,14 @@ namespace NeoCompose.Runtime
         private sealed class TileLayerIndex : ILayerIndex
         {
             internal readonly bool SkippedEntries;
+            internal readonly RangeIndex? Ranges;
 
             public TileLayerIndex(
                 NeoTileLayerBuild build,
                 Dictionary<Vector2Int, List<NeoTilePlacementRecord>> candidatesByCell)
             {
+                Ranges = build.Ranges;
+                Ranges?.IncludeStandalone(build.Records);
                 SkippedEntries = build.SkippedEntries;
                 var records = build.Records;
                 Records = records;

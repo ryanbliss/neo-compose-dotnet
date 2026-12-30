@@ -27,6 +27,13 @@ namespace NeoCompose.Runtime
             ["system_d9d97231-c764-5824-b9b0-3c449743180e"] = (true, false, "GetTileCell"),
             ["system_92bac216-5060-5043-90fa-6666cc37f868"] = (true, false, "GetTileId"),
             ["system_0e919dfb-35f1-5620-a170-c8a341c7c4ff"] = (true, false, "GetTilesPattern"),
+            ["system_e61d3dc8-d4d9-437a-b7a6-2f409e4aee62"] = (true, true, "GetCount"),
+            ["system_cd844400-5942-53d4-9cc4-dc428532cbd1"] = (true, true, "Contains"),
+            ["system_96db0020-5d58-572d-a5f4-97d33fd73dee"] = (true, true, "IndexOf"),
+            ["system_56704561-a4d9-5c0e-b1c9-ae5413f057c7"] = (true, true, "Remove"),
+            ["system_0fee15ff-d775-5740-a1ea-feda8a4836db"] = (true, true, "RemoveAt"),
+            ["system_a71f3e71-0cab-587d-9c57-32e69cf8cd48"] = (true, true, "Clear"),
+            ["system_700e8f5a-5634-53ec-90e4-d4e75335e61c"] = (true, true, "GetEnumerator"),
             ["system_d8484b9c-4463-504e-a9e6-f20a0ebcd9d0"] = (true, true, "GetTileCell"),
             ["system_ed52c435-3d4a-555c-bc63-9db796f471fe"] = (true, true, "GetTileId"),
             ["system_87bc5708-4c9f-5263-91c2-c83cb76f9357"] = (true, true, "GetTilesPattern"),
@@ -253,7 +260,16 @@ namespace NeoCompose.Runtime
 
         public int GetCount()
         {
-            if (link != null)
+            if (tile && Grid != null && Grid.LookupCache.TileRanges(LayerId) is { Exclusive: true } ranges)
+            {
+                NoteMembership();
+                int occupied = 0;
+                foreach (var range in ranges.Items)
+                    if (link == null || range.Anchor.SourceTileLayerLinkId == link.valueId)
+                        occupied = checked(occupied + range.State.Count(range.Width, range.Height));
+                return occupied;
+            }
+            if (link != null && (!tile || Grid?.LookupCache.TileRanges(LayerId) == null))
                 return LinkEntries().Count;
             if (!tile)
             {
@@ -284,7 +300,7 @@ namespace NeoCompose.Runtime
             else if (IndexOfId(id) < 0)
                 return false;
             if (remove)
-                Remove(id!, Context);
+                Remove(id!, Context, link?.valueId);
             return true;
         }
 
@@ -343,15 +359,18 @@ namespace NeoCompose.Runtime
         public object AllAt(Vector2Int cell, TypeInfo[] types) => AllAt(cell, types[0]);
         public object InPattern(INeoCellPattern pattern, Vector2Int cell, TypeInfo[] types) => InPattern(pattern, cell, types[0]);
 
-        public int ConvertAll(TypeInfo[] types) => ConvertTiles(All(), types);
+        public int ConvertAll(TypeInfo[] types) => ConvertTiles(All(), types, true);
         public int ConvertAll(INeoCellPattern pattern, Vector2Int cell, TypeInfo[] types) =>
             ConvertPattern(pattern, cell, types);
 
         internal int ConvertPattern(object? pattern, Vector2Int cell, TypeInfo[] types) =>
-            ConvertTiles(Pattern(cell, pattern is NeoGeneratedCellPatternValue view
-                ? view.Offsets : NeoCellPatternOffsets.Read(pattern, Context)), types);
+            ConvertOffsets(cell, pattern is NeoGeneratedCellPatternValue view
+                ? view.Offsets : NeoCellPatternOffsets.Read(pattern, Context), types);
 
-        private int ConvertTiles(IEnumerable<string> winners, TypeInfo[] types)
+        private int ConvertOffsets(Vector2Int cell, Vector2Int[] offsets, TypeInfo[] types) =>
+            ConvertTiles(Pattern(cell, offsets), types, false, cell, offsets);
+
+        private int ConvertTiles(IEnumerable<string> winners, TypeInfo[] types, bool whole = false, Vector2Int cell = default, Vector2Int[]? offsets = null)
         {
             if (!tile || link != null || Grid is null || readOnlyLayer ||
                 (context is null && Grid is not NeoTileGridPrimitive))
@@ -363,7 +382,7 @@ namespace NeoCompose.Runtime
                 ? NeoValueOwnership.Session : NeoValueOwnership.Save;
             if ((context is null || context.valueOwnership == NeoValueOwnership.Asset) && Grid is NeoTileGridPrimitive mutable)
                 store = mutable.WriteOwnership;
-            return client.ConvertTiles(store, winners, from, to, LayerId, Grid);
+            return client.ConvertTiles(store, winners, from, to, LayerId, Grid, whole, cell, offsets);
         }
 
         internal object? FirstAt(Vector2Int cell, TypeInfo element) => First(At(cell), element);
@@ -396,8 +415,17 @@ namespace NeoCompose.Runtime
         {
             if (link is not null)
             {
+                var ranges = tile ? Grid?.LookupCache.TileRanges(LayerId) : null;
                 foreach (string id in LinkEntries())
-                    yield return id;
+                {
+                    if (ranges != null && ranges.ById.TryGetValue(id, out var range))
+                    {
+                        foreach (var cell in range.Cells())
+                            yield return client.TileView(range, cell).PlacementValueId;
+                    }
+                    else
+                        yield return id;
+                }
             }
             else if (tile)
             {
@@ -507,11 +535,14 @@ namespace NeoCompose.Runtime
         {
             if (link is not null || !tile)
             {
-                foreach (string id in All())
+                foreach (string id in link != null && tile ? LinkEntries() : All())
                     yield return id;
                 yield break;
             }
             NoteMembership();
+            if (Grid!.LookupCache.TileRanges(LayerId) is { } ranges)
+                foreach (var range in ranges.Items)
+                    yield return range.Row.id;
             foreach (var record in Grid!.LookupCache.TileRecords(LayerId))
                 yield return record.PlacementValueId;
         }
@@ -521,8 +552,16 @@ namespace NeoCompose.Runtime
             var context = Context;
             using var immediate = new NeoWritePlan.Immediate(client);
             var plan = immediate.Plan;
+            var ranges = tile ? Grid?.LookupCache.TileRanges(LayerId) : null;
+            var store = context.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save;
+            if (context.valueOwnership == NeoValueOwnership.Asset && Grid is NeoTileGridPrimitive writable)
+                store = writable.WriteOwnership;
             foreach (string id in Stored())
-                PrepareRemove(plan, id, context);
+            {
+                if (ranges != null && ranges.ById.TryGetValue(id, out var range) && client.StageClearRange(plan, store, range))
+                    continue;
+                PrepareRemove(plan, id, context, link?.valueId);
+            }
             plan.Commit();
         }
 
@@ -540,10 +579,12 @@ namespace NeoCompose.Runtime
 
         private void PrepareRemove(NeoWritePlan plan, string id, NSGetterEvaluator.Context context, string? knownOwner = null)
         {
+            if (tile && client.StageTileCell(plan, context.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save, id, string.Empty))
+                return;
             if (plan.Resolve(id) is not { IsRemoved: false } row)
                 return;
             string? sourceLink = knownOwner ?? (tile
-                ? Grid!.LookupCache.TileRecord(LayerId, id)?.SourceTileLayerLinkId
+                ? Grid?.LookupCache.TileRanges(LayerId)?.ById.GetValueOrDefault(id)?.Anchor.SourceTileLayerLinkId ?? Grid?.LookupCache.TileRecord(LayerId, id)?.SourceTileLayerLinkId
                 : Grid!.LookupCache.ObjectPlacement(LayerId, id)?.SourceLayerLinkId);
             if (sourceLink is null)
                 throw new NSGetterRuntimeError("Layer entry has no owning link.");

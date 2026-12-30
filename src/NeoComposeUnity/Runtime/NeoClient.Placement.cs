@@ -108,8 +108,15 @@ namespace NeoCompose.Runtime
                 // Validation changes no index; a collision leaves the store
                 // and every index as they were.
                 for (var reader = ReadersOf(owner.id); reader != null; reader = reader.Next)
-                    if (reader.Graph && ObjectMove.Prepare(reader.Grid, owner.id, (value.x, value.y)) is { } move)
+                {
+                    if (!reader.Graph)
+                        continue;
+                    var move = ObjectMove.Prepare(reader.Grid, owner.id, (value.x, value.y), out bool fullPlan);
+                    if (fullPlan)
+                        return false;
+                    if (move != null)
                         moves.Add(move);
+                }
                 StoreLeaf(ownership, next, node!);
                 // Each move publishes its change to the getter memo as it
                 // applies, before anything else reads.
