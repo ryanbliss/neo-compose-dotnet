@@ -215,7 +215,8 @@ namespace NeoCompose.Tests
                 ((ObjectMemberValue)data.values["floor-local"]).tileSize = new[] { 2, 1 };
                 ((Vector2MemberValue)data.values["class-backed-placement-cell"]).value = new NeoVector2Value { x = 9, y = 22 };
                 data.values["class-backed-placement"].updatedAt = new NeoTimestamp(500);
-                data.values["floor-local"].updatedAt = new NeoTimestamp(100);
+                data.values["floor-local"].updatedAt = new NeoTimestamp(900);
+                ((ObjectMemberValue)data.values["floor-local"]).tilePlacedAt = 100;
             }
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid",
@@ -227,8 +228,18 @@ namespace NeoCompose.Tests
             var cell = new Vector2Int(9, 22);
             var before = primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell);
             Assert.True(before.Any(row => row.SourceTileLayerLinkId == "shop-floor-link"));
+            void SessionEdit(Vector2Int at, string? type)
+            {
+                var range = primitive.LookupCache.TileRanges(BackgroundLayerClassId)!.ById["floor-local"];
+                var plan = new NeoWritePlan(client);
+                client.StageTileCell(plan, NeoValueOwnership.Session, range, at, type);
+                plan.Commit();
+            }
             if (rectangle)
+            {
                 Assert.AreEqual("background-link", before.Last().SourceTileLayerLinkId);
+                SessionEdit(cell + Vector2Int.right, TileClassId);
+            }
             var tileNode = NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>());
             var tile = new TestTile(client, tileNode, false);
             NeoPlacementOutcome result = link.TrySet(cell, tile);
@@ -244,6 +255,18 @@ namespace NeoCompose.Tests
             var local = (Vector2MemberValue)client.ResolveClassChildRow(value, "Cell")!;
             Assert.That(local.value!.x, Is.EqualTo(-1));
             Assert.That(local.value.y, Is.EqualTo(2));
+            if (rectangle)
+            {
+                SessionEdit(cell, string.Empty);
+                Assert.AreEqual("background-link", primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell).Last().SourceTileLayerLinkId);
+                SessionEdit(cell, null);
+                Assert.AreEqual(tile.valueId, primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell).Last().PlacementValueId);
+                var save = client.SerializeSaveData();
+                ((ObjectMemberValue)data.values["floor-local"]).tileSize = new[] { 1, 1 };
+                using var loaded = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: save);
+                var reloaded = NeoReadOnlyTileGridPrimitive.Resolve(loaded, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+                Assert.AreEqual(tile.valueId, reloaded.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell).Last().PlacementValueId);
+            }
             var query = new NeoLayerQuery(client, link, true, true, null);
             Assert.True(query.Contains(tile));
             Assert.True(query.Remove(tile));

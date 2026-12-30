@@ -23,6 +23,15 @@ namespace NeoCompose.Runtime
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] internal int[]? Origin;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] internal Dictionary<int, double>? PlacedAt;
         internal HashSet<int>? SessionCells;
+
+        internal double? Stamp(int key) => PlacedAt != null && PlacedAt.TryGetValue(key, out var time) ? time : null;
+        internal void SetStamp(int key, double? time)
+        {
+            if (time.HasValue)
+                (PlacedAt ??= new())[key] = time.Value;
+            else
+                PlacedAt?.Remove(key);
+        }
         private HashSet<int>? writable;
         internal struct Block
         {
@@ -274,7 +283,7 @@ namespace NeoCompose.Runtime
             }
             if (stale == null)
                 return false;
-            var changes = new Dictionary<string, Dictionary<Vector2Int, string>>();
+            var changes = new Dictionary<string, Dictionary<Vector2Int, (string type, double? stamp)>>();
             foreach (var old in stale)
             {
                 var state = old.tileState!;
@@ -288,8 +297,9 @@ namespace NeoCompose.Runtime
                     for (int x = 0; x < size[0]; x++)
                     {
                         var type = state.Read(x, y, size[0]);
-                        if (type != old.classId)
-                            cells[new Vector2Int(start[0] + x, start[1] + y)] = type;
+                        var stamp = state.Stamp(y * size[0] + x);
+                        if (type != old.classId || stamp.HasValue)
+                            cells[new Vector2Int(start[0] + x, start[1] + y)] = (type, stamp);
                     }
             }
             var replacements = new List<ObjectMemberValue>();
@@ -305,7 +315,7 @@ namespace NeoCompose.Runtime
                 for (int y = 0; y < size[1]; y++)
                     for (int x = 0; x < size[0]; x++)
                     {
-                        if (!cells.TryGetValue(origin + new Vector2Int(x, y), out var type) || type == row.classId)
+                        if (!cells.TryGetValue(origin + new Vector2Int(x, y), out var edit) || (edit.type == row.classId && edit.stamp == null))
                             continue;
                         if (copy == null)
                         {
@@ -314,7 +324,8 @@ namespace NeoCompose.Runtime
                             copy.tileState.Origin = new[] { origin.x, origin.y };
                             replacements.Add(copy);
                         }
-                        copy.tileState!.Set(x, y, size[0], copy.tileState.Color(type));
+                        copy.tileState!.Set(x, y, size[0], copy.tileState.Color(edit.type));
+                        copy.tileState.SetStamp(y * size[0] + x, edit.stamp);
                     }
             }
             foreach (var old in stale)
@@ -327,7 +338,7 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private NeoTileState? WritableTileSource(NeoValueOwnership ownership, NeoTileRange range)
+        internal NeoTileState? WritableTileSource(NeoValueOwnership ownership, NeoTileRange range)
         {
             if (ownership != NeoValueOwnership.Save || !sessionData.values.ContainsKey(range.Row.id))
                 return range.State;
@@ -349,7 +360,7 @@ namespace NeoCompose.Runtime
                 return existing;
             var next = (ObjectMemberValue)CloneRowForWrite(row);
             next.tileSize = row.tileSize;
-            next.tileState = WritableTileSource(ownership, range)?.Copy() ?? throw new InvalidOperationException("Cannot persist a Session-only tile.");
+            next.tileState = WritableTileSource(ownership, range)?.Copy() ?? throw new NeoPlacementValidationException("tile-grid-placement-row-missing", "Cannot persist a Session-only tile.");
             StampTileOrigin(range, next.tileState);
             plan.Set(ownership, next);
             return next.tileState;
@@ -390,6 +401,8 @@ namespace NeoCompose.Runtime
             var p = cell - range.Anchor.Cell;
             var physical = range.Row.id;
             var reset = type == null;
+            var key = p.y * range.Width + p.x;
+            double? restoredStamp = null;
             if (type == null)
             {
                 var fallback = ownership == NeoValueOwnership.Session && saveData.values.TryGetValue(physical, out var saved) ? saved : data.values.GetValueOrDefault(physical);
@@ -405,15 +418,15 @@ namespace NeoCompose.Runtime
                     type = string.Empty;
                 }
                 else
+                {
                     type = original.tileState?.Read(p.x, p.y, range.Width) ?? original.classId;
+                    restoredStamp = original.tileState?.Stamp(key);
+                }
             }
             var state = EditTileRange(plan, ownership, range);
             state.Set(p.x, p.y, range.Width, state.Color(type ?? string.Empty));
-            var key = p.y * range.Width + p.x;
-            if (placed)
-                (state.PlacedAt ??= new())[key] = NeoTimestamp.Now().EpochMilliseconds;
-            else if (reset)
-                state.PlacedAt?.Remove(key);
+            if (placed || reset)
+                state.SetStamp(key, placed ? NeoTimestamp.Now().EpochMilliseconds : restoredStamp);
             if (ownership == NeoValueOwnership.Session)
             {
                 var mask = state.SessionCells ??= new();
@@ -428,6 +441,7 @@ namespace NeoCompose.Runtime
             {
                 var visible = EditTileRange(plan, NeoValueOwnership.Session, range);
                 visible.Set(p.x, p.y, range.Width, visible.Color(type ?? string.Empty));
+                visible.SetStamp(key, state.Stamp(key));
             }
             return true;
         }
@@ -775,6 +789,7 @@ namespace NeoCompose.Runtime
                             {
                                 int x = position % range.Width, y = position / range.Width;
                                 merged.Set(x, y, range.Width, merged.Color(range.State.Read(x, y, range.Width)));
+                                merged.SetStamp(position, range.State.Stamp(position));
                             }
                             plan.Set(NeoValueOwnership.Session, visible);
                         }

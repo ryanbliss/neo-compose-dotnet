@@ -7692,6 +7692,7 @@ namespace NeoCompose.Runtime
                 ObjectMemberValue o => new ObjectMemberValue
                 {
                     tileSize = o.tileSize,
+                    tilePlacedAt = o.tilePlacedAt,
                     tileState = o.tileState,
                     value = o.value == null ? null : new Dictionary<string, string>(o.value),
                 },

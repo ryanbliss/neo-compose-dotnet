@@ -2408,7 +2408,7 @@ namespace NeoCompose.Runtime
                 order,
                 sourceTileLayerLinkId,
                 sourceObjectInstanceId,
-                placementRow.updatedAt.EpochMilliseconds,
+                placementRow.tilePlacedAt ?? placementRow.updatedAt.EpochMilliseconds,
                 cellValueId);
         }
 
@@ -3440,8 +3440,10 @@ namespace NeoCompose.Runtime
             NeoTilePlacementRecord record,
             string assetClassId)
         {
-            if (client.TryTileAddress(record.PlacementValueId, out _))
+            if (client.TryTileAddress(record.PlacementValueId, out var address))
             {
+                if (client.WritableTileSource(writeOwnership, address.range) == null)
+                    return NeoPlacementOutcome.Error("tile-grid-placement-row-missing", "Cannot persist a Session-only tile.");
                 client.ConvertTile(writeOwnership, record.PlacementValueId, assetClassId);
                 return null;
             }

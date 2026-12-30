@@ -36,7 +36,7 @@ namespace NeoCompose.Runtime
             if (left.GetType() != right.GetType() || left.init is not null || right.init is not null)
                 return ProjectRecordsEqual(JObject.FromObject(left), JObject.FromObject(right));
             if (left is ObjectMemberValue tileLeft && right is ObjectMemberValue tileRight &&
-                (!ReferenceEquals(tileLeft.tileState, tileRight.tileState) || !ReferenceEquals(tileLeft.tileSize, tileRight.tileSize)))
+                (tileLeft.tilePlacedAt != tileRight.tilePlacedAt || !ReferenceEquals(tileLeft.tileState, tileRight.tileState) || !ReferenceEquals(tileLeft.tileSize, tileRight.tileSize)))
                 return false;
             if (left.id != right.id || left.classId != right.classId || left.mark != right.mark
                 || !ignorePlacement && (left.containerId != right.containerId || left.mapKey != right.mapKey)

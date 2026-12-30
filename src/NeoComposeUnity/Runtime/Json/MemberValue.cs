@@ -2180,6 +2180,7 @@ namespace NeoCompose.Runtime.Json
     {
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public int[]? tileSize;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public double? tilePlacedAt;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         internal NeoTileState? tileState;
         [JsonIgnore] internal NeoTilePlacementRecord? tileView;

@@ -216,6 +216,17 @@ namespace NeoCompose.Tests
             var temp = new Vector2Int(22, 0);
             var temporary = session.TrySet(BackgroundLayerClassId, temp, TileClassId, new[] { TileClassId });
             Assert.IsTrue(temporary.Ok, temporary.Message);
+            var tempId = At(grid, 22).InstanceId;
+            const string missing = "tile-grid-placement-row-missing";
+            Assert.AreEqual(missing, grid.TrySet(BackgroundLayerClassId, temp, OtherTileClassId, new[] { OtherTileClassId }).ErrorCode);
+            Assert.AreEqual(missing, grid.TryConvertClass(tempId, OtherTileClassId, new[] { OtherTileClassId }).ErrorCode);
+            Assert.AreEqual(missing, grid.TryRemove(tempId).ErrorCode);
+            var linkNode = (NeoMemberClass)NeoMember.CreateWritable(client,
+                new ClassMember { id = "test-tile-link-member", kind = MemberKind.Class, DeclaredClassId = TileLayerLinkClassId },
+                "background-link", NeoValueOwnership.Save);
+            var link = new TestTileLayerLink(client, linkNode, false);
+            var tileNode = NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>());
+            Assert.AreEqual(missing, client.TryPlaceLayerEntry(link, temp, new TestTile(client, tileNode, false), true, NeoValueOwnership.Save).ErrorCode);
             Assert.AreEqual(3, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, BackgroundLayerClassId, grid, whole: true));
             Assert.AreEqual(TileClassId, At(grid, 22).Tile.classId);
             Assert.AreEqual(0, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), TileClassId, OtherTileClassId, BackgroundLayerClassId, grid, center: temp, offsets: new[] { Vector2Int.zero }));
