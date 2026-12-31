@@ -1232,7 +1232,7 @@ namespace NeoCompose.Runtime
                     limit = options.NormalizedMaxTilesPerFrame;
                     RefreshTileBudget();
                     ResizeBatch();
-                    var projections = NeoWorldLayerRuntimeSupport.EnumerateRenderTiles(layer, out int cellCount);
+                    var projections = RenderTiles(layer, out int cellCount);
                     var renderedTiles = new Dictionary<Vector2Int, TileBase>(cellCount);
                     lastSubmission = 0;
 
@@ -1241,7 +1241,7 @@ namespace NeoCompose.Runtime
                         token.ThrowIfCancellationRequested();
                         if (tilesThisFrame >= limit || frameBudget.Elapsed.TotalMilliseconds >= budget)
                             await YieldRenderFrameAsync();
-                        var tileBase = TileBaseFor(tile.Tile);
+                        var tileBase = tile.Cached ?? TileBaseFor(tile.Value!);
                         if (tileBase == null)
                             continue;
 
@@ -1653,6 +1653,11 @@ namespace NeoCompose.Runtime
             Dictionary<Vector2Int, TileBase> renderedTiles,
             Vector2Int cell)
         {
+            if (registration.Layer is NeoGeneratedTileLayerValue generated && PlainRangeTile(generated, cell) is { } tile)
+            {
+                SetTileBaseAt(registration, renderedTiles, cell, tile);
+                return;
+            }
             var resolved = registration.Layer is NeoGeneratedTileLayerValue layer ? layer.RenderProjection(cell) : NeoWorldLayerRuntimeSupport.GetTile(registration.Layer, cell);
             SetTileBaseAt(registration, renderedTiles, cell, resolved == null ? null : TileBaseFor(resolved.Tile));
         }
@@ -3158,6 +3163,79 @@ namespace NeoCompose.Runtime
         private static float PositiveOrFallback(float value, float fallback) =>
             value > 0f ? value : fallback;
 
+        private IEnumerable<(Vector2Int Cell, NeoGeneratedClassValue? Value, TileBase? Cached)> RenderTiles(
+            IReadOnlyNeoTileLayerRuntime layer, out int cellCount)
+        {
+            if (layer is NeoGeneratedTileLayerValue generated
+                && ReferenceEquals(tileCacheClient, generated.BoundPrimitive.Client)
+                && assetDatabase == null && generated.BoundPrimitive.Client.assetDatabase != null
+                && generated.BoundPrimitive.RenderRangeCells(layer.LayerId, out cellCount) is { } cells)
+                return RenderRanges(generated, cells);
+
+            return RenderProjections(NeoWorldLayerRuntimeSupport.EnumerateRenderTiles(layer, out cellCount));
+        }
+
+        private static IEnumerable<(Vector2Int, NeoGeneratedClassValue?, TileBase?)> RenderProjections(IEnumerable<NeoTileProjection> projections)
+        {
+            foreach (var projection in projections)
+                yield return (projection.Cell, projection.Tile, null);
+        }
+
+        private IEnumerable<(Vector2Int, NeoGeneratedClassValue?, TileBase?)> RenderRanges(
+            NeoGeneratedTileLayerValue layer, IEnumerable<Vector2Int> cells)
+        {
+            foreach (var cell in cells)
+            {
+                if (PlainRangeTile(layer, cell) is { } tile)
+                    yield return (cell, null, tile);
+                else if (layer.RenderProjection(cell) is { } resolved)
+                    yield return (cell, resolved.Tile, null);
+            }
+        }
+
+        private TileBase? PlainRangeTile(NeoGeneratedTileLayerValue layer, Vector2Int cell)
+        {
+            // Recheck the winner after yields and edits. A standalone
+            // placement can cover part of an otherwise plain range.
+            var grid = layer.BoundPrimitive;
+            var client = grid.Client;
+            if (assetDatabase != null || !ReferenceEquals(tileCacheClient, client)
+                || grid.LookupCache.RenderRange(layer.LayerId, cell) is not { } range)
+                return null;
+            string classId = range.TypeAt(cell);
+            if (tileBasesByClassId.TryGetValue(classId, out var cached))
+                return cached;
+            // A generated plain tile can supply the sprite without constructing
+            // the class wrapper. Check the current declaration too, since a
+            // project export can be newer than the imported Unity assets.
+            var database = client.assetDatabase;
+            if (database == null || database.TryGetTileEntryForClass(classId) is not { } entry
+                || entry.TileBase is not Tile baked || baked == null || baked.sprite == null
+                || !client.TryGetClass(classId, out var schema)
+                || entry.ContentHash != NeoTileAssetFactory.ContentHash(classId, schema.updatedAt.ToString(), false))
+                return null;
+            var node = client.ResolveClassNode(classId);
+            if (node.SurfaceMember("SmartTile")?.member is { } smart
+                && (smart.valueId != null || !MemberValueFactory.IsLiteralNullClassDefault(smart)))
+                return null;
+            if (node.SurfaceMember("Sprite")?.member is not SpriteMember { valueId: null } field
+                || field.defaultValue is not { value: { } sprite, init: null }
+                || database.TryGetSprite(sprite.fileId, sprite.sliceIndex) != baked.sprite)
+                return null;
+            return CachePlainTile(client, classId, baked.sprite);
+        }
+
+        private Tile CachePlainTile(NeoClient client, string classId, Sprite sprite)
+        {
+            var tile = ScriptableObject.CreateInstance<Tile>();
+            tile.name = $"Neo Tile - {classId}";
+            tile.sprite = sprite;
+            transientTileBases.Add(tile);
+            tileBasesByClassId[classId] = tile;
+            tileClasses[tile] = new TileClass(client, classId, false);
+            return tile;
+        }
+
         private TileBase? TileBaseFor(NeoGeneratedClassValue value)
         {
             if (!ReferenceEquals(tileCacheClient, value.Client))
@@ -3189,11 +3267,7 @@ namespace NeoCompose.Runtime
                 var sprite = NeoTileAssetFactory.ResolveSprite(value);
                 if (sprite == null)
                     return null;
-                var tile = ScriptableObject.CreateInstance<Tile>();
-                tile.name = $"Neo Tile - {classId}";
-                tile.sprite = sprite;
-                tileBase = tile;
-                transientTileBases.Add(tile);
+                return CachePlainTile(value.Client, classId!, sprite);
             }
             if (tileBase == null)
                 return null;

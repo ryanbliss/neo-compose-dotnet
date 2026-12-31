@@ -7051,6 +7051,125 @@ namespace NeoCompose.Tests
             return data;
         }
 
+        [TestCase("current")]
+        [TestCase("mixed")]
+        [TestCase("now-smart")]
+        [TestCase("old-version")]
+        [TestCase("different-sprite")]
+        [TestCase("rule")]
+        [TestCase("missing")]
+        [TestCase("explicit")]
+        public void RenderAsync_PlainRangeUsesOnlyMatchingGeneratedSprites(string source)
+        {
+            var data = BuildGridGetterProjectData();
+            ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link" };
+            ((ObjectMemberValue)data.values["class-backed-placement"]).tileSize = new[] { 4, 3 };
+            data.classes[TileClassId].schema["Sprite"] = "range-sprite";
+            data.members["range-sprite"] = new SpriteMember
+            {
+                id = "range-sprite",
+                name = "Sprite",
+                kind = MemberKind.Sprite,
+                defaultValue = new SpriteMemberValueBase { value = new SpriteValue { fileId = "ground", sliceIndex = 1 } },
+            };
+            if (source == "mixed")
+            {
+                data.classes[OtherTileClassId].extendsClassId = TileClassId;
+                data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+                data.internalRecordRelations["wet-layer"] = Relation("wet-layer", InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+                ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link", "blocked-path-link" };
+                ((ObjectMemberValue)data.values["class-backed-placement"]).tilePlacedAt = 100;
+                var cover = (ObjectMemberValue)data.values["blocked-path-placement"];
+                cover.classId = OtherTileClassId;
+                cover.tilePlacedAt = 500;
+                ((Vector2MemberValue)data.values["blocked-path-cell"]).value = new NeoVector2Value { x = 3, y = 4 };
+                data.values["solo"] = new ObjectMemberValue
+                {
+                    id = "solo",
+                    classId = OtherTileClassId,
+                    value = new Dictionary<string, string> { ["Cell"] = "solo-cell" },
+                };
+                data.values["solo-cell"] = new Vector2MemberValue { id = "solo-cell", value = new NeoVector2Value { x = 9, y = 9 } };
+                ((ArrayMemberValue)data.values["blocked-path-tiles"]).value = new[] { cover.id, "solo" };
+            }
+            if (source == "now-smart")
+            {
+                data.classes[TileClassId].schema["SmartTile"] = "range-rule";
+                data.members["range-rule"] = new ClassMember
+                {
+                    id = "range-rule",
+                    name = "SmartTile",
+                    kind = MemberKind.Class,
+                    DeclaredClassId = OtherTileClassId,
+                    defaultValue = new ObjectMemberValueBase { classId = OtherTileClassId, value = new Dictionary<string, string>() },
+                };
+            }
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var database = ScriptableObject.CreateInstance<NeoAssetDatabase>();
+            var baked = ScriptableObject.CreateInstance<Tile>();
+            var current = CreateTestSprite("current");
+            var other = CreateTestSprite("other");
+            var go = new GameObject("Plain range");
+            try
+            {
+                client.assetDatabase = database;
+                database.SetFile("ground", "ground.png", "Assets/ground.png", "", "", "", null, "", "", new[] { other, current });
+                baked.sprite = source == "different-sprite" ? other : current;
+                string version = source == "old-version" ? "old" : data.classes[TileClassId].updatedAt.ToString();
+                if (source != "missing")
+                    database.SetTileClassAsset(TileClassId, "Assets/ground.asset",
+                        NeoTileAssetFactory.ContentHash(TileClassId, version, source == "rule"), baked);
+                int hydrated = 0;
+                var factories = BuildClassBackedReadOnlyFactories();
+                factories[TileClassId] = (c, n) =>
+                {
+                    hydrated++;
+                    return new TestTile(c, n) { Sprite = current };
+                };
+                factories[OtherTileClassId] = (c, n) => new TestTile(c, n) { Sprite = other };
+                var grid = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", factories, BuildClassBackedWritableFactories());
+                var layer = grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId });
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                if (source == "explicit")
+                    renderer.AssetDatabase = database;
+                var render = renderer.RenderAsync(new TestTileGridContent(grid, new[] { layer }),
+                    new NeoTileGridRenderOptions { YieldBeforeRender = false, MaxMillisecondsPerFrame = double.PositiveInfinity }).GetAwaiter();
+                Assert.IsTrue(render.IsCompleted);
+                render.GetResult();
+                Assert.AreEqual(source is "current" or "mixed" ? 0 : 1, hydrated);
+                var map = go.GetComponentInChildren<Tilemap>();
+                for (int y = 3; y < 6; y++)
+                    for (int x = 2; x < 6; x++)
+                        Assert.AreSame(source == "mixed" && x == 3 && y == 4 ? other : current, map.GetSprite(new Vector3Int(x, y, 0)));
+                if (source == "mixed")
+                {
+                    Assert.AreSame(other, map.GetSprite(new Vector3Int(9, 9, 0)));
+                    var cell = new Vector3Int(4, 4, 0);
+                    var mask = new[] { (Vector2Int)cell };
+                    void Paint(string from, string to, Sprite expected)
+                    {
+                        Assert.AreEqual(1, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), from, to, BackgroundLayerClassId, grid, offsets: mask));
+                        Assert.AreSame(expected, map.GetSprite(cell));
+                        Assert.AreEqual(0, hydrated);
+                    }
+                    Paint(TileClassId, OtherTileClassId, other);
+                    Paint(OtherTileClassId, TileClassId, current);
+                    Assert.AreSame(other, map.GetSprite(new Vector3Int(3, 4, 0)));
+                }
+                Assert.AreEqual(source == "explicit", map.GetTile(new Vector3Int(2, 3, 0)) == baked);
+                Assert.IsNotNull(layer.GetTile(new Vector2Int(2, 3)));
+                Assert.Greater(hydrated, 0);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                UnityEngine.Object.DestroyImmediate(database);
+                UnityEngine.Object.DestroyImmediate(baked);
+                DestroyTestSprite(current);
+                DestroyTestSprite(other);
+            }
+        }
+
         [UnityTest]
         public IEnumerator RenderAsync_ResamplesTimeBudgetWhileFillingOneLayer()
         {

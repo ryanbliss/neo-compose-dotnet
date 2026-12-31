@@ -479,10 +479,7 @@ namespace NeoCompose.Unity.Editor
             string updatedAt = projectData.classes.TryGetValue(tileClassId, out var row)
                 ? row.updatedAt.ToString()
                 : "";
-            string tileKind = NeoTileAssetFactory.TryResolveSmartTile(classValue, out _)
-                ? "rule"
-                : "tile";
-            return $"{tileClassId}:{updatedAt}:{tileKind}";
+            return NeoTileAssetFactory.ContentHash(tileClassId, updatedAt, NeoTileAssetFactory.TryResolveSmartTile(classValue, out _));
         }
 
         private static string SanitizeAssetFileName(string value)

@@ -26,6 +26,9 @@ namespace NeoCompose.Runtime
     /// </summary>
     public static class NeoTileAssetFactory
     {
+        internal static string ContentHash(string classId, string updatedAt, bool smart) =>
+            $"{classId}:{updatedAt}:{(smart ? "rule" : "tile")}";
+
         public static TileBase? CreateTransientTileBase(
             NeoGeneratedClassValue value,
             INeoSmartTileNeighborMatcher? matcher = null)
