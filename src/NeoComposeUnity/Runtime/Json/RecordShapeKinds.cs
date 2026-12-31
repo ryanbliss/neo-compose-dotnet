@@ -705,13 +705,9 @@ namespace NeoCompose.Runtime.Json
             Member member,
             NeoResolvedMemberShape inherited)
         {
-            bool genericReset = member is GenericMember;
             var resolved = new NeoResolvedMemberShape
             {
-                Requirement = member.DeclaredRequirement
-                    ?? (genericReset
-                        ? NeoMemberRequirementKind.Optional
-                        : inherited.Requirement),
+                Requirement = member.DeclaredRequirement ?? inherited.Requirement,
                 // Access and mutability are declaration-local projections in
                 // the TS resolver. Unlike the other sparse override axes,
                 // absence resets them to their canonical default.

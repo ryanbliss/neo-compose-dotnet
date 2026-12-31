@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.116.2] - 2026-12-30
+
+- NeoScript delegates now call the receiver’s override when a base method supplies the callback.
+- Changing a list through a function parameter now stops an active `foreach` or query over that list, matching the CLI.
+- Generic field overrides inherit the base field’s requirement when the override omits it. Explicitly nullable overrides stay nullable.
+
 ## [0.116.1] - 2026-12-30
 
 - Fix a NeoScript bug that could leave a missing field after moving a list entry into a new object. A held reward now survives `RemoveAt`, `TrySpawn` and save reload without a `Clone()` call.

@@ -37,6 +37,8 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<TypeBinding, IReadOnlyList<TypeBinding>> annotatedClosures = new();
         private readonly Dictionary<TypeBinding, List<TypeBinding>> classes = new();
         private readonly Dictionary<TypeBinding, IReadOnlyDictionary<string, NeoGenericEnvEntry>> environments = new();
+        private readonly Dictionary<(string, string?), NSGetterEvaluator.DelegateTarget> delegateFunctions = new();
+        private NSGetterEvaluator.DelegateTarget? lastDelegateFunction;
         private readonly Dictionary<(string, string, string), Member> accessors = new();
         private readonly Dictionary<(TypeBinding, TypeBinding, string, string, bool), (Implementation? Answer, string? Ambiguity)> mappings = new();
         private readonly Dictionary<(string, string), (string Name, InterfaceMember Member)> declarations = new();
@@ -1696,6 +1698,27 @@ namespace NeoCompose.Runtime
             string? schemaKey = client.FindSchemaPlacement(memberId)?.schemaKey;
             string selected = schemaKey is null ? memberId : client.ResolveInstanceSurfaceMember(classId, schemaKey)?.memberId ?? memberId;
             return accessors[key] = DeclaredAccessor(selected, accessor);
+        }
+
+        // One signature per declaration and runtime class for the whole schema.
+        // Short-lived method groups and stored listeners share the same targets.
+        internal NSGetterEvaluator.DelegateTarget DelegateFunction(Member declaration, string? classId)
+        {
+            // A loop may create a fresh method group on each iteration.
+            if (lastDelegateFunction is { } last && ReferenceEquals(last.declaration, declaration)
+                && NSGetterEvaluator.SameId(last.receiverClassId, classId))
+                return last;
+            var key = (declaration.id, classId);
+            if (delegateFunctions.TryGetValue(key, out var cached))
+                return lastDelegateFunction = cached;
+            string memberId = declaration.id;
+            if (classId is not null)
+            {
+                var effective = ClassAccessor(classId, memberId, "call");
+                if (effective is NSFunctionMember or FunctionMember)
+                    memberId = effective.id;
+            }
+            return lastDelegateFunction = delegateFunctions[key] = new NSGetterEvaluator.DelegateTarget(client, declaration, classId, memberId);
         }
 
         private Member DeclaredAccessor(string memberId, string accessor)

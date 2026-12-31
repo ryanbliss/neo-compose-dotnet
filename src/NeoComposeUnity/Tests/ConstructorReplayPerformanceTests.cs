@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -34,15 +33,30 @@ namespace NeoCompose.Tests
         private const string SampleExport = "Assets/Resources/Neo/project.json";
         private const int Trials = 7;
 
-        // What a replay installs on the client.
-        private static readonly string[] ReplayState =
+        // Keep the five logical sections separate. A slot can retain a
+        // placement after it gives up its row, or just hold a live view.
+        private static IEnumerable<(string section, string id, object value)> ReplayState(NeoClient client)
         {
-            "virtualValues",
-            "virtualValueOwnership",
-            "virtualClassPlacementByChildId",
-            "virtualFootprintByRoot",
-            "virtualRootByFootprintId",
-        };
+            Dictionary<string, T> Index<T>(string name) =>
+                typeof(NeoClient).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(client)
+                    as Dictionary<string, T> ?? throw new InvalidOperationException($"Missing replay index '{name}'.");
+
+            var rows = Index<NeoClient.RowSlot>("rowIndex");
+            foreach (var entry in rows)
+                if (entry.Value.row is { } row)
+                    yield return ("virtualValues", entry.Key, row);
+            foreach (var entry in rows)
+                if (entry.Value.row is not null)
+                    yield return ("virtualValueOwnership", entry.Key, entry.Value.owner);
+            foreach (var entry in rows)
+                if (entry.Value.placement is { } placement)
+                    yield return ("virtualClassPlacementByChildId", entry.Key, placement);
+            foreach (var entry in Index<HashSet<string>>("virtualFootprintByRoot"))
+                yield return ("virtualFootprintByRoot", entry.Key, entry.Value);
+            foreach (var entry in rows)
+                if (entry.Value.root is { } root)
+                    yield return ("virtualRootByFootprintId", entry.Key, root);
+        }
 
         [Test]
         [Explicit("Constructor replay measurement; run serially by name.")]
@@ -57,8 +71,12 @@ namespace NeoCompose.Tests
             ConstructorInfo construct = typeof(NeoClient)
                 .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
                 .Single(candidate => candidate.GetParameters().Length == 7);
-            MethodInfo replay = typeof(NeoClient).GetMethod("InitializeVirtualInstanceValues", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            MethodInfo complete = typeof(NeoClient).GetMethod("CompleteInitialization", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            static MethodInfo Method(string name) =>
+                typeof(NeoClient).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?? throw new MissingMethodException(typeof(NeoClient).FullName, name);
+            var replay = Method("InitializeVirtualInstanceValues");
+            var finish = Method("FinishReplay");
+            var publish = Method("PublishClient");
             object[] failClosed = { true };
 
             var load = new Pass();
@@ -84,7 +102,8 @@ namespace NeoCompose.Tests
                     {
                         load.Measure(trial, allocated, () => replay.Invoke(client, failClosed));
                         load.Digest(trial, client, authored);
-                        complete.Invoke(client, null);
+                        finish.Invoke(client, null);
+                        publish.Invoke(client, null);
                         replays = client.VirtualReplayCount;
                         constructions = client.VirtualConstructionCount;
                         repeat.Measure(trial, allocated, () => replay.Invoke(client, failClosed));
@@ -181,25 +200,16 @@ namespace NeoCompose.Tests
                 long.Parse(time.Groups[2].Value) >= started ? $"\"{time.Groups[1].Value}\":now" : time.Value;
             var content = new List<string>();
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            foreach (string name in ReplayState)
+            foreach (var (name, id, value) in ReplayState(client))
             {
-                // Keep the row and owner sections comparable to earlier replay digests.
-                string source = name == "virtualValueOwnership" ? "virtualValues" : name;
-                FieldInfo field = typeof(NeoClient).GetField(source, BindingFlags.Instance | BindingFlags.NonPublic)!;
-                foreach (DictionaryEntry entry in (IDictionary)field.GetValue(client)!)
-                {
-                    object value = entry.Value!;
-                    if (value is ValueTuple<MemberValue, NeoValueOwnership> stored)
-                        value = name == "virtualValues" ? stored.Item1 : stored.Item2;
-                    string text = Text(value);
-                    string line = $"{name}\n{entry.Key}\n{text}\n";
-                    line = Timestamp.Replace(VersionFourId.Replace(line, Numbered), Settled);
-                    hash.AppendData(Encoding.UTF8.GetBytes(line));
-                    string held = value is HashSet<string> ids
-                        ? string.Join(",", ids.Select(id => VersionFourId.Replace(id, Unnumbered)).OrderBy(id => id, StringComparer.Ordinal))
-                        : VersionFourId.Replace(text, Unnumbered);
-                    content.Add(Timestamp.Replace($"{name}\n{VersionFourId.Replace(entry.Key.ToString()!, Unnumbered)}\n{held}\n", Settled));
-                }
+                string text = Text(value);
+                string line = $"{name}\n{id}\n{text}\n";
+                line = Timestamp.Replace(VersionFourId.Replace(line, Numbered), Settled);
+                hash.AppendData(Encoding.UTF8.GetBytes(line));
+                string held = value is HashSet<string> ids
+                    ? string.Join(",", ids.Select(child => VersionFourId.Replace(child, Unnumbered)).OrderBy(id => id, StringComparer.Ordinal))
+                    : VersionFourId.Replace(text, Unnumbered);
+                content.Add(Timestamp.Replace($"{name}\n{VersionFourId.Replace(id, Unnumbered)}\n{held}\n", Settled));
             }
             string ordered = BitConverter.ToString(hash.GetHashAndReset(), 0, 8).Replace("-", "");
             content.Sort(StringComparer.Ordinal);
@@ -213,10 +223,9 @@ namespace NeoCompose.Tests
             MemberValue row => JsonConvert.SerializeObject(row),
             HashSet<string> ids => string.Join(",", ids),
             string or System.Enum => value.ToString()!,
-            // A placement: its fields, with the member by id.
-            _ => string.Join("|", value.GetType()
-                .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .Select(field => field.GetValue(value) is Member member ? member.id : field.GetValue(value)?.ToString())),
+            NeoClient.VirtualClassPlacement p => string.Join("|", p.rootId, p.path, p.parentValueId, p.identity,
+                p.identityScope?.Id, p.schemaKey, p.member.id, p.ownership, p.parentOwnership),
+            _ => throw new InvalidOperationException($"Unexpected replay state {value.GetType()}."),
         };
 
         private sealed class Loader : INeoSaveLoader

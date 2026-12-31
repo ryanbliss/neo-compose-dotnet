@@ -13,6 +13,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -42,21 +43,6 @@ namespace NeoCompose.Tests
         /// </summary>
         private static readonly Dictionary<string, string> KnownFailures = new(StringComparer.Ordinal)
         {
-            // A list changed through a function parameter does not stop the caller's enumeration.
-            ["CsQyMutSourceAny"] = Issues + "693",
-            ["CsQyMutSourceCount"] = Issues + "693",
-            ["CsQyMutSourceWhereCount"] = Issues + "693",
-            ["CsQyMutSourceFirst"] = Issues + "693",
-            ["CsLsForeachAddViaCall"] = Issues + "693",
-
-            // A method group taken in a base class method does not dispatch to the override.
-            ["BkMgDetachedLoopVirtual"] = Issues + "696",
-            ["BkMgStoredLoopVirtual"] = Issues + "696",
-            ["BkMgThisGrab"] = Issues + "696",
-            ["BkMgThisGrabDetached"] = Issues + "696",
-            ["BkMgStoreStaticList"] = Issues + "696",
-            ["BkMgDictOfGroups"] = Issues + "696",
-
             // A delegate throws after its stored receiver is removed from its list.
             ["BkMgStoreStaticListRemoveItem"] = Issues + "697",
         };
@@ -228,6 +214,72 @@ namespace NeoCompose.Tests
             second.ScriptDebugSink = null;
             first = null;
             return closed;
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SharedListenerDispatchesOnEachOwnerWithoutChangingItsDeclaration(bool native)
+        {
+            string path = Path.Combine(PackageRoot, "evaluator-parity-export.json");
+            var data = native ? NeoTestExport.Read(File.ReadAllText(path)) : NeoTestExport.ReadShared(path);
+            var item = data.classes.Values.Single(c => c.name == "BkItem");
+            var derived = data.classes.Values.Single(c => c.name == "BkItem2");
+            if (native)
+            {
+                FunctionMember Method(string id, string? parent) => new()
+                {
+                    id = id,
+                    name = "Native",
+                    projectId = data.project.id,
+                    kind = MemberKind.Function,
+                    Modifier = NeoMemberModifierKind.Virtual,
+                    extendsMemberId = parent,
+                    returnTypeInfo = new PrimitiveTypeInfo { type = MemberKind.Int, required = true },
+                    argumentTypes = Array.Empty<FunctionArgumentTypeInfo>(),
+                    Dispatch = NeoFunctionDispatchKind.Synchronous,
+                };
+                data.members["base-native"] = Method("base-native", null);
+                data.members["derived-native"] = Method("derived-native", "base-native");
+                item.schema["Native"] = "base-native";
+                derived.schema["Native"] = "derived-native";
+            }
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false,
+                localization: NeoTestExport.Localization(data, Path.Combine(PackageRoot, "evaluator-parity-export.locale.json")));
+            if (native)
+                client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+                {
+                    ["base-native"] = (_, _, _, _) => 2,
+                    ["derived-native"] = (_, _, _, _) => 108,
+                });
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            string declared = item.schema[native ? "Native" : "W"];
+            var listener = new NeoDelegateValue { memberId = declared };
+            object Owner(string classId)
+            {
+                string valueId = classId + "-value";
+                client.SetWritableValue(NeoValueOwnership.Session, new NumberMemberValue { id = valueId, value = 7 });
+                var row = new ObjectMemberValue { id = classId + "-owner", classId = classId, value = new() { ["V"] = valueId } };
+                client.SetWritableValue(NeoValueOwnership.Session, row);
+                return NSGetterEvaluator.UnwrapRow(row, ctx, NeoValueOwnership.Session)!;
+            }
+            object plain = Owner(item.id);
+            object special = Owner(derived.id);
+            object?[] args = native ? Array.Empty<object?>() : new object?[] { 1d };
+            object? Invoke(object owner) => NSGetterEvaluator.InvokeDelegate(listener, args, ctx, owner);
+
+            Assert.AreEqual(2, Invoke(plain));
+            var baseTarget = listener.resolvedTarget;
+            Assert.AreEqual(108, Invoke(special));
+            var overrideTarget = listener.resolvedTarget;
+            Assert.AreNotSame(baseTarget, overrideTarget);
+            Assert.AreEqual(2, Invoke(plain));
+            Assert.AreSame(baseTarget, listener.resolvedTarget);
+            Assert.AreEqual(108, Invoke(special));
+            Assert.AreSame(overrideTarget, listener.resolvedTarget);
+            var second = new NeoDelegateValue { memberId = declared };
+            Assert.AreEqual(108, NSGetterEvaluator.InvokeDelegate(second, args, ctx, special));
+            Assert.AreSame(overrideTarget, second.resolvedTarget);
+            Assert.AreEqual(declared, listener.memberId);
         }
 
         [Test]

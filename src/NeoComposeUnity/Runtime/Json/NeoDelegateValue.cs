@@ -112,12 +112,10 @@ namespace NeoCompose.Runtime.Json
         internal object?[]? decodedCaptures;
 
         /// <summary>
-        /// The NSFunction or native Function <see cref="memberId"/> last
-        /// resolved to. Each is stamped with its schema resolution, so a
-        /// schema change or another client misses.
+        /// The last resolved call, shared by delegates to the same method and receiver class.
         /// </summary>
         [JsonIgnore]
-        internal object? resolvedTarget;
+        internal NeoScript.NSGetterEvaluator.DelegateTarget? resolvedTarget;
 
         /// <summary>
         /// The evaluator's per-Class answer to whether this listener binds to

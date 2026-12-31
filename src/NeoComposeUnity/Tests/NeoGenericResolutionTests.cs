@@ -1065,8 +1065,10 @@ namespace NeoCompose.Tests
                 "substitution must not mutate the declared open target");
         }
 
-        [Test]
-        public void MemberShapeResolution_GenericOverrideInheritsDefaultButUsesBindingRequirement()
+        [TestCase(null, NeoMemberRequirementKind.Required)]
+        [TestCase(NeoMemberRequirementKind.Optional, NeoMemberRequirementKind.Optional)]
+        public void GenericOverrideInheritsRequirementUnlessDeclared(
+            NeoMemberRequirementKind? declared, NeoMemberRequirementKind expected)
         {
             var inherited = new FloatMember
             {
@@ -1082,6 +1084,7 @@ namespace NeoCompose.Tests
                 projectId = "project-a",
                 name = "Generic",
                 extendsMemberId = inherited.id,
+                DeclaredRequirement = declared,
                 genericParamId = NeoGenericTestFixture.ParamT,
             };
             var members = new Dictionary<string, Member>
@@ -1092,9 +1095,8 @@ namespace NeoCompose.Tests
 
             NeoMemberShapeResolution.ResolveAll(members);
 
-            Assert.AreEqual(
-                NeoMemberRequirementKind.Optional,
-                generic.Requirement);
+            Assert.AreEqual(expected, generic.Requirement);
+            Assert.AreEqual(declared, generic.DeclaredRequirement);
             Assert.AreEqual(4.5, generic.defaultValue!.value);
         }
 

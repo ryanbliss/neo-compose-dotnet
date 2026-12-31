@@ -4493,7 +4493,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return CallClosure(closure, delegateCall.args, scope, ctx);
             // A member target already resolved to an NSFunction binds its
             // arguments into the callee's scope, as a closure does.
-            if (callable is NeoDelegateValue { builtIn: null, resolvedTarget: NeoResolvedNSFunction resolved } functionTarget
+            if (callable is NeoDelegateValue { builtIn: null, resolvedTarget: { function: { } resolved } } functionTarget
                 && ReferenceEquals(resolved.SchemaResolution, ctx.client.SchemaResolution))
                 return CallFunctionTarget(functionTarget, delegateCall.args, scope, ctx);
             var args = new object?[delegateCall.args.Length];
@@ -5334,6 +5334,19 @@ namespace NeoCompose.Runtime.NeoScript
             text.Append(name).Append('[').Append(valueId ?? "default").Append(']');
         }
 
+        // The same listener can dispatch on different owners. Keep the
+        // declaration for identity and share the direct-call signature cache.
+        internal sealed class DelegateTarget : CallSiteTarget
+        {
+            internal readonly JsonMember declaration;
+
+            internal DelegateTarget(NeoClient client, JsonMember declaration, string? classId, string effectiveId)
+                : base(client, classId, effectiveId, null)
+            {
+                this.declaration = declaration;
+            }
+        }
+
         private static object? InvokeDelegateMemberTarget(
             NeoDelegateValue target,
             object?[] args,
@@ -5342,36 +5355,71 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueOwnership? receiverOwnership = null)
         {
             string memberId = target.memberId!;
-            NeoResolvedNSFunction? function = null;
-            NeoClient.ResolvedNativeFunction? nativeFunction = null;
-            JsonMember? member;
-            // A resolved target holds its function's id instance, so the id
-            // checks below match by reference without a string call.
-            switch (target.resolvedTarget)
-            {
-                case NeoResolvedNSFunction cached
-                    when ReferenceEquals(cached.SchemaResolution, ctx.client.SchemaResolution)
-                        && (ReferenceEquals(cached.MemberId, memberId) || cached.MemberId == memberId):
-                    function = cached;
-                    member = cached.Member;
-                    break;
-                case NeoClient.ResolvedNativeFunction { member: { } cachedMember } cached
-                    when ReferenceEquals(cached.schemaResolution, ctx.client.SchemaResolution)
-                        && (ReferenceEquals(cached.memberId, memberId) || cached.memberId == memberId):
-                    nativeFunction = cached;
-                    member = cachedMember;
-                    break;
-                default:
-                    if (!ctx.client.TryGetMember(memberId, out member))
-                    {
-                        throw new NSGetterRuntimeError(
-                            $"NeoDelegate target member '{memberId}' does not exist.");
-                    }
-                    break;
-            }
-            if (NeoExtensionRuntime.Descriptor(member) is not null
-                && member.Modifier != NeoMemberModifierKind.Static && target.valueId is null)
+            DelegateTarget? cached = target.resolvedTarget;
+            if (cached is not null && (!ReferenceEquals(cached.schemaResolution, ctx.client.SchemaResolution)
+                || !SameId(cached.declaration.id, memberId)))
+                cached = null;
+            JsonMember? member = cached?.declaration;
+            if (member is null && !ctx.client.TryGetMember(memberId, out member))
+                throw new NSGetterRuntimeError($"NeoDelegate target member '{memberId}' does not exist.");
+            bool extension = NeoExtensionRuntime.Descriptor(member) is not null;
+            if (extension && member.Modifier != NeoMemberModifierKind.Static && target.valueId is null)
                 throw new NSGetterRuntimeError("Extension delegate has no bound receiver.");
+            ListenerOwnerTarget? binding = null;
+            string? receiverClassId = null;
+            object? receiver = null;
+            if (target.valueId is not null)
+            {
+                NeoValueNode? node = null;
+                NeoValueOwnership ownership = receiverOwnership ?? ResolveOwnershipForValueId(
+                    ctx,
+                    target.valueId,
+                    ref node);
+                MemberValue row = ctx.client.ReadValue(ownership, target.valueId, ref node)
+                    ?? throw new NSGetterRuntimeError(
+                        $"NeoDelegate target '{member.name}' has missing receiver value '{target.valueId}'.");
+                receiverClassId = row.classId;
+                receiver = TrackAndUnwrap(row, ctx, ownership, node: node);
+            }
+            else if (ownerReceiver is not null)
+            {
+                // P62 §3.3. A listener stored with a null `valueId` names no
+                // row of its own, and both authored forms produce exactly
+                // that: a declaration default cannot name a row, and
+                // `this.OnX += this.Handler` lowers to it because the
+                // resolver has no static row identity for `this`. Such a
+                // listener runs against the row that owns the action —
+                // otherwise the spec's `= [PlayHitFlash]` example would
+                // execute `this.FlashFrames = 4` against a null `this`.
+                //
+                // Nested initializers can name an enclosing owner's method.
+                // Only owned ancestors with the same canonical member supply it.
+                receiver = ListenerReceiverOnOwner(target, ownerReceiver, ctx, out receiverClassId, out binding);
+            }
+
+            if (member is NSFunctionMember or FunctionMember)
+            {
+                string? classId = receiver is not null && !extension
+                    && member.Modifier is NeoMemberModifierKind.Virtual or NeoMemberModifierKind.Abstract
+                    ? receiverClassId ?? FindRowClassIdByReference(receiver, ctx)
+                    : null;
+                if (cached is null || !SameId(cached.receiverClassId, classId))
+                {
+                    // Owner binding already found the class. Reuse its shared
+                    // target when a listener alternates between owners.
+                    if (binding?.function is { } bound && ReferenceEquals(bound.declaration, member))
+                        cached = bound;
+                    else
+                    {
+                        cached = NeoInterfaceDispatch.Of(ctx.client).DelegateFunction(member, classId);
+                        if (binding is not null)
+                            binding.function = cached;
+                    }
+                    target.resolvedTarget = cached;
+                }
+                memberId = cached.memberId;
+            }
+
             // The cycle key is the bare target frame. A listener position is
             // reported in the fan-out's message, never folded into the key:
             // the same (member, row) re-entered at a different listener index
@@ -5388,42 +5436,12 @@ namespace NeoCompose.Runtime.NeoScript
                     $"NeoDelegate call stack exceeded {NeoDelegateFrameStack.MaxDepth} frames: {DescribeDelegateCallStack(ctx, memberId, target.valueId)}.");
             }
 
-            object? receiver = null;
-            if (target.valueId is not null)
-            {
-                NeoValueNode? node = null;
-                NeoValueOwnership ownership = receiverOwnership ?? ResolveOwnershipForValueId(
-                    ctx,
-                    target.valueId,
-                    ref node);
-                MemberValue row = ctx.client.ReadValue(ownership, target.valueId, ref node)
-                    ?? throw new NSGetterRuntimeError(
-                        $"NeoDelegate target '{member.name}' has missing receiver value '{target.valueId}'.");
-                receiver = TrackAndUnwrap(row, ctx, ownership, node: node);
-            }
-            else if (ownerReceiver is not null)
-            {
-                // P62 §3.3. A listener stored with a null `valueId` names no
-                // row of its own, and both authored forms produce exactly
-                // that: a declaration default cannot name a row, and
-                // `this.OnX += this.Handler` lowers to it because the
-                // resolver has no static row identity for `this`. Such a
-                // listener runs against the row that owns the action —
-                // otherwise the spec's `= [PlayHitFlash]` example would
-                // execute `this.FlashFrames = 4` against a null `this`.
-                //
-                // Nested initializers can name an enclosing owner's method.
-                // Only owned ancestors with the same canonical member supply it.
-                receiver = ListenerReceiverOnOwner(target, ownerReceiver, ctx);
-            }
-
             frames.Push(memberId, target.valueId);
             try
             {
-                if (member is FunctionMember native)
+                if (cached?.native is { } native)
                 {
-                    if (nativeFunction is null && ctx.client.TryResolveNativeFunction(memberId, out nativeFunction))
-                        target.resolvedTarget = nativeFunction;
+                    var nativeFunction = cached.nativeFunction;
                     if (nativeFunction?.signature.Dispatch == NeoFunctionDispatchKind.Asynchronous)
                     {
                         throw new NeoDeferredFunctionRuntimeError(
@@ -5434,16 +5452,8 @@ namespace NeoCompose.Runtime.NeoScript
                         delegateConstruction: target.staticConstruction,
                         delegateTypeArguments: NeoTypeBindings.ToTypeInfos(target.typeArguments));
                 }
-                if (member is NSFunctionMember)
+                if (cached?.function is { } function)
                 {
-                    if (function is null)
-                    {
-                        function = NeoNSFunctionRuntime.ResolveSignature(ctx.client, memberId);
-                        target.resolvedTarget = function;
-                        // The client's cached function may carry another
-                        // instance of the same id.
-                        target.memberId = function.MemberId;
-                    }
                     return NeoNSFunctionRuntime.InvokeImmediate(
                         ctx.client,
                         function,
@@ -5686,12 +5696,16 @@ namespace NeoCompose.Runtime.NeoScript
         private static object? ListenerReceiverOnOwner(
             NeoDelegateValue listener,
             object ownerReceiver,
-            Context ctx)
+            Context ctx,
+            out string? runtimeClassId,
+            out ListenerOwnerTarget? binding)
         {
+            binding = null;
+            runtimeClassId = null;
             if (AsObjectRecord(ownerReceiver) is null)
                 return null;
             RowReference? ownerRef = FindRowReference(ownerReceiver, ctx);
-            string? runtimeClassId = ownerRef is not null
+            runtimeClassId = ownerRef is not null
                 ? ClassIdOfRowReference(ownerRef, ctx)
                 : FindRowClassIdByReference(ownerReceiver, ctx);
             if (string.IsNullOrEmpty(runtimeClassId))
@@ -5716,7 +5730,10 @@ namespace NeoCompose.Runtime.NeoScript
             for (ListenerOwnerTarget? target = targets; target is not null; target = target.next)
             {
                 if (ReferenceEquals(target.classNode, classNode))
+                {
+                    binding = target;
                     return target.binds ? ownerReceiver : null;
+                }
             }
             bool binds = FindSchemaPlacementCached(listener.memberId!, ctx) is { } placement
                 && classNode.SurfaceMember(placement.schemaKey) is { } entry
@@ -5725,7 +5742,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && SameId(ctx.client.CanonicalListenerMemberId(effective), ctx.client.CanonicalListenerMemberId(declared));
             if ((targets?.count ?? 0) < CallSiteTarget.MaxTargets)
             {
-                listener.ownerTargets = new ListenerOwnerTarget(
+                listener.ownerTargets = binding = new ListenerOwnerTarget(
                     ctx.client.SchemaResolution,
                     classNode,
                     binds,
@@ -5744,6 +5761,7 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly object schemaResolution;
             internal readonly NeoClassNode classNode;
             internal readonly bool binds;
+            internal DelegateTarget? function;
             internal readonly ListenerOwnerTarget? next;
             internal readonly int count;
 
@@ -5870,7 +5888,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// so it holds while the client's schema resolution does. A site
         /// dispatched on several Classes chains one target per Class.
         /// </summary>
-        internal sealed class CallSiteTarget
+        internal class CallSiteTarget
         {
             // Bounds a site that sees an unusual number of runtime Classes.
             internal const int MaxTargets = 16;
@@ -12991,16 +13009,21 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static CollectionVersion ObserveEnumeration(object collection, RowReference? row, Context ctx)
         {
-            if (row is null)
-                return CollectionVersions.GetValue(collection, NewCollectionVersion);
-            // A live node is the one the client maps the id to, as ReadValue
-            // assumes. The reference keeps it, so a repeat enumeration of
-            // the same list finds its version without the id lookup.
-            NeoValueNode? node = row.node is { live: true } kept ? kept : ctx.client.ValueNode(row.valueId);
-            if (node is not null && !ReferenceEquals(row.node, node))
-                row.node = node;
-            return node == null ? CollectionVersions.GetValue(collection, NewCollectionVersion)
-                : node.enumeration ??= new CollectionVersion();
+            if (row is not null)
+            {
+                // A live node is the one the client maps the id to. A repeat
+                // enumeration can reuse it without another lookup.
+                NeoValueNode? node = row.node is { live: true } kept ? kept : ctx.client.ValueNode(row.valueId);
+                if (node is not null)
+                {
+                    if (!ReferenceEquals(row.node, node))
+                        row.node = node;
+                    return node.enumeration ??= new CollectionVersion();
+                }
+            }
+            // Normalizing a list argument can create a new array. Enumerators
+            // in both frames still observe the same list.
+            return CollectionVersions.GetValue(SequenceCollectionIdentity(collection), NewCollectionVersion);
         }
 
         private static readonly ConditionalWeakTable<object, CollectionVersion>.CreateValueCallback NewCollectionVersion = _ => new CollectionVersion();
@@ -13015,10 +13038,14 @@ namespace NeoCompose.Runtime.NeoScript
                     node.enumeration = null;
                 }
             }
-            else if (identity is not null && CollectionVersions.Find(identity) is { } version)
+            else if (identity is not null)
             {
-                version.Invalid = true;
-                CollectionVersions.Remove(identity);
+                object key = SequenceCollectionIdentity(identity);
+                if (CollectionVersions.Find(key) is { } version)
+                {
+                    version.Invalid = true;
+                    CollectionVersions.Remove(key);
+                }
             }
         }
 
