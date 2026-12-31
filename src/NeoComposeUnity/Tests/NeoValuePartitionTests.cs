@@ -1158,6 +1158,86 @@ namespace NeoCompose.Tests
             Assert.AreEqual(WorldPartitionKey, shadow!.mapKey);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LaterPartitionInheritsStorageAcrossAnUnorderedContainer(bool loadEntryFirst)
+        {
+            var data = BuildPartitionedProjectData(withCave: true, caveRows: new List<JObject>
+            {
+                PartitionRow("late-tile", TileClassId, new JObject { ["Cell"] = "late-cell" }, TilesListValueId),
+                PartitionRow("late-cell", null, new JObject { ["x"] = 8, ["y"] = 5 }),
+            });
+            data.members["tile-layer-link-tiles-member"].Storage = NeoMemberStorage.Save;
+            BindGridToRoot(data);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.LoadValuePartition(loadEntryFirst ? CavePartitionKey : WorldPartitionKey);
+            client.LoadValuePartition(loadEntryFirst ? WorldPartitionKey : CavePartitionKey);
+            AssertOwnership(client, "late-tile", NeoValueOwnership.Save);
+            AssertOwnership(client, "late-cell", NeoValueOwnership.Save);
+            client.UnloadValuePartition(CavePartitionKey);
+            Assert.IsFalse(client.TryGetValueOwnership("late-cell", out _));
+            AssertOwnership(client, "floor-1-cell", NeoValueOwnership.Save);
+            client.LoadValuePartition(CavePartitionKey);
+            AssertOwnership(client, "late-cell", NeoValueOwnership.Save);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LoadingLinkedAreasMatchesIndexingTheMountedRows(bool resolvesDictionaryKey)
+        {
+            ProjectData Schema()
+            {
+                var data = BuildPartitionedProjectData(withCave: true, townRows: new List<JObject>
+                {
+                    PartitionRow("background-link", TileLayerLinkClassId,
+                        new JObject { ["Tiles"] = TilesListValueId, ["Title"] = "cave-title" }),
+                }, caveRows: new List<JObject> { PartitionRow("cave-title", null, "Cave") });
+                BindGridToRoot(data);
+                data.classes[TileLayerLinkClassId].schema["Title"] = "grid-title-member";
+                data.members["grid-title-member"].Storage = NeoMemberStorage.Save;
+                data.members["tile-layer-link-tiles-member"].Storage = NeoMemberStorage.Save;
+                if (resolvesDictionaryKey)
+                    data.values["map"] = new ObjectMemberValue
+                    {
+                        id = "map",
+                        value = new Dictionary<string, string> { ["floor-1-cell"] = "town-grid" },
+                    };
+                return data;
+            }
+
+            using var client = NeoTestSaveStack.ClientFromSchema(Schema());
+            // Build the reverse index while neither area is present.
+            Assert.IsEmpty(client.InferMemberParents("floor-1-cell"));
+            client.LoadValuePartition(WorldPartitionKey);
+            CollectionAssert.AreEqual(new[] { WorldPartitionKey }, client.LoadedValuePartitions);
+            Assert.That(client.InferMemberParents("floor-1-cell").Select(pair => pair.Key),
+                Is.EqualTo(resolvesDictionaryKey ? new[] { "map", "floor-1" } : new[] { "floor-1" }));
+            client.LoadValuePartition(CavePartitionKey);
+            AssertOwnership(client, "cave-title", NeoValueOwnership.Save);
+
+            var mounted = Schema();
+            foreach (var key in new[] { WorldPartitionKey, CavePartitionKey })
+                foreach (var pair in mounted.valuePartitions.Load(key).Rows)
+                    mounted.values.Add(pair.Key, pair.Value);
+            using var full = NeoTestSaveStack.ClientFromSchema(mounted);
+            void Compare()
+            {
+                CollectionAssert.AreEquivalent(full.AuthoredIndexes.ownership, client.AuthoredIndexes.ownership);
+                CollectionAssert.AreEquivalent(full.AuthoredIndexes.storageRoots, client.AuthoredIndexes.storageRoots);
+                CollectionAssert.AreEquivalent(full.AuthoredIndexes.storedSlots.Select(pair => (pair.Key, pair.Value.id)),
+                    client.AuthoredIndexes.storedSlots.Select(pair => (pair.Key, pair.Value.id)));
+                foreach (string id in mounted.values.Keys)
+                    CollectionAssert.AreEqual(full.InferMemberParents(id).Select(pair => pair.Key),
+                        client.InferMemberParents(id).Select(pair => pair.Key), id);
+            }
+            Compare();
+            client.UnloadValuePartition(CavePartitionKey);
+            Assert.IsFalse(client.TryGetValueOwnership("cave-title", out _));
+            client.InferMemberParents("cave-title").ToArray();
+            client.LoadValuePartition(CavePartitionKey);
+            Compare();
+        }
+
         private static void AssertOwnership(NeoClient client, string valueId, NeoValueOwnership expected)
         {
             Assert.IsTrue(client.TryGetValueOwnership(valueId, out var ownership), valueId);

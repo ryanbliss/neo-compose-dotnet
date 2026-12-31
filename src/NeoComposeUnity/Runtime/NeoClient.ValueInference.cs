@@ -504,25 +504,53 @@ namespace NeoCompose.Runtime
                     }
                 }
                 foreach (var pair in data.values)
+                    IndexRow(pair);
+                epoch = data.valuesEpoch;
+            }
+
+            private int epoch;
+
+            private HashSet<string>? unresolvedKeys;
+
+            // A newly resolved dictionary key needs its old parent's position.
+            // Otherwise all added parents follow the ones we already indexed.
+            internal bool Extend(IReadOnlyDictionary<string, MemberValue> added)
+            {
+                if (epoch != data.valuesEpoch || unresolvedKeys?.Overlaps(added.Keys) == true)
+                    return false;
+                foreach (var pair in added)
+                    IndexRow(pair);
+                Owners.Clear();
+                Partials.Clear();
+                objectRowsByField = null;
+                epoch++;
+                return true;
+            }
+
+            private void IndexRow(KeyValuePair<string, MemberValue> pair)
+            {
+                if (pair.Value is ObjectMemberValue obj)
                 {
-                    if (pair.Value is ObjectMemberValue obj)
-                    {
-                        if (obj.value != null)
-                            foreach (var field in obj.value)
+                    if (obj.value != null)
+                        foreach (var field in obj.value)
+                        {
+                            if (obj.classId is null)
                             {
-                                if (obj.classId is null && data.values.ContainsKey(field.Key))
+                                if (data.values.ContainsKey(field.Key))
                                     Add(field.Key, pair);
-                                Add(field.Value, pair);
+                                else if (data.valuePartitions.Count != 0)
+                                    (unresolvedKeys ??= new(StringComparer.Ordinal)).Add(field.Key);
                             }
-                        if (obj.constructorArgs != null)
-                            foreach (JToken? argument in obj.constructorArgs.Values)
-                                if (ConstructorArgumentRowId(argument) is string argumentId)
-                                    Add(argumentId, pair);
-                    }
-                    else if (pair.Value is ArrayMemberValue array && array.value != null)
-                        foreach (string childId in array.value)
-                            Add(childId, pair);
+                            Add(field.Value, pair);
+                        }
+                    if (obj.constructorArgs != null)
+                        foreach (JToken? argument in obj.constructorArgs.Values)
+                            if (ConstructorArgumentRowId(argument) is string argumentId)
+                                Add(argumentId, pair);
                 }
+                else if (pair.Value is ArrayMemberValue array && array.value != null)
+                    foreach (string childId in array.value)
+                        Add(childId, pair);
             }
 
             private void Add(string? childId, KeyValuePair<string, MemberValue> parent)

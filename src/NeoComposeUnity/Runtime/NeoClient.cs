@@ -2103,11 +2103,9 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Classifies every authored row reachable from the three root
         /// members (plus static and schema-default roots) by the storage its
-        /// placement declares. Idempotent: the map is derived purely from the
-        /// currently merged authored rows, so it is rebuilt whole whenever a
-        /// value partition loads or unloads — a partition's rows (a world
-        /// grid's Save-declared placed objects) are unreachable from the main
-        /// map until merged, and would otherwise stay Asset forever.
+        /// placement declares.
+        /// Loading an isolated partition can resume this walk at its missing
+        /// slots. Unloading or crossing into an existing graph rebuilds it.
         /// </summary>
         private void BuildAuthoredOwnershipMap()
         {
@@ -2121,7 +2119,8 @@ namespace NeoCompose.Runtime
             authoredOwnership.Clear();
             authoredStorageRoots.Clear();
             authoredIndexes.storedSlots.Clear();
-            var visited = new HashSet<string>();
+            authoredIndexes.missingSlots.Clear();
+            var visited = new HashSet<(NeoValueOwnership, string?, string)>();
             MarkAuthoredOwnership(data.project.rootAssetsMemberId, NeoValueOwnership.Asset, visited);
             MarkAuthoredOwnership(data.project.rootSaveFileMemberId, NeoValueOwnership.Save, visited);
             MarkAuthoredOwnership(data.project.rootSessionMemberId, NeoValueOwnership.Session, visited);
@@ -2161,7 +2160,7 @@ namespace NeoCompose.Runtime
         private void MarkAuthoredOwnership(
             string rootMemberId,
             NeoValueOwnership ownership,
-            HashSet<string> visited)
+            HashSet<(NeoValueOwnership, string?, string)> visited)
         {
             if (!data.members.TryGetValue(rootMemberId, out var rootMember)
                 || rootMember.valueId is null)
@@ -2173,18 +2172,25 @@ namespace NeoCompose.Runtime
 
         /// <param name="parentRow">The row that links this one, whose generic environment a box's slot resolves in.</param>
         /// <param name="parentMember">The slot <paramref name="parentRow"/> fills.</param>
-        private void WalkAuthoredOwnership(
+        private bool WalkAuthoredOwnership(
             string valueId,
             Member? member,
             NeoValueOwnership inherited,
-            HashSet<string> visited,
+            HashSet<(NeoValueOwnership, string?, string)> visited,
             MemberValue? parentRow = null,
-            Member? parentMember = null)
+            Member? parentMember = null,
+            IReadOnlyDictionary<string, MemberValue>? added = null)
         {
             NeoValueOwnership effective =
                 ChildOwnership(member, inherited);
             if (!data.values.TryGetValue(valueId, out var row))
-                return;
+            {
+                if (data.valuePartitions.Count != 0)
+                    authoredIndexes.missingSlots.Add((valueId, member, inherited, parentRow, parentMember));
+                return true;
+            }
+            if (added is not null && !added.ContainsKey(valueId))
+                return false;
             // P127 §12.1: a stored float's symbol string reads as a string
             // row. Only the slot tells a float from a decimal or a string.
             if (member is FloatMember && TryDecodeFloatSymbolRow(row, out NumberMemberValue? number))
@@ -2200,9 +2206,8 @@ namespace NeoCompose.Runtime
             {
                 effective = typeOwnership;
             }
-            string visitKey = $"{effective}:{member?.id ?? ""}:{valueId}";
-            if (!visited.Add(visitKey))
-                return;
+            if (!visited.Add((effective, member?.id, valueId)))
+                return true;
             if (effective != NeoValueOwnership.Asset)
             {
                 authoredOwnership[valueId] = effective;
@@ -2213,7 +2218,8 @@ namespace NeoCompose.Runtime
             }
             foreach (var child in EnumerateOwnedChildLinks(row, member))
             {
-                WalkAuthoredOwnership(child.valueId, child.member, effective, visited, row, member);
+                if (!WalkAuthoredOwnership(child.valueId, child.member, effective, visited, row, member, added))
+                    return false;
             }
             // Unordered lists store only a presence discriminator. Their owned
             // entries are indexed by containerId, not listed in the array body.
@@ -2225,8 +2231,34 @@ namespace NeoCompose.Runtime
             {
                 Member? entryMember = TryResolveCollectionEntryMember(list, row);
                 foreach (string entryId in entries)
-                    WalkAuthoredOwnership(entryId, entryMember, effective, visited, row, member);
+                    if (!WalkAuthoredOwnership(entryId, entryMember, effective, visited, row, member, added))
+                        return false;
             }
+            return true;
+        }
+
+        private bool ExtendAuthoredOwnership(IReadOnlyDictionary<string, MemberValue> rows)
+        {
+            // An unordered list can gain entries without a field naming them.
+            // An existing container therefore needs the full traversal.
+            foreach (var row in rows.Values)
+                if (row.containerId is { } container && !rows.ContainsKey(container))
+                    return false;
+
+            authoredOwnershipEpoch++;
+            var visited = new HashSet<(NeoValueOwnership, string?, string)>();
+            var missing = authoredIndexes.missingSlots;
+            authoredIndexes.missingSlots = new(missing.Count);
+            foreach (var slot in missing)
+            {
+                if (!rows.ContainsKey(slot.id))
+                    authoredIndexes.missingSlots.Add(slot);
+                else if (!WalkAuthoredOwnership(slot.id, slot.member, slot.inherited,
+                    visited, slot.parent, slot.parentMember, rows))
+                    return false;
+            }
+            authoredOwnershipEpoch++;
+            return true;
         }
 
         internal bool IsImmutableAsset(MemberValue row) =>
@@ -8980,7 +9012,6 @@ namespace NeoCompose.Runtime
             }
 
             bool rebased = RebaseTileEdits(mapKey, rows);
-            authoredValueInferenceIndex = null;
             authoredClassOwnedRoots = null;
             InvalidateGetterMemo();
             var containerIds = new HashSet<string>();
@@ -9005,6 +9036,9 @@ namespace NeoCompose.Runtime
                 }
             }
             loadedPartitionRowIds[mapKey] = partition.RowIds;
+            if (authoredIndexes.removedRows != 0 || authoredValueInferenceIndex?.Extend(rows) == false)
+                authoredValueInferenceIndex = null;
+            authoredIndexes.removedRows = System.Math.Max(0, authoredIndexes.removedRows - rows.Count);
             if (rebased)
                 RebuildStoreMembership(NeoValueOwnership.Save);
             data.valuesEpoch++;
@@ -9015,7 +9049,7 @@ namespace NeoCompose.Runtime
             // Children list hangs off a main-resident grid root). Classify
             // them before their sparse roots replay: an expansion stamps its
             // virtual rows with the root's ownership at install time.
-            if (authoredOwnershipBuilt)
+            if (authoredOwnershipBuilt && !ExtendAuthoredOwnership(rows))
                 BuildAuthoredOwnershipMap();
             // A partition owns its placement roots. Replaying only those rows
             // avoids O(project) work and prevents an unrelated malformed root
@@ -9112,7 +9146,8 @@ namespace NeoCompose.Runtime
                     ChangeMembership(containerId, rowId);
                     authoredContainerByRow.Remove(rowId);
                 }
-                data.values.Remove(rowId);
+                if (data.values.Remove(rowId))
+                    authoredIndexes.removedRows++;
                 if (authoredListenerRoots.Remove(rowId))
                 {
                     RefreshListenerSources();
