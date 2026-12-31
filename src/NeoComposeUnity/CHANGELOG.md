@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.10] - 2026-12-31
+
+- Typed grid queries skip creating NeoScript objects for placements that fail the class filter. Watched results still update when a placement changes class.
+
 ## [0.116.9] - 2026-12-31
 
 - Reserve room for virtual defaults when opening a client to reduce large allocations on first entry to a new area.

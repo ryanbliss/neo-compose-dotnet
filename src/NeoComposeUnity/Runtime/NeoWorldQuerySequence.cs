@@ -33,11 +33,32 @@ namespace NeoCompose.Runtime
                 value = null;
                 return false;
             }
-            var ownership = client.TryGetValueOwnership(id, ref node, out var found) ? found : NeoValueOwnership.Asset;
-            value = NSGetterEvaluator.UnwrapRow(row, ctx, ownership, node);
-            if (element is ClassTypeInfo type
+            string? filter = element is ClassTypeInfo type
                 && type.classId is not ("system_f671535d-0eb6-4139-9caf-5c5276febd31" or "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0" or "system_61b30a92-90dc-4bf8-8503-ee4f6414effc")
-                && !NSGetterEvaluator.RuntimeClassExtends(value, type.classId, ctx))
+                ? type.classId : null;
+            return TryUnwrap(row, node, filter, ctx, out value);
+        }
+
+        internal static bool TryUnwrap(MemberValue row, NeoValueNode? node, string? filter, NSGetterEvaluator.Context ctx, out object? value)
+        {
+            var client = ctx.client;
+            // A stored placement names its concrete class. Replay and inferred classes
+            // need the runtime reference to determine which class is visible.
+            if (filter != null && node is { live: true } && !client.IsReplayingVirtualInstance
+                && row is ObjectMemberValue { HasPayload: true, valueType: null, classId: { Length: > 0 } actual })
+            {
+                if (!client.ClassChainContains(actual, filter))
+                {
+                    // Changing this row's class can make it enter a watched result.
+                    client.NoteRowRead(row, node);
+                    value = null;
+                    return false;
+                }
+                filter = null;
+            }
+            var ownership = client.TryGetValueOwnership(row.id, ref node, out var found) ? found : NeoValueOwnership.Asset;
+            value = NSGetterEvaluator.UnwrapRow(row, ctx, ownership, node);
+            if (filter != null && !NSGetterEvaluator.RuntimeClassExtends(value, filter, ctx))
             {
                 value = null;
                 return false;

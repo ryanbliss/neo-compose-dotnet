@@ -439,8 +439,8 @@ namespace NeoCompose.Runtime
                 return null;
             if (!ReferenceEquals(areaId, areaNode?.id))
                 areaNode = null;
-            var area = RuntimeValue(areaId, ref areaNode, ctx);
-            return FilterClassId(types) is string filter && !NSGetterEvaluator.RuntimeClassExtends(area, filter, ctx) ? null : area;
+            TryRuntimeValue(areaId, ref areaNode, FilterClassId(types), ctx, out var area);
+            return area;
         }
 
         public object? GetLayer(INeoValueReference receiver, bool tile, TypeInfo[] types) =>
@@ -464,7 +464,11 @@ namespace NeoCompose.Runtime
             string classId = link ? owner.LinkClassId : owner.LayerId;
             if (FilterClassId(types) is string filter && !client.ClassChainContains(classId, filter))
                 return null;
-            return link ? RuntimeValue(owner.LinkValueId, ctx) : NeoWorldLayerRuntime.ResolveGridLayer(gridId, owner.LayerId, ctx);
+            if (!link)
+                return NeoWorldLayerRuntime.ResolveGridLayer(gridId, owner.LayerId, ctx);
+            NeoValueNode? linkNode = null;
+            TryRuntimeValue(owner.LinkValueId, ref linkNode, null, ctx, out var value);
+            return value;
         }
 
         private NSGetterEvaluator.Context QueryContext(string id) =>
@@ -566,8 +570,8 @@ namespace NeoCompose.Runtime
             foreach (string id in ids)
             {
                 ctx ??= QueryContext(receiverId);
-                object? tile = RuntimeValue(id, ctx);
-                if (filterClassId is null || NSGetterEvaluator.RuntimeClassExtends(tile, filterClassId, ctx))
+                NeoValueNode? node = null;
+                if (TryRuntimeValue(id, ref node, filterClassId, ctx, out var tile))
                     return tile;
             }
             return null;
@@ -772,25 +776,11 @@ namespace NeoCompose.Runtime
             return new Vector2Int((int)x, (int)y);
         }
 
-        private static object? RuntimeValue(INeoValueReference reference, NSGetterEvaluator.Context ctx)
-        {
-            if (reference.valueId is not string id)
-                throw new NSGetterRuntimeError("Grid query result has no stored value.");
-            return RuntimeValue(id, ctx);
-        }
-
-        private static object? RuntimeValue(string id, NSGetterEvaluator.Context ctx)
-        {
-            NeoValueNode? node = null;
-            return RuntimeValue(id, ref node, ctx);
-        }
-
-        private static object? RuntimeValue(string id, ref NeoValueNode? node, NSGetterEvaluator.Context ctx)
+        private static bool TryRuntimeValue(string id, ref NeoValueNode? node, string? filter, NSGetterEvaluator.Context ctx, out object? value)
         {
             if (ctx.client.ReadValue(id, ref node) is not { } row)
                 throw new NSGetterRuntimeError("Grid query result has no stored value.");
-            var ownership = ctx.client.TryGetValueOwnership(id, ref node, out NeoValueOwnership found) ? found : NeoValueOwnership.Asset;
-            return NSGetterEvaluator.UnwrapRow(row, ctx, ownership, node);
+            return NeoWorldQuerySequence.TryUnwrap(row, node, filter, ctx, out value);
         }
     }
 }
