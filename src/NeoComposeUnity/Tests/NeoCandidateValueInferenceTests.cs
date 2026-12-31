@@ -3,6 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NUnit.Framework;
@@ -20,6 +21,26 @@ namespace NeoCompose.Tests
             AssertMember(client, "second-value");
             using (client.ReadCandidate(new NeoWritePlan(client)))
                 AssertMember(client, "second-value");
+        }
+
+        [Test]
+        public void ParentEnumerationContinuesAcrossStoresAfterAnAmbiguousMatch()
+        {
+            using var client = CreateClient();
+            client.SetWritableValues(NeoValueOwnership.Session, new[]
+            {
+                Parent("earlier", "first", referencesChild: false),
+                Parent("later", "second"),
+            });
+            client.SetWritableValues(NeoValueOwnership.Save, new[] { Parent("saved", "first") });
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Session, Parent("earlier", "first"));
+            using (client.ReadCandidate(plan))
+                CollectionAssert.AreEqual(new[] { "earlier", "later", "saved", "authored-parent" },
+                    client.InferMemberParents("child").Select(pair => pair.Key));
+
+            CollectionAssert.AreEqual(new[] { "later", "saved", "authored-parent" },
+                client.InferMemberParents("child").Select(pair => pair.Key));
         }
 
         [Test]

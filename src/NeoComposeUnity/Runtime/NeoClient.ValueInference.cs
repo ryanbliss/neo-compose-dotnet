@@ -216,17 +216,23 @@ namespace NeoCompose.Runtime
             try
             {
                 CollectInferredParentCandidates(childId, candidates);
-                // A committed read finds a writable parent only in the store
-                // itself, so a store holding no candidate yields none.
-                if (candidateReadPlan is not null || HoldsAny(sessionData.values, candidates))
-                    foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.Session, sessionData.values, candidates))
-                        yield return pair;
-                if (candidateReadPlan is not null || HoldsAny(saveData.values, candidates))
-                    foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.Save, saveData.values, candidates))
-                        yield return pair;
-                if (candidateReadPlan is not null || HoldsAny(userSource.userData.values, candidates))
-                    foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.User, userSource.userData.values, candidates))
-                        yield return pair;
+                // Most children have at most one parent per store. Only walk
+                // store order when two of the candidate ids actually match.
+                foreach (var ownership in WritableParentScopes)
+                {
+                    var rows = GetWritableStore(ownership).values;
+                    if (candidateReadPlan is null && rows.Count == 0)
+                        continue;
+                    if (TrySingleParent(ownership, rows, candidates, childId, out var single))
+                    {
+                        if (single.HasValue)
+                            yield return single.Value;
+                        continue;
+                    }
+                    foreach (string id in OrderedWritableParentIds(ownership, rows, childId, candidates))
+                        if (candidates.Contains(id) && MatchingParent(ownership, rows, id, childId) is { } parent)
+                            yield return new KeyValuePair<string, MemberValue>(id, parent);
+                }
                 if (ValueInferenceIndex.Parents.TryGetValue(childId, out var parents))
                     foreach (var pair in parents)
                         yield return pair;
@@ -247,54 +253,30 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private static bool HoldsAny(Dictionary<string, MemberValue> rows, HashSet<string> ids)
+        private bool TrySingleParent(NeoValueOwnership ownership, Dictionary<string, MemberValue> rows,
+            HashSet<string> candidates, string childId, out KeyValuePair<string, MemberValue>? single)
         {
-            if (rows.Count == 0)
-                return false;
-            foreach (string id in ids)
-            {
-                if (rows.ContainsKey(id))
-                    return true;
-            }
-            return false;
-        }
-
-        private IEnumerable<KeyValuePair<string, MemberValue>> IndexedWritableParents(
-            string childId, NeoValueOwnership ownership,
-            IReadOnlyDictionary<string, MemberValue> rows, HashSet<string> candidates)
-        {
-            KeyValuePair<string, MemberValue>? first = null;
+            single = null;
             foreach (string id in candidates)
             {
-                MemberValue? row;
-                bool found = candidateReadPlan is null
-                    ? rows.TryGetValue(id, out row)
-                    : TryGetWritableValue(ownership, id, out row);
-                if (!found || (!HasIndexedChildReference(id, row!, ownership, childId)
-                    && !MightReferenceChildValueId(row!, childId)))
+                if (MatchingParent(ownership, rows, id, childId) is not { } parent)
                     continue;
-                if (first is not null)
-                {
-                    // Replacements retain their store position; new staged rows
-                    // and private allocations follow existing rows. Only ambiguous
-                    // references need this ordered fallback.
-                    foreach (string orderedId in OrderedWritableParentIds(ownership, rows, childId, candidates))
-                    {
-                        if (!candidates.Contains(orderedId))
-                            continue;
-                        found = candidateReadPlan is null
-                            ? rows.TryGetValue(orderedId, out row)
-                            : TryGetWritableValue(ownership, orderedId, out row);
-                        if (found && (HasIndexedChildReference(orderedId, row!, ownership, childId)
-                            || MightReferenceChildValueId(row!, childId)))
-                            yield return new KeyValuePair<string, MemberValue>(orderedId, row!);
-                    }
-                    yield break;
-                }
-                first = new KeyValuePair<string, MemberValue>(id, row!);
+                if (single.HasValue)
+                    return false;
+                single = new KeyValuePair<string, MemberValue>(id, parent);
             }
-            if (first is not null)
-                yield return first.Value;
+            return true;
+        }
+
+        private MemberValue? MatchingParent(NeoValueOwnership ownership, Dictionary<string, MemberValue> rows,
+            string id, string childId)
+        {
+            MemberValue? row;
+            bool found = candidateReadPlan is null
+                ? rows.TryGetValue(id, out row)
+                : TryGetWritableValue(ownership, id, out row);
+            return found && (HasIndexedChildReference(id, row!, ownership, childId)
+                || MightReferenceChildValueId(row!, childId)) ? row : null;
         }
 
         private IEnumerable<string> OrderedWritableParentIds(

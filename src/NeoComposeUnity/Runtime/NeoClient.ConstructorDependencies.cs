@@ -529,28 +529,36 @@ namespace NeoCompose.Runtime
         // this does not turn replay references into ownership relationships.
         private bool TryResolveConstructorCollectionEntry(string valueId, MemberInferenceWalk ancestors, out ClassMember member)
         {
-            var pending = new Queue<string>();
-            var visited = new HashSet<string>();
-            pending.Enqueue(valueId);
-            while (pending.Count > 0)
+            var pending = RentIdQueue();
+            var visited = RentIdSet();
+            try
             {
-                string id = pending.Dequeue();
-                if (!visited.Add(id))
-                    continue;
-                if (TryGetValue(id, out MemberValue? row) && !string.IsNullOrEmpty(row.containerId))
-                    pending.Enqueue(row.containerId!);
-                foreach (var parent in ReplayInferenceParents(id))
+                pending.Enqueue(valueId);
+                while (pending.Count > 0)
                 {
-                    if (parent.Value is ObjectMemberValue obj
-                        && TryResolveConstructorReferenceMember(obj, valueId, ancestors, out member))
-                        return true;
-                    if (parent.Value is ArrayMemberValue
-                        || parent.Value is ObjectMemberValue { classId: null })
-                        pending.Enqueue(parent.Key);
+                    string id = pending.Dequeue();
+                    if (!visited.Add(id))
+                        continue;
+                    if (TryGetValue(id, out MemberValue? row) && !string.IsNullOrEmpty(row.containerId))
+                        pending.Enqueue(row.containerId!);
+                    foreach (var parent in ReplayInferenceParents(id))
+                    {
+                        if (parent.Value is ObjectMemberValue obj
+                            && TryResolveConstructorReferenceMember(obj, valueId, ancestors, out member))
+                            return true;
+                        if (parent.Value is ArrayMemberValue
+                            || parent.Value is ObjectMemberValue { classId: null })
+                            pending.Enqueue(parent.Key);
+                    }
                 }
+                member = null!;
+                return false;
             }
-            member = null!;
-            return false;
+            finally
+            {
+                ReturnIdSet(visited);
+                ReturnIdQueue(pending);
+            }
         }
     }
 }

@@ -568,6 +568,35 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void PartitionReplayRetiresOnlyPublishedRowsForUnloadHooks()
+        {
+            using Fixture fixture = BuildHooked(plants: 0, configure: data =>
+            {
+                data.members["member-check"] = ScriptFunction("member-check", "Check", NeoEffectKind.Auto, null);
+                ((IntMember)data.members["member-count"]).defaultValue = new NumberMemberValueBase { value = 7 };
+                ((IntMember)data.members["member-runs"]).defaultValue = new NumberMemberValueBase { value = 0 };
+                var plant = ObjectValue("bed-plant", "class-plant");
+                plant.containerId = PlantsListId;
+                NeoClient.StampConstructionProvenance(plant, null, new());
+                data.valuePartitions = NeoTestExport.Partitions(new Dictionary<string, JToken>
+                {
+                    ["garden"] = new JObject { [plant.id] = JObject.FromObject(plant) },
+                });
+            });
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            client.RunTransaction(() =>
+            {
+                client.LoadValuePartition("garden");
+                Assert.IsTrue(client.TryGetVirtualClassChildValueId("bed-plant", "Count", out _));
+                Assert.IsFalse(client.HasDepartedRows, "Constructor scratch rows never entered the world.");
+            });
+            Assert.AreEqual(("bed-plant", 1007), fixture.recorded[^1]);
+            client.UnloadValuePartition("garden");
+            Assert.AreEqual(("bed-plant", 2007), fixture.recorded[^1]);
+        }
+
+        [Test]
         public void APartitionUnloadRunsOnUnloadOverItsDepartedRows()
         {
             using Fixture fixture = BuildHooked(plants: 0, configure: data =>

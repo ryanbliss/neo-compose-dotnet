@@ -2164,7 +2164,10 @@ namespace NeoCompose.Runtime
                     foreach (string id in Ids)
                         client.candidateReplay.SetAllocation(id, null);
                 }
-                else if (client.KeepsDepartedRows)
+                // During loading these fresh Session ids are private to the
+                // constructor. Hooks see the installed virtual ids, never the
+                // temporary graph. Real removals still retain their rows.
+                else if (!client.isInitializingVirtualInstanceValues && client.KeepsDepartedRows)
                 {
                     foreach (string id in Ids)
                     {
