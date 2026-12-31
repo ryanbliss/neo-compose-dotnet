@@ -83,6 +83,51 @@ namespace NeoCompose.Tests
         // Lazy parse + load.
         // ------------------------------------------------------------------
 
+        [TestCase(false, false, 0)]
+        [TestCase(false, false, 6)]
+        [TestCase(false, false, 10)]
+        [TestCase(false, true, 10)]
+        [TestCase(true, false, 10)]
+        [TestCase(true, true, 10)]
+        public void ReplaySnapshotKeepsFirstPositionAndLastRow(bool userOnly, bool malformed, int extraRows)
+        {
+            var authored = new Dictionary<string, MemberValue>
+            {
+                ["a"] = new StringMemberValue { id = "a" },
+                ["b"] = new StringMemberValue { id = "b" },
+                ["c"] = new StringMemberValue { id = "c" },
+            };
+            for (int i = 0; i < extraRows; i++)
+                authored[$"extra{i}"] = new StringMemberValue { id = $"extra{i}" };
+            if (malformed)
+            {
+                authored["other"] = new StringMemberValue { id = "a" };
+                authored["missing"] = new StringMemberValue { id = null! };
+            }
+            var saved = new Dictionary<string, MemberValue>
+            {
+                ["d"] = new StringMemberValue { id = "d" },
+                ["b"] = new StringMemberValue { id = "b" },
+                ["e"] = new StringMemberValue { id = "e" },
+            };
+            var session = new Dictionary<string, MemberValue>
+            {
+                ["b"] = new StringMemberValue { id = "b" },
+                ["f"] = new StringMemberValue { id = "f" },
+                ["d"] = new StringMemberValue { id = "d" },
+            };
+            session["missing"] = new StringMemberValue { id = null! };
+            session["alias"] = new StringMemberValue { id = "e" };
+
+            var userRows = userOnly ? authored.Values.Where(row => row.id != "c").ToList() : null;
+            var expected = (userRows?.AsEnumerable() ?? authored.Values)
+                .Concat(saved.Values).Concat(session.Values).GroupBy(row => row.id).Select(group => group.Last()).ToArray();
+            var actual = NeoClient.SnapshotVirtualRows(authored, saved.Values, session.Values, userRows);
+            Assert.AreEqual(expected.Length, actual.Length);
+            for (int i = 0; i < expected.Length; i++)
+                Assert.AreSame(expected[i], actual[i], $"row {i}");
+        }
+
         [Test]
         public void PartitionRows_AreAbsentBeforeLoad()
         {

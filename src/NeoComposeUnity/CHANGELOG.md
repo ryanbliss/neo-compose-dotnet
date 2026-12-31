@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.7] - 2026-12-30
+
+- Loading an area with Save or Session changes uses less temporary memory to order constructors and resolve their parent rows.
+
 ## [0.116.6] - 2026-12-30
 
 - Change `MaxMillisecondsPerFrame` on the options passed to `NeoTileGridRenderer.RenderAsync` from the main thread. The new budget takes effect when rendering resumes after a frame yield, including within a tile layer.
