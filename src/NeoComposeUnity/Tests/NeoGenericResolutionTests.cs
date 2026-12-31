@@ -1677,6 +1677,136 @@ namespace NeoCompose.Tests
                 Assert.Throws<System.InvalidOperationException>(Construct)!.ToString());
         }
 
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void NarrowerOverrideLeavesOutADefaultItCannotHold(bool constructedSlot, bool replay)
+        {
+            ProjectData data = NeoGenericTestFixture.BuildProjectData();
+            data.classes["narrow-stack"] = new NeoSchemaClass
+            {
+                id = "narrow-stack",
+                projectId = "project-a",
+                name = "Stack",
+                schema = new Dictionary<string, string>(),
+            };
+            data.classes["class-enchant"].extendsClassId = "narrow-stack";
+            data.classes["narrow-base"] = new NeoSchemaClass
+            {
+                id = "narrow-base",
+                projectId = "project-a",
+                name = "NarrowBase",
+                schema = new Dictionary<string, string> { ["Data"] = "narrow-base-data" },
+            };
+            data.members["narrow-base-data"] = new ClassMember
+            {
+                id = "narrow-base-data",
+                projectId = "project-a",
+                name = "Data",
+                kind = MemberKind.Class,
+                DeclaredClassId = "narrow-stack",
+                defaultValue = new ObjectMemberValueBase
+                {
+                    classId = "narrow-stack",
+                    value = new Dictionary<string, string>(),
+                },
+            };
+            var wire = new Newtonsoft.Json.Linq.JObject
+            {
+                ["id"] = "narrow-data",
+                ["projectId"] = "project-a",
+                ["name"] = "Data",
+                ["extendsMemberId"] = "narrow-base-data",
+                ["kind"] = (int)MemberKind.Class,
+                ["classId"] = constructedSlot ? "class-enchant" : "class-damage",
+            };
+            if (constructedSlot)
+            {
+                var slot = (ClassMember)data.members["member-constructed-slot"];
+                wire["classArguments"] = Newtonsoft.Json.Linq.JToken.FromObject(slot.classArguments!);
+            }
+            data.members["narrow-data"] = wire.ToObject<Member>()!;
+            data.classes["narrow-host"] = new NeoSchemaClass
+            {
+                id = "narrow-host",
+                projectId = "project-a",
+                name = "NarrowHost",
+                extendsClassId = "narrow-base",
+                schema = new Dictionary<string, string> { ["Data"] = "narrow-data" },
+            };
+            if (replay)
+            {
+                data.classes["save-root-class"].schema["Host"] = "narrow-slot";
+                data.members["narrow-slot"] = new ClassMember
+                {
+                    id = "narrow-slot",
+                    projectId = "project-a",
+                    name = "Host",
+                    kind = MemberKind.Class,
+                    DeclaredClassId = "narrow-host",
+                };
+                data.values["narrow-value"] = new ObjectMemberValue
+                {
+                    id = "narrow-value",
+                    classId = "narrow-host",
+                    value = new Dictionary<string, string>(),
+                    instanceConstructorId = null,
+                    constructorArgs = new Dictionary<string, Newtonsoft.Json.Linq.JToken?>(),
+                };
+                ((ObjectMemberValue)data.values["root-save-value"]).value!["Host"] = "narrow-value";
+            }
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            NeoMemberClassWritable host = replay
+                ? client.save.Get<NeoMemberClassWritable>("Host")
+                : NeoGeneratedTypesSupport.CreateWritableClassValue(
+                    client,
+                    "narrow-host",
+                    new Dictionary<string, string>(),
+                    System.Array.Empty<MemberValue>());
+            Assert.IsNull(host.Get<NeoMemberClassWritable>("Data").value?.value);
+        }
+
+        [TestCase("class-damage", "class-damage", false, true)]
+        [TestCase("class-enchant", "class-damage", false, true)]
+        [TestCase("class-damage", null, false, true)]
+        [TestCase("class-damage", "class-enchant", false, false)]
+        [TestCase(null, "class-enchant", false, false)]
+        [TestCase(null, null, false, false)]
+        [TestCase("class-damage", "class-enchant", true, true)]
+        [TestCase(null, "class-enchant", true, true)]
+        public void OverrideInheritsOnlyADefaultItCanHold(
+            string? slotClassId, string? defaultClassId, bool isComputed, bool inherits)
+        {
+            ProjectData data = NeoGenericTestFixture.BuildProjectData();
+            data.members["held-base"] = new ClassMember
+            {
+                id = "held-base",
+                projectId = "project-a",
+                name = "Data",
+                kind = MemberKind.Class,
+                DeclaredClassId = "class-enchant",
+                defaultValue = new ObjectMemberValueBase
+                {
+                    classId = defaultClassId,
+                    value = isComputed ? null : new Dictionary<string, string>(),
+                    init = isComputed ? new InitializerBody { code = "value" } : null,
+                },
+            };
+            Member narrowed = slotClassId is null
+                ? new GenericMember { genericParamId = "p1", kind = MemberKind.Generic }
+                : new ClassMember { DeclaredClassId = slotClassId, kind = MemberKind.Class };
+            narrowed.id = "held-narrowed";
+            narrowed.projectId = "project-a";
+            narrowed.name = "Data";
+            narrowed.extendsMemberId = "held-base";
+            data.members[narrowed.id] = narrowed;
+
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+
+            Assert.AreEqual(inherits, narrowed.ChainDefault is not null);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void NestedClassDefaultPreservesExplicitNull(bool required)
