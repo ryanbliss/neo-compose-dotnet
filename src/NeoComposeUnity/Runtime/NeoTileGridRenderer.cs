@@ -3169,7 +3169,7 @@ namespace NeoCompose.Runtime
             if (layer is NeoGeneratedTileLayerValue generated
                 && ReferenceEquals(tileCacheClient, generated.BoundPrimitive.Client)
                 && assetDatabase == null && generated.BoundPrimitive.Client.assetDatabase != null
-                && generated.BoundPrimitive.RenderRangeCells(layer.LayerId, out cellCount) is { } cells)
+                && generated.BoundPrimitive.VisibleRangeCells(layer.LayerId, out cellCount) is { } cells)
                 return RenderRanges(generated, cells);
 
             return RenderProjections(NeoWorldLayerRuntimeSupport.EnumerateRenderTiles(layer, out cellCount));

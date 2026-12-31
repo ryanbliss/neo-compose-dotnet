@@ -38,8 +38,63 @@ namespace NeoCompose.Runtime
         }
     }
 
+    /// <summary>A snapshot of a visible tile's grid position and generated type.</summary>
+    public readonly struct NeoTileCell
+    {
+        private readonly Type tileType;
+
+        internal NeoTileCell(Vector2Int cell, NeoGeneratedClassValue tile)
+        {
+            Cell = cell;
+            tileType = tile.GetType();
+        }
+
+        public Vector2Int Cell
+        {
+            get;
+        }
+
+        /// <summary>Matches generated classes and interfaces, including inherited types.</summary>
+        public bool Is<TTile>() where TTile : class, INeoValueReference =>
+            typeof(TTile).IsAssignableFrom(tileType);
+    }
+
     public static class NeoTileGridContentLookupExtensions
     {
+        /// <summary>Returns the visible tile at a grid cell, or null for an empty cell.
+        /// Range tiles can be inspected without opening their individual values.</summary>
+        public static NeoTileCell? GetTileCell(this IReadOnlyNeoTileLayerRuntime layer, Vector2Int cell)
+        {
+            if (layer is null)
+                throw new ArgumentNullException(nameof(layer));
+            if (layer is NeoGeneratedTileLayerValue generated)
+                return generated.BoundPrimitive.GetTileCell(layer.LayerId, cell);
+            return layer.GetTile(cell) is { } tile ? new NeoTileCell(cell, tile) : null;
+        }
+
+        /// <summary>Snapshots the visible cells of an SDK grid layer in GetTiles order.
+        /// Positions include the owning layer link's offset.</summary>
+        public static IReadOnlyList<NeoTileCell> GetTileCells(this IReadOnlyNeoTileLayerRuntime layer)
+        {
+            if (layer is null)
+                throw new ArgumentNullException(nameof(layer));
+            if (layer is NeoGeneratedTileLayerValue { BoundPrimitive: var grid }
+                && grid.VisibleRangeCells(layer.LayerId, out int count) is { } cells)
+            {
+                var result = new List<NeoTileCell>(count);
+                foreach (var cell in cells)
+                    if (grid.GetTileCell(layer.LayerId, cell) is { } tile)
+                        result.Add(tile);
+                return result;
+            }
+
+            var winners = NeoWorldLayerRuntimeSupport.GetRenderSnapshot(layer).Winners;
+            var snapshot = new NeoTileCell[winners.Count];
+            for (int i = 0; i < snapshot.Length; i++)
+                snapshot[i] = new NeoTileCell(winners[i].Cell, winners[i].Tile);
+            return snapshot;
+        }
+
         public static TTile? GetTile<TTile>(
             this IReadOnlyNeoTileLayerRuntime layer,
             Vector2Int cell)

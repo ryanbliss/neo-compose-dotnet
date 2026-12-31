@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.14] - 2026-12-31
+
+- Inspect visible tile positions and types with `layer.GetTileCells()`, `layer.GetTileCell(cell)` and `tile.Is<TTile>()`. Scanning a range no longer requires opening each tile value.
+
 ## [0.116.13] - 2026-12-31
 
 - Speed up animation loading by resolving direct children through the list's ID index. Selecting a later child no longer loads the animation data of earlier siblings.
