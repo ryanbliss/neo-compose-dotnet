@@ -18,8 +18,9 @@ namespace NeoCompose.Runtime
         private readonly INeoLocalizationFormatter formatter;
         private readonly bool useStreamingAssetsForNonMainLocales;
         private readonly string streamingAssetsRelativePath;
-        private readonly Dictionary<string, ProjectLocalizationLocale> localeConfigByLocale = new();
-        private readonly Dictionary<string, ProjectLocalizationLocaleFile> loadedLocales = new();
+        private readonly Dictionary<string, ProjectLocalizationLocale> localeConfigByLocale = new(System.StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, ProjectLocalizationLocaleFile> loadedLocales = new(System.StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Task<bool>> loadingLocales = new(System.StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> warnedMissingTextIds = new();
         private string[]? fallbackChain;
         private string? fallbackChainLocale;
@@ -71,8 +72,8 @@ namespace NeoCompose.Runtime
                     continue;
                 if (!string.IsNullOrEmpty(locale.archivedAt))
                     continue;
-                localeConfigByLocale[locale.locale] = locale;
-                supported.Add(locale.locale);
+                if (localeConfigByLocale.TryAdd(locale.locale, locale))
+                    supported.Add(locale.locale);
             }
             SupportedLocales = supported.ToArray();
             CurrentLocale = ResolveInitialLocale(options);
@@ -94,9 +95,9 @@ namespace NeoCompose.Runtime
                 return localization;
             }
 
-            if (source.TryLoadResourcesLocale(export, export.mainLocale, out var mainFile) && mainFile != null)
+            if (source.TryLoadResourcesLocale(export, export.mainLocale, out var mainFile) && Matches(export.mainLocale, mainFile))
             {
-                localization.loadedLocales[mainFile.locale] = mainFile;
+                localization.loadedLocales[export.mainLocale] = mainFile!;
             }
 
             return localization;
@@ -132,12 +133,28 @@ namespace NeoCompose.Runtime
                 return LoadLocale(resolved);
             }
 
-            var file = await source.LoadStreamingAssetsLocaleAsync(
-                export,
-                resolved,
-                streamingAssetsRelativePath);
-            return TryAddLoadedLocale(file);
+            if (loadingLocales.TryGetValue(resolved, out var active))
+                return await active;
+            var load = LoadStreamingLocaleAsync(resolved);
+            loadingLocales.Add(resolved, load);
+            try
+            {
+                return await load;
+            }
+            finally
+            {
+                loadingLocales.Remove(resolved);
+            }
         }
+
+        private async Task<bool> LoadStreamingLocaleAsync(string locale)
+        {
+            var file = await source!.LoadStreamingAssetsLocaleAsync(export!, locale, streamingAssetsRelativePath);
+            return Matches(locale, file) && TryAddLoadedLocale(file);
+        }
+
+        private static bool Matches(string locale, ProjectLocalizationLocaleFile? file) =>
+            file?.values != null && string.Equals(file.locale, locale, System.StringComparison.OrdinalIgnoreCase);
 
         public async Task LoadAsync()
         {
@@ -270,13 +287,15 @@ namespace NeoCompose.Runtime
         {
             if (SupportedLocales.Count == 0)
                 return MainLocale;
+            // Platform locale names can use underscores for region or script.
+            locale = locale.Replace('_', '-');
             System.ReadOnlySpan<char> language = LocaleLanguage(locale);
             string? languageMatch = null;
             string? fallback = null;
             for (int i = 0; i < SupportedLocales.Count; i++)
             {
                 var candidate = SupportedLocales[i];
-                if (string.Equals(candidate, locale, System.StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(candidate.Replace('_', '-'), locale, System.StringComparison.OrdinalIgnoreCase))
                     return candidate;
                 if (languageMatch is null && !language.IsEmpty && System.MemoryExtensions.Equals(LocaleLanguage(candidate), language, System.StringComparison.OrdinalIgnoreCase))
                     languageMatch = candidate;
@@ -340,7 +359,7 @@ namespace NeoCompose.Runtime
                 return null;
             }
 
-            return TryAddLoadedLocale(file) ? file : null;
+            return Matches(locale, file) && TryAddLoadedLocale(file) ? file : null;
         }
 
         internal string FormatNamedText(string? textId, string template, IReadOnlyDictionary<string, object?> arguments)

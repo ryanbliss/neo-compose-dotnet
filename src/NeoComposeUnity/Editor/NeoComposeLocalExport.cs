@@ -19,17 +19,32 @@ namespace NeoCompose.Unity.Editor
     internal static class NeoComposeLocalExport
     {
         private static string cachedPath = "";
-        private static DateTime cachedWriteTime;
+        private static (DateTime, long) cachedProject;
+        private static (DateTime, long) cachedSidecar;
+
         private static bool cachedLocal;
         private static string cachedWorkspaceRoot = "";
 
+        private static (DateTime, long) Stamp(string path)
+        {
+            var file = new FileInfo(path);
+            return file.Exists ? (file.LastWriteTimeUtc, file.Length) : default;
+        }
+
         /// <summary>
         /// Whether the <c>project.json</c> in <paramref name="config"/>'s
-        /// directory is a local export. Rereads only when the file changes,
-        /// so the window can ask on every repaint.
+        /// directory is a local export. Always reads the stamp for builds.
         /// </summary>
-        internal static bool IsLocal(string projectRoot, NeoComposeConfig config) =>
-            TryGetLocalWorkspace(projectRoot, config, out _);
+        internal static bool IsLocal(string projectRoot, NeoComposeConfig config)
+        {
+            // A build must read the actual stamp, even after a checkout that
+            // preserved both the size and modification time.
+            string path = ProjectPath(projectRoot, config);
+            return File.Exists(path) && ReadLocalExport(path);
+        }
+
+        private static string ProjectPath(string projectRoot, NeoComposeConfig config) =>
+            Path.Combine(projectRoot, config.projectJsonDirectory, NeoComposeEditorDefaults.ProjectJsonFileName);
 
         /// <summary>
         /// <see cref="IsLocal"/>, plus the workspace the local export came
@@ -40,23 +55,26 @@ namespace NeoCompose.Unity.Editor
             NeoComposeConfig config,
             out string workspaceRoot)
         {
-            string path = Path.Combine(
-                projectRoot,
-                NeoComposePathUtility.CombineAssetPath(
-                    config.projectJsonDirectory,
-                    NeoComposeEditorDefaults.ProjectJsonFileName));
+            string path = ProjectPath(projectRoot, config);
+            var project = Stamp(path);
             workspaceRoot = "";
-            if (!File.Exists(path))
-                return false;
-            DateTime writeTime = File.GetLastWriteTimeUtc(path);
-            if (path != cachedPath || writeTime != cachedWriteTime)
+            if (project == default)
             {
-                cachedLocal = ReadLocalExport(path);
-                cachedWorkspaceRoot = cachedLocal
+                cachedPath = "";
+                return false;
+            }
+            bool changed = cachedPath != path || cachedProject != project;
+            bool local = changed ? ReadLocalExport(path) : cachedLocal;
+            var sidecar = local ? Stamp(Path.Combine(projectRoot, NeoComposeExportIngest.SidecarPath)) : default;
+            if (changed || sidecar != cachedSidecar)
+            {
+                cachedWorkspaceRoot = local
                     ? NeoComposeExportIngest.ReadSidecar(projectRoot)?.workspaceRoot ?? ""
                     : "";
+                cachedLocal = local;
                 cachedPath = path;
-                cachedWriteTime = writeTime;
+                cachedProject = project;
+                cachedSidecar = sidecar;
             }
 
             workspaceRoot = cachedWorkspaceRoot;

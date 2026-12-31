@@ -30,6 +30,92 @@ namespace HelloWorld.Assets.Tests
         }
 
         [Test]
+        public async System.Threading.Tasks.Task ReplacementLeavesAnOpenReaderOnTheCompletePreviousSave()
+        {
+            var store = new NeoFileLocalSaveStore(directory);
+            await store.CommitSaveAsync("hero", "before");
+            using var reader = new StreamReader(new FileStream(Path.Combine(directory, "save-hero.json"),
+                FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            await store.CommitSaveAsync("hero", "after");
+            Assert.AreEqual("before", reader.ReadToEnd());
+            Assert.AreEqual("after", await store.LoadSaveAsync("hero"));
+            Assert.AreEqual(1, Directory.GetFiles(directory).Length);
+        }
+
+        [TestCase("../other")]
+        [TestCase("nested/file")]
+        [TestCase("")]
+        public void StoreKeysMustBeSingleFileNames(string id)
+        {
+            var store = new NeoFileLocalSaveStore(directory);
+            Assert.Throws<System.ArgumentException>(() => store.LoadSaveAsync(id));
+            Assert.Throws<System.ArgumentException>(() => store.LoadUserAsync(id));
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task ExistingPlatformFileNamesRoundTripAndBlankIdsDoNotList()
+        {
+            var store = new NeoFileLocalSaveStore(directory);
+            if (Path.DirectorySeparatorChar == '\\')
+                Assert.Throws<System.ArgumentException>(() => store.LoadSaveAsync(@"nested\file"));
+            string key = Path.GetInvalidFileNameChars().Contains(':') ? "slot-1" : @"slot:1\name";
+            File.WriteAllText(Path.Combine(directory, "save-" + key + ".json"), "original");
+            File.WriteAllText(Path.Combine(directory, "save-.json"), "ignored");
+            CollectionAssert.AreEqual(new[] { key }, await store.ListSaveIdsAsync());
+            Assert.AreEqual("original", await store.LoadSaveAsync(key));
+            await store.CommitSaveAsync(key, "updated");
+            Assert.AreEqual("updated", await store.LoadSaveAsync(key));
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task NextSaveReclaimsInterruptedStagingFile()
+        {
+            var store = new NeoFileLocalSaveStore(directory);
+            var staging = Directory.CreateDirectory(Path.Combine(directory, ".neo-pending"));
+            File.WriteAllText(Path.Combine(staging.FullName, "save-hero.json"), "partial");
+            Assert.IsEmpty(await store.ListSaveIdsAsync());
+            await store.CommitSaveAsync("hero", "complete");
+            Assert.IsEmpty(staging.GetFiles());
+            Assert.AreEqual("complete", await store.LoadSaveAsync("hero"));
+        }
+
+        [Test]
+        public void UserKeyCannotAliasASave()
+        {
+            var store = new NeoFileLocalSaveStore(directory);
+            Assert.Throws<System.ArgumentException>(() => store.LoadUserAsync("save-hero"));
+        }
+
+        [Test]
+        public void RelativeDirectoryIsResolvedAtConstruction()
+        {
+            var relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), directory);
+            var store = new NeoFileLocalSaveStore(relative);
+            Assert.AreEqual(directory, store.DirectoryPath);
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task FailedPublishReleasesPendingWriteAndRemovesTemporaryFile()
+        {
+            var store = new NeoFileLocalSaveStore(directory);
+            string destination = Path.Combine(directory, "save-hero.json");
+            Directory.CreateDirectory(destination);
+            try
+            {
+                await store.CommitSaveAsync("hero", "pending");
+                Assert.Fail("A directory cannot be replaced with a save.");
+            }
+            catch (System.Exception error) when (error is IOException or System.UnauthorizedAccessException)
+            {
+            }
+            Assert.IsNull(await store.LoadSaveAsync("hero"));
+            Assert.IsEmpty(Directory.GetFiles(directory, "*", SearchOption.AllDirectories));
+            Directory.Delete(destination);
+            await store.CommitSaveAsync("hero", "retry");
+            Assert.AreEqual("retry", File.ReadAllText(destination));
+        }
+
+        [Test]
         public async System.Threading.Tasks.Task CommitListLoadDelete_RoundTripsByCustomId()
         {
             var store = new NeoFileLocalSaveStore(directory);

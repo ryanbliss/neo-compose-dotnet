@@ -1035,6 +1035,8 @@ namespace NeoCompose.Tests
             public readonly List<string> deletedAssets = new();
             public readonly List<string> appliedImportSettings = new();
             public NeoAssetDatabase assetDatabase = ScriptableObject.CreateInstance<NeoAssetDatabase>();
+            public string? failImport;
+            public string? failDelete;
             public bool refreshed;
             public bool saveConfigThroughProvider;
             public bool savedConfig;
@@ -1084,6 +1086,8 @@ namespace NeoCompose.Tests
 
             public void ApplyUnityImportSettings(string assetPath, ProjectFile file, ProjectData projectData)
             {
+                if (assetPath == failImport)
+                    throw new IOException("Import failed");
                 appliedImportSettings.Add(assetPath);
             }
 
@@ -1108,6 +1112,8 @@ namespace NeoCompose.Tests
 
             public void DeleteAsset(string assetPath)
             {
+                if (assetPath == failDelete)
+                    throw new IOException("Delete failed");
                 deletedAssets.Add(assetPath);
                 binaryFiles.Remove(assetPath);
             }

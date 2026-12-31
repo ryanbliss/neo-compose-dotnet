@@ -48,27 +48,44 @@ namespace NeoCompose.Unity.Editor
                     "Delete",
                     "Keep"))
             {
+                var deleted = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var missingFile in missingFiles)
                 {
-                    assets.DeleteAsset(missingFile.AssetPath);
-                    assetDatabase.RemoveFile(missingFile.FileId);
+                    try
+                    {
+                        assets.DeleteAsset(missingFile.AssetPath);
+                        deleted.Add(missingFile.FileId);
+                    }
+                    catch (Exception exception)
+                    {
+                        errors.Add($"{missingFile.AssetPath}: {exception.Message}");
+                    }
                 }
+                assetDatabase.RemoveFiles(deleted);
             }
 
-            foreach (var file in files.Where(file => NeedsSync(config, assets, assetDatabase, projectData, file)))
+            // Many files share a template. Hash each snapshot only once per ingest.
+            var templateHashes = new Dictionary<object, string>();
+            foreach (var file in files)
             {
                 try
                 {
-                    var bytes = ReadExportedBytes(sidecar, file);
                     var assetPath = BuildAssetPath(config, file);
                     var existing = assetDatabase.TryGetEntry(file.id);
-                    if (existing != null &&
-                        !string.IsNullOrWhiteSpace(existing.AssetPath) &&
-                        existing.AssetPath != assetPath)
-                    {
-                        assets.DeleteAsset(existing.AssetPath);
-                    }
+                    var template = ResolveTemplate(projectData, file);
+                    var templateHash = "";
+                    if (template.record != null && !templateHashes.TryGetValue(template.record, out templateHash))
+                        templateHashes[template.record] = templateHash = ComputeRecordHash(template.record);
+                    var fileHash = ComputeRecordHash(file);
+                    bool exists = assets.FileExists(assetPath);
+                    if (existing != null && exists && existing.AssetPath == assetPath
+                        && existing.ImportSettingsVersion == ImportSettingsVersion
+                        && existing.FileRecordHash == fileHash
+                        && (existing.TemplateId ?? "") == (template.templateId ?? "")
+                        && existing.TemplateRecordHash == templateHash)
+                        continue;
 
+                    var bytes = ReadExportedBytes(sidecar, file);
                     assets.EnsureDirectory(GetAssetDirectory(assetPath));
                     assets.WriteAllBytes(assetPath, bytes);
                     assets.ApplyUnityImportSettings(assetPath, file, projectData);
@@ -79,7 +96,13 @@ namespace NeoCompose.Unity.Editor
                         ? assets.LoadAudioClip(assetPath)
                         : null;
 
-                    var template = ResolveTemplate(projectData, file);
+                    // Keep the previous asset if reading or importing its replacement
+                    // failed. A case-only rename may already name the new file.
+                    if (existing != null && !string.IsNullOrWhiteSpace(existing.AssetPath)
+                        && existing.AssetPath != assetPath
+                        && !(exists && string.Equals(existing.AssetPath, assetPath, StringComparison.OrdinalIgnoreCase)))
+                        assets.DeleteAsset(existing.AssetPath);
+
                     var now = DateTime.UtcNow.ToString("o");
                     assetDatabase.SetFile(
                         file.id,
@@ -87,9 +110,9 @@ namespace NeoCompose.Unity.Editor
                         assetPath,
                         file.updatedAt,
                         now,
-                        ComputeRecordHash(file),
+                        fileHash,
                         template.templateId,
-                        ComputeRecordHash(template.record),
+                        templateHash,
                         ImportSettingsVersion,
                         sprites,
                         audioClip);
@@ -117,43 +140,17 @@ namespace NeoCompose.Unity.Editor
                     $"the export lists no workspace bytes for file '{file.id}', run `neo export` again.");
             }
 
-            var path = Path.Combine(sidecar.workspaceRoot, exported.path);
+            var relative = NeoComposePathUtility.NormalizeSeparators(exported.path);
+            if (!Path.IsPathFullyQualified(sidecar.workspaceRoot) || Path.IsPathRooted(relative)
+                || relative.Split('/').Contains(".."))
+                throw new InvalidOperationException($"Expected a workspace-relative file path, got '{exported.path}'.");
+            var path = Path.Combine(sidecar.workspaceRoot, relative);
             if (!File.Exists(path))
                 throw new InvalidOperationException($"{path} was removed since export, run `neo export` again.");
             var bytes = File.ReadAllBytes(path);
             if (!string.Equals(Sha256Hex(bytes), exported.sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"{path} changed since export, run `neo export` again.");
             return bytes;
-        }
-
-        internal static bool NeedsSync(
-            NeoComposeConfig config,
-            INeoComposeEditorAssetService assets,
-            NeoAssetDatabase assetDatabase,
-            ProjectData projectData,
-            ProjectFile file)
-        {
-            var assetPath = BuildAssetPath(config, file);
-            var entry = assetDatabase.TryGetEntry(file.id);
-            if (entry == null)
-                return true;
-            if (entry.AssetPath != assetPath)
-                return true;
-            if (!assets.FileExists(assetPath))
-                return true;
-            if (entry.ImportSettingsVersion != ImportSettingsVersion)
-                return true;
-            if (entry.FileRecordHash != ComputeRecordHash(file))
-                return true;
-
-            var template = ResolveTemplate(projectData, file);
-            // Unity serializes null strings as "" on domain reload, so a
-            // null-vs-empty template id difference is not a real change.
-            if ((entry.TemplateId ?? "") != (template.templateId ?? ""))
-                return true;
-            if (entry.TemplateRecordHash != ComputeRecordHash(template.record))
-                return true;
-            return false;
         }
 
         /// <summary>
@@ -197,6 +194,9 @@ namespace NeoCompose.Unity.Editor
 
         internal static string BuildAssetPath(NeoComposeConfig config, ProjectFile file)
         {
+            if (string.IsNullOrWhiteSpace(file.id) || file.id.Contains('/') || file.id.Contains('\\')
+                || file.id.Contains(':') || file.id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                throw new InvalidOperationException($"Invalid project file id '{file.id}'.");
             var directory = string.Equals(file.fileType, "audio", StringComparison.OrdinalIgnoreCase)
                 ? config.audioClipDirectory
                 : config.spriteDirectory;

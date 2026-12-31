@@ -16,7 +16,8 @@ namespace NeoCompose.Runtime
     /// <see cref="Application.persistentDataPath"/>.
     /// </summary>
     /// <remarks>
-    /// One file per save keyed by <c>customId</c>, so the store can manage many saves.
+    /// Save ids and user keys are single file names without directory separators.
+    /// The <c>save-</c> prefix is reserved for saves and cannot start a user key.
     /// All operations are async to match the save stack; commits write on a
     /// background thread and the rest complete synchronously. Developers on
     /// platforms without file IO can supply their own
@@ -29,6 +30,9 @@ namespace NeoCompose.Runtime
 
         private readonly string directory;
         private readonly object writeGate = new();
+        // Two stores can point at the same directory. Only background writers
+        // take this gate, never a read, a listing, or a delete.
+        private static readonly object StagingGate = new();
 
         /// <summary>The directory containing this store's save files.</summary>
         public string DirectoryPath => directory;
@@ -36,7 +40,7 @@ namespace NeoCompose.Runtime
         // Content committed but not yet on disk, by file path. Reads see it
         // immediately, and a background write lands only while its content is
         // still the newest, so writes and deletes keep their call order.
-        private readonly Dictionary<string, string> pendingWrites = new();
+        private readonly Dictionary<string, (string content, object token)> pendingWrites = new();
 
         /// <param name="directory">
         /// The folder saves are written to; defaults to
@@ -44,26 +48,41 @@ namespace NeoCompose.Runtime
         /// </param>
         public NeoFileLocalSaveStore(string? directory = null)
         {
-            this.directory = string.IsNullOrWhiteSpace(directory)
+            this.directory = Path.GetFullPath(string.IsNullOrWhiteSpace(directory)
                 ? Application.persistentDataPath
-                : directory!;
+                : directory!);
             Directory.CreateDirectory(this.directory);
         }
 
-        private string PathFor(string customId) =>
-            Path.Combine(directory, $"{FilePrefix}{customId}{FileExtension}");
+        private static readonly char[] InvalidNameChars = Path.GetInvalidFileNameChars();
 
-        // User keys sit beside the saves as {key}.json. ListSaveIdsAsync reads
-        // only save-* files, so they never list as saves.
-        private string UserPathFor(string key) =>
-            Path.Combine(directory, $"{key}{FileExtension}");
+        private static void ValidateKey(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key) || key.IndexOfAny(InvalidNameChars) >= 0)
+                throw new System.ArgumentException("A local store key must be a single file name.", nameof(key));
+        }
+
+        private string PathFor(string customId)
+        {
+            ValidateKey(customId);
+            return Path.Combine(directory, $"{FilePrefix}{customId}{FileExtension}");
+        }
+
+        private string UserPathFor(string key)
+        {
+            ValidateKey(key);
+            if (key.StartsWith(FilePrefix, System.StringComparison.OrdinalIgnoreCase))
+                throw new System.ArgumentException("User keys cannot use the save file prefix.", nameof(key));
+            return Path.Combine(directory, $"{key}{FileExtension}");
+        }
 
         private static string? SaveIdFor(string path)
         {
             string name = Path.GetFileNameWithoutExtension(path);
-            return name.StartsWith(FilePrefix, System.StringComparison.Ordinal)
-                ? name.Substring(FilePrefix.Length)
-                : null;
+            if (!name.StartsWith(FilePrefix, System.StringComparison.Ordinal))
+                return null;
+            string id = name.Substring(FilePrefix.Length);
+            return string.IsNullOrWhiteSpace(id) ? null : id;
         }
 
         public Awaitable<IReadOnlyList<string>> ListSaveIdsAsync()
@@ -118,32 +137,73 @@ namespace NeoCompose.Runtime
         {
             lock (writeGate)
             {
-                if (pendingWrites.TryGetValue(path, out string? pending))
-                    return pending;
+                if (pendingWrites.TryGetValue(path, out var pending))
+                    return pending.content;
                 return File.Exists(path) ? File.ReadAllText(path) : null;
             }
         }
 
         private async Awaitable Write(string path, string content)
         {
+            object token = new();
             lock (writeGate)
-                pendingWrites[path] = content;
+                pendingWrites[path] = (content, token);
             await Awaitable.BackgroundThreadAsync();
             try
             {
-                lock (writeGate)
-                {
-                    if (pendingWrites.TryGetValue(path, out string? newest)
-                        && ReferenceEquals(newest, content))
-                    {
-                        pendingWrites.Remove(path);
-                        File.WriteAllText(path, content);
-                    }
-                }
+                lock (StagingGate)
+                    Publish(path, content, token);
             }
             finally
             {
                 await Awaitable.MainThreadAsync();
+            }
+        }
+
+        private void Publish(string path, string content, object token)
+        {
+            bool IsCurrent() =>
+                pendingWrites.TryGetValue(path, out var newest) && newest.token == token;
+
+            lock (writeGate)
+            {
+                if (!IsCurrent())
+                    return;
+            }
+
+            // Reuse the same staging name after an interrupted write, without
+            // adding a suffix to a potentially full-length file name.
+            string staging = Path.Combine(directory, ".neo-pending");
+            string temporary = Path.Combine(staging, Path.GetFileName(path));
+            bool published = false;
+            try
+            {
+                Directory.CreateDirectory(staging);
+                File.WriteAllText(temporary, content);
+                lock (writeGate)
+                {
+                    if (!IsCurrent())
+                        return;
+                    if (File.Exists(path))
+                        File.Replace(temporary, path, null);
+                    else
+                        File.Move(temporary, path);
+                    published = true;
+                    pendingWrites.Remove(path);
+                }
+            }
+            finally
+            {
+                if (!published)
+                {
+                    lock (writeGate)
+                    {
+                        if (IsCurrent())
+                            pendingWrites.Remove(path);
+                    }
+                    if (File.Exists(temporary))
+                        File.Delete(temporary);
+                }
             }
         }
     }
