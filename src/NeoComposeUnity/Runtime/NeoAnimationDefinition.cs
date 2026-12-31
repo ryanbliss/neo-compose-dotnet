@@ -2960,6 +2960,11 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"{label} cannot resolve a selector because the animation owner has no Children list.");
             }
+            // Walking a sibling binds its deferred fields, including whole
+            // clips. Only search those subtrees for a nested selection.
+            if (children.TryGetChildById(selectedValueId, out var match) && match is NeoMemberClass direct)
+                return direct;
+
             NeoClient client = target.Client;
             var visited = new HashSet<string>(StringComparer.Ordinal);
             foreach (NeoMember item in children)
