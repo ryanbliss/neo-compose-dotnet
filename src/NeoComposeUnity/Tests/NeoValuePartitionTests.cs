@@ -87,6 +87,8 @@ namespace NeoCompose.Tests
         [TestCase(false, false, 6)]
         [TestCase(false, false, 10)]
         [TestCase(false, true, 10)]
+        [TestCase(false, true, 150)]
+        [TestCase(false, false, 150)]
         [TestCase(true, false, 10)]
         [TestCase(true, true, 10)]
         public void ReplaySnapshotKeepsFirstPositionAndLastRow(bool userOnly, bool malformed, int extraRows)
@@ -126,6 +128,30 @@ namespace NeoCompose.Tests
             Assert.AreEqual(expected.Length, actual.Length);
             for (int i = 0; i < expected.Length; i++)
                 Assert.AreSame(expected[i], actual[i], $"row {i}");
+        }
+
+        [Test]
+        public void SparseReplayKeepsOrdinalIdsAndLastOverlayEvenWhenStoreKeysDiffer()
+        {
+            var authored = new Dictionary<string, MemberValue>(System.StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < 64; i++)
+                authored.Add($"row{i}", new StringMemberValue { id = $"row{i}" });
+            var saved = new Dictionary<string, MemberValue>
+            {
+                ["one"] = new StringMemberValue { id = "ROW0" },
+                ["two"] = new StringMemberValue { id = "row15" },
+            };
+            var session = new Dictionary<string, MemberValue>
+            {
+                ["three"] = new StringMemberValue { id = "row15" },
+                ["four"] = new StringMemberValue { id = "row0" },
+            };
+
+            var rows = NeoClient.SnapshotVirtualRows(authored, saved.Values, session.Values);
+            Assert.AreEqual(65, rows.Length);
+            Assert.AreSame(session["four"], rows[0]);
+            Assert.AreSame(session["three"], rows[15]);
+            Assert.AreSame(saved["one"], rows[64]);
         }
 
         [Test]

@@ -1253,9 +1253,20 @@ namespace NeoCompose.Runtime
             int count = 0;
             if (sparse)
             {
+                // For small overlays, matching the few shadowed rows by
+                // reference avoids hashing every authored id. Above about
+                // 6% the extra authored lookups cost more than they save.
+                var overrides = overlayCount > 0 && overlayCount <= sourceCount / 16
+                    ? new HashSet<MemberValue>(NeoReferenceEqualityComparer.Instance) : null;
                 for (int i = sourceCount; i < rows.Length; i++)
-                    if (rows[i].id is { } id)
+                {
+                    if (rows[i].id is not { } id)
+                        continue;
+                    if (overrides == null)
                         positions[id] = -1;
+                    else if (authored.TryGetValue(id, out var original) && original.id == id)
+                        overrides.Add(original);
+                }
                 foreach (var pair in authored)
                 {
                     if (pair.Key != pair.Value.id)
@@ -1266,7 +1277,9 @@ namespace NeoCompose.Runtime
                         count = 0;
                         break;
                     }
-                    if (overlayCount != 0 && positions.ContainsKey(pair.Key))
+                    if (overrides != null
+                        ? overrides.Count != 0 && overrides.Remove(pair.Value)
+                        : overlayCount != 0 && positions.ContainsKey(pair.Key))
                         positions[pair.Key] = count;
                     rows[count++] = pair.Value;
                 }
@@ -1625,9 +1638,9 @@ namespace NeoCompose.Runtime
             foreach (MemberValue row in snapshot)
                 if (row is ArrayMemberValue)
                     arrayCount++;
-            var arrayById = new Dictionary<string, ArrayMemberValue>(arrayCount, StringComparer.Ordinal);
-            var lookupByConflictingArrayId =
-                new Dictionary<string, bool?>(StringComparer.Ordinal);
+            var arrayById = new Dictionary<string, int>(arrayCount, StringComparer.Ordinal);
+            var arrays = new (ArrayMemberValue row, bool classified, bool? lookup)[arrayCount];
+            int index = 0;
             // Object and explicit container edges identify the owning graph
             // without schema inference. Establish those first so an array only
             // needs its member type when one of its entries already has a
@@ -1650,31 +1663,28 @@ namespace NeoCompose.Runtime
                                 parentByValueId.TryAdd(childId, row.id);
                     }
 
-                    if (!string.IsNullOrEmpty(objectRow.classId)
-                        && !string.IsNullOrEmpty(objectRow.instanceConstructorId)
-                        && objectRow.constructorArgs != null)
+                    if (SettledAggregateConstructor(objectRow) is { } constructor)
                     {
-                        foreach (var link in
-                            EnumerateConstructorSettledAggregateLinks(objectRow))
-                        {
-                            parentByValueId.TryAdd(link.valueId, row.id);
-                        }
+                        foreach (var parameter in SettledAggregateParameters(constructor))
+                            if (TryGetSettledAggregateLink(objectRow, null, false, parameter, out var childId, out _))
+                                parentByValueId.TryAdd(childId, row.id);
                     }
                 }
                 else if (row is ArrayMemberValue array)
-                    arrayById.TryAdd(array.id, array);
+                {
+                    arrayById.TryAdd(array.id, index);
+                    arrays[index++].row = array;
+                }
                 if (row.containerId is not null)
                     parentByValueId.TryAdd(row.id, row.containerId);
             }
-            foreach (MemberValue row in snapshot)
+            // Walk the arrays in snapshot order. A conflict can classify
+            // either participant, including one we haven't reached yet.
+            for (int current = 0; current < arrays.Length; current++)
             {
-                if (row is not ArrayMemberValue arrayRow)
-                    continue;
                 yield return 0;
-                // An earlier conflict may already have identified this array
-                // as a lookup. A new conflict below ends its scan immediately.
-                if (arrayRow.value is null
-                    || lookupByConflictingArrayId.TryGetValue(arrayRow.id, out bool? knownCurrent) && knownCurrent == true)
+                var arrayRow = arrays[current].row;
+                if (arrayRow.value is null || arrays[current].lookup == true)
                     continue;
                 foreach (string childId in arrayRow.value)
                 {
@@ -1689,37 +1699,30 @@ namespace NeoCompose.Runtime
                     {
                         continue;
                     }
-                    bool? currentLookup = IsLookup(arrayRow);
-                    bool? priorLookup = arrayById.TryGetValue(
-                            priorParentId,
-                            out ArrayMemberValue? priorArray)
-                        ? IsLookup(priorArray)
-                        : false;
-                    if (priorLookup == true)
-                        RemoveTentativeEdges(priorArray!);
+                    bool? currentLookup = IsLookup(current);
+                    bool priorLookup = arrayById.TryGetValue(priorParentId, out int prior) && IsLookup(prior) == true;
+                    if (priorLookup)
+                        RemoveTentativeEdges(arrays[prior].row);
                     if (currentLookup == true)
                     {
                         RemoveTentativeEdges(arrayRow);
                         break;
                     }
-                    if (priorLookup == true && currentLookup == false)
+                    if (priorLookup && currentLookup == false)
                         parentByValueId[childId] = arrayRow.id;
                 }
             }
 
-            bool? IsLookup(ArrayMemberValue array)
+            bool? IsLookup(int slot)
             {
-                if (lookupByConflictingArrayId.TryGetValue(
-                        array.id,
-                        out bool? cached))
-                    return cached;
-                bool? result = TryInferMemberForValueId(
-                        array.id,
-                        out Member? member)
-                    ? member is LookupMember
-                    : null;
-                lookupByConflictingArrayId.Add(array.id, result);
-                return result;
+                ref var entry = ref arrays[slot];
+                if (!entry.classified)
+                {
+                    entry.lookup = TryInferMemberForValueId(entry.row.id, out Member? member)
+                        ? member is LookupMember : null;
+                    entry.classified = true;
+                }
+                return entry.lookup;
             }
 
             void RemoveTentativeEdges(ArrayMemberValue array)

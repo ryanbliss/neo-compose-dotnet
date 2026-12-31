@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.11] - 2026-12-31
+
+- Reduce the time and memory spent ordering stored values for constructor replay when loading an area.
+
 ## [0.116.10] - 2026-12-31
 
 - Typed grid queries skip creating NeoScript objects for placements that fail the class filter. Watched results still update when a placement changes class.
