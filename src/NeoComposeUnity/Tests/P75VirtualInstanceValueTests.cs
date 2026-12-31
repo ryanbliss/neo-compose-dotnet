@@ -4272,7 +4272,7 @@ namespace NeoCompose.Tests
             var stopwatch = Stopwatch.StartNew();
             var parents = (Dictionary<string, string>)build.Invoke(
                 client,
-                new object[] { data.values.Values.ToArray() })!;
+                new object[] { new ArraySegment<MemberValue>(data.values.Values.ToArray()) })!;
             stopwatch.Stop();
 
             Assert.AreEqual(
@@ -4344,7 +4344,7 @@ namespace NeoCompose.Tests
             stopwatch.Restart();
             parents = (Dictionary<string, string>)build.Invoke(
                 client,
-                new object[] { data.values.Values.ToArray() })!;
+                new object[] { new ArraySegment<MemberValue>(data.values.Values.ToArray()) })!;
             stopwatch.Stop();
             Assert.IsFalse(parents.ContainsKey("earlier-reference"));
             Assert.IsFalse(parents.ContainsKey("later-reference"));

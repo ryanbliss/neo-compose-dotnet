@@ -9061,7 +9061,7 @@ namespace NeoCompose.Runtime
             // exist yet — a world-grid member inside the root tree triggers
             // this load — so the merged rows wait for the constructor's own
             // full InitializeVirtualInstanceValues pass instead.
-            IReadOnlyCollection<MemberValue> replayRows = PartitionReplayRows(mapKey, rows);
+            IReadOnlyCollection<MemberValue> replayRows = partition.ReplayRows(mapKey, PersistedData.values);
             try
             {
                 if (partitionRowsAwaitingReplay is { } awaiting)
@@ -9130,7 +9130,7 @@ namespace NeoCompose.Runtime
                 NoteDeparture(rowId, RowLayer.Asset, null);
             IReadOnlyCollection<string> virtualRowIds =
                 ClearVirtualInstanceValuesForRows(
-                    failedReplay ?? PartitionReplayRows(mapKey, data.valuePartitions.Load(mapKey).Rows));
+                    failedReplay ?? data.valuePartitions.Load(mapKey).ReplayRows(mapKey, PersistedData.values));
             var departing = new HashSet<string>(rowIds);
             departing.UnionWith(virtualRowIds);
             DisposeWrappersTouchingRows(departing);

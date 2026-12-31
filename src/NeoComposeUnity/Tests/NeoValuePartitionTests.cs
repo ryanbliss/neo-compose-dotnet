@@ -125,7 +125,7 @@ namespace NeoCompose.Tests
             var expected = (userRows?.AsEnumerable() ?? authored.Values)
                 .Concat(saved.Values).Concat(session.Values).GroupBy(row => row.id).Select(group => group.Last()).ToArray();
             var actual = NeoClient.SnapshotVirtualRows(authored, saved.Values, session.Values, userRows);
-            Assert.AreEqual(expected.Length, actual.Length);
+            Assert.AreEqual(expected.Length, actual.Count);
             for (int i = 0; i < expected.Length; i++)
                 Assert.AreSame(expected[i], actual[i], $"row {i}");
         }
@@ -148,10 +148,37 @@ namespace NeoCompose.Tests
             };
 
             var rows = NeoClient.SnapshotVirtualRows(authored, saved.Values, session.Values);
-            Assert.AreEqual(65, rows.Length);
+            Assert.AreEqual(65, rows.Count);
             Assert.AreSame(session["four"], rows[0]);
             Assert.AreSame(session["three"], rows[15]);
             Assert.AreSame(saved["one"], rows[64]);
+        }
+
+        [Test]
+        public void ReplaySharesUnchangedRowsAndIsolatesMovesBetweenSaves()
+        {
+            var authored = new Dictionary<string, MemberValue>
+            {
+                ["a"] = new StringMemberValue { id = "a" },
+                ["b"] = new StringMemberValue { id = "b" },
+            };
+            var partition = new NeoLoadedValuePartition(authored);
+            var saved = new Dictionary<string, MemberValue>
+            {
+                ["other"] = new StringMemberValue { id = "other", mapKey = CavePartitionKey },
+            };
+            Assert.AreSame(authored.Values, partition.ReplayRows(WorldPartitionKey, saved));
+
+            saved["a"] = new StringMemberValue { id = "a", mapKey = CavePartitionKey };
+            saved["b"] = new StringMemberValue { id = "b" };
+            saved["c"] = new StringMemberValue { id = "c", mapKey = WorldPartitionKey };
+            var replay = partition.ReplayRows(WorldPartitionKey, saved);
+            var expected = new[] { saved["b"], saved["c"] };
+            saved.Clear();
+
+            CollectionAssert.AreEquivalent(expected, replay);
+            CollectionAssert.AreEquivalent(new[] { "a", "b" }, partition.Rows.Keys);
+            Assert.AreSame(authored.Values, partition.ReplayRows(WorldPartitionKey, saved));
         }
 
         [Test]

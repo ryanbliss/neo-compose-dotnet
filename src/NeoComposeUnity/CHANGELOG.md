@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.16] - 2026-12-31
+
+- Use less temporary memory when opening saves and loading areas by avoiding duplicate copies of world and area data.
+
 ## [0.116.15] - 2026-12-31
 
 - Reduce temporary memory use when entering areas with many constructed objects and collections.
