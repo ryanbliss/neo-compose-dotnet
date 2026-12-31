@@ -1066,8 +1066,8 @@ namespace NeoCompose.Runtime
             rootsAwaitingOwner.Clear();
             // A user client replays only User roots and reads only User rows;
             // a save client leaves User roots to its user client (P104 §4.3).
-            MemberValue[] allRows = SnapshotVirtualRows(IsUserClient);
-            var parentByValueId = new Dictionary<string, string>(allRows.Length, StringComparer.Ordinal);
+            var allRows = SnapshotVirtualRows(IsUserClient);
+            var parentByValueId = new Dictionary<string, string>(allRows.Count, StringComparer.Ordinal);
             foreach (var step in BuildParentByValueIdSteps(allRows, parentByValueId))
                 yield return step;
             var roots = OrderedReplayRoots(allRows, parentByValueId, filterByOwner: true);
@@ -1075,7 +1075,7 @@ namespace NeoCompose.Runtime
             // Counting only stored rows can put the next resize on the first
             // area transition, copying the whole index during play.
             if (roots.Count != 0 && !IsUserClient)
-                rowIndex.EnsureCapacity(allRows.Length + roots.Count);
+                rowIndex.EnsureCapacity(allRows.Count + roots.Count);
             partitionRowsAwaitingReplay = new List<MemberValue>();
             foreach (var step in ReplayRoots(roots, parentByValueId, failClosed))
                 yield return step;
@@ -1228,11 +1228,11 @@ namespace NeoCompose.Runtime
             return unresolved;
         }
 
-        private MemberValue[] SnapshotVirtualRows(bool userOnly) =>
+        private ArraySegment<MemberValue> SnapshotVirtualRows(bool userOnly) =>
             SnapshotVirtualRows(data.values, PersistedData.values.Values, sessionData.values.Values,
                 userOnly ? new List<MemberValue>(AuthoredUserRows()) : null);
 
-        internal static MemberValue[] SnapshotVirtualRows(
+        internal static ArraySegment<MemberValue> SnapshotVirtualRows(
             Dictionary<string, MemberValue> authored,
             Dictionary<string, MemberValue>.ValueCollection saved,
             Dictionary<string, MemberValue>.ValueCollection session,
@@ -1308,9 +1308,9 @@ namespace NeoCompose.Runtime
                     rows[count++] = row;
                 }
             }
-            if (count != rows.Length)
-                Array.Resize(ref rows, count);
-            return rows;
+            // Exclude the duplicate tail without copying the entire world a
+            // second time just to shorten the array.
+            return new ArraySegment<MemberValue>(rows, 0, count);
         }
 
         /// <summary>The authored rows of the User subtree, as the authored-ownership walk classified them.</summary>
@@ -1620,9 +1620,9 @@ namespace NeoCompose.Runtime
         /// aggregate arguments, ordered-list bodies, and unordered-list
         /// containment stamps.
         /// </summary>
-        private Dictionary<string, string> BuildParentByValueId(MemberValue[] rows)
+        private Dictionary<string, string> BuildParentByValueId(ArraySegment<MemberValue> rows)
         {
-            var parentByValueId = new Dictionary<string, string>(rows.Length, StringComparer.Ordinal);
+            var parentByValueId = new Dictionary<string, string>(rows.Count, StringComparer.Ordinal);
             foreach (var step in BuildParentByValueIdSteps(rows, parentByValueId))
             {
             }
@@ -1630,7 +1630,7 @@ namespace NeoCompose.Runtime
         }
 
         private IEnumerable<byte> BuildParentByValueIdSteps(
-            MemberValue[] snapshot, Dictionary<string, string> parentByValueId)
+            ArraySegment<MemberValue> snapshot, Dictionary<string, string> parentByValueId)
         {
             // Size the temporary index to the arrays in this snapshot. Growing
             // it through each capacity allocates several copies on every load.
@@ -1791,24 +1791,6 @@ namespace NeoCompose.Runtime
             });
 
             return roots;
-        }
-
-        /// <summary>
-        /// The rows whose roots replay when a partition loads: its authored
-        /// rows, and the save's rows in it, which waited for it. A save's copy
-        /// of an authored row stands for that row, in the partition the save
-        /// moved it to.
-        /// </summary>
-        private IReadOnlyCollection<MemberValue> PartitionReplayRows(
-            string mapKey, IReadOnlyDictionary<string, MemberValue> authoredRows)
-        {
-            var rows = new Dictionary<string, MemberValue>(authoredRows, StringComparer.Ordinal);
-            foreach (var saved in PersistedData.values)
-                if (saved.Value.mapKey == mapKey || string.IsNullOrEmpty(saved.Value.mapKey) && rows.ContainsKey(saved.Key))
-                    rows[saved.Key] = saved.Value;
-                else
-                    rows.Remove(saved.Key);
-            return rows.Values;
         }
 
         private IReadOnlyCollection<MemberValue> WithRootsAwaitingOwner(IReadOnlyCollection<MemberValue> loadedRows)

@@ -264,15 +264,35 @@ namespace NeoCompose.Runtime.Json
     /// <summary>One named partition's typed rows, shared by every client over its <see cref="ProjectData"/>.</summary>
     internal sealed class NeoLoadedValuePartition
     {
-        internal NeoLoadedValuePartition(IReadOnlyDictionary<string, MemberValue> rows)
+        private readonly Dictionary<string, MemberValue> rows;
+
+        internal NeoLoadedValuePartition(Dictionary<string, MemberValue> rows)
         {
-            Rows = rows;
+            this.rows = rows;
             RowIds = new HashSet<string>(rows.Keys, StringComparer.Ordinal);
         }
 
-        internal IReadOnlyDictionary<string, MemberValue> Rows
+        internal IReadOnlyDictionary<string, MemberValue> Rows => rows;
+
+        /// <summary>
+        /// Replay a saved row in the partition it moved to. When nothing
+        /// changed here, the shared authored rows are already the snapshot.
+        /// </summary>
+        internal IReadOnlyCollection<MemberValue> ReplayRows(string mapKey, Dictionary<string, MemberValue> savedRows)
         {
-            get;
+            Dictionary<string, MemberValue>? merged = null;
+            foreach (var saved in savedRows)
+            {
+                bool here = saved.Value.mapKey == mapKey;
+                if (!here && !RowIds.Contains(saved.Key))
+                    continue;
+                merged ??= new Dictionary<string, MemberValue>(rows, StringComparer.Ordinal);
+                if (here || string.IsNullOrEmpty(saved.Value.mapKey))
+                    merged[saved.Key] = saved.Value;
+                else
+                    merged.Remove(saved.Key);
+            }
+            return (merged ?? rows).Values;
         }
 
         /// <summary>The partition's row ids. Shared across clients, so never mutated.</summary>
