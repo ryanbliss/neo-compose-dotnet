@@ -153,11 +153,51 @@ namespace NeoCompose.Tests
         public void RangePointWritesInOneTransaction()
         {
             var data = BuildGridGetterProjectData();
+            AddPlacementResultSchema(data);
+            const string setId = NeoLayerLinkRuntime.TrySetId;
+            data.classes[TileLayerLinkSystemBaseClassId].schema["TrySet"] = setId;
+            data.members[setId] = new FunctionMember
+            {
+                id = setId,
+                projectId = "project-a",
+                name = "TrySet",
+                kind = MemberKind.Function,
+                argumentTypes = new[]
+                {
+                    new FunctionArgumentTypeInfo { name = "cell", type = MemberKind.Vector2Int, required = true },
+                    new FunctionArgumentTypeInfo { name = "tile", type = MemberKind.Class, classId = TileClassId, required = true },
+                },
+                returnTypeInfo = new ClassTypeInfo { type = MemberKind.Class, classId = "system_8244dd57-5f81-569e-96b8-6a4d46dc5e09", required = true },
+            };
             data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
             data.internalRecordRelations["wet-layer"] = Relation("wet-layer", InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
             data.classes[OtherTileClassId].extendsClassId = TileClassId;
             ((ObjectMemberValue)data.values["class-backed-placement"]).tileSize = new[] { 100, 100 };
             ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link" };
+            // The System Cell default gives a materialized tile a second row.
+            // Unrelated ranges make a full index rebuild visible in the allocation budget.
+            ((Vector2IntMember)data.members["tile-instance-cell-member"]).defaultValue =
+                new Vector2MemberValueBase { value = new NeoVector2Value() };
+            var entries = new List<string> { "class-backed-placement" };
+            for (int j = 0; j < 160; j++)
+            {
+                string id = "block" + j;
+                entries.Add(id);
+                data.values[id] = new ObjectMemberValue
+                {
+                    id = id,
+                    classId = TileClassId,
+                    tileSize = new[] { 2, 2 },
+                    containerId = "background-link-tiles",
+                    value = new Dictionary<string, string> { { "Cell", id + "-cell" } },
+                };
+                data.values[id + "-cell"] = new Vector2MemberValue
+                {
+                    id = id + "-cell",
+                    value = new NeoVector2Value { x = 200 + 3 * j, y = 10 },
+                };
+            }
+            ((ArrayMemberValue)data.values["background-link-tiles"]).value = entries.ToArray();
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
                 BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
@@ -171,12 +211,14 @@ namespace NeoCompose.Tests
                     if (grid.ResolveTile(layer, cell)!.Tile.classId != TileClassId || !write(cell))
                         Assert.Fail($"Could not change {cell}");
             });
-            long Measure(string name, Action use)
+            long Measure(string name, Action use, Action? prepare = null)
             {
                 var samples = new double[21];
                 long bytes = 0;
                 for (int i = -4; i < samples.Length; i++)
                 {
+                    prepare?.Invoke();
+                    var before = grid.LookupCache.TileRanges(layer);
                     long start = GC.GetAllocatedBytesForCurrentThread();
                     long time = System.Diagnostics.Stopwatch.GetTimestamp();
                     use();
@@ -185,6 +227,7 @@ namespace NeoCompose.Tests
                         samples[i] = (System.Diagnostics.Stopwatch.GetTimestamp() - time) * 1000d / System.Diagnostics.Stopwatch.Frequency;
                         bytes += GC.GetAllocatedBytesForCurrentThread() - start;
                     }
+                    Assert.AreSame(before, grid.LookupCache.TileRanges(layer), name);
                     Assert.AreEqual(35, client.ConvertTiles(NeoValueOwnership.Save, Array.Empty<string>(), OtherTileClassId, TileClassId, layer, grid, whole: true));
                 }
                 Array.Sort(samples);
@@ -237,10 +280,132 @@ namespace NeoCompose.Tests
                 }
                 NeoScriptExecutor.Execute(client, body, scope, ctx);
             });
+            var cellType = new PrimitiveTypeInfo { type = MemberKind.Vector2Int, required = true };
+            var create = new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new ClassConstructorFunction
+                {
+                    type = FunctionKind.ClassConstructor,
+                    info = new FunctionClassConstructorInfo
+                    {
+                        schemaClassInfo = new ClassTypeInfo { type = MemberKind.Class, classId = OtherTileClassId, required = true },
+                        fields = Array.Empty<FunctionClassConstructorField>(),
+                    },
+                },
+            };
+            var put = new CallFunctionPointer
+            {
+                type = PointerKind.CallFunction,
+                callSiteId = "setTile",
+                memberId = setId,
+                receiver = CallReceiver.Instance(new VariablePointer { type = PointerKind.Variable, variableId = "link" }),
+                args = new Pointer[] { new VariablePointer { type = PointerKind.Variable, variableId = "cell" }, create },
+            };
+            var placement = new FunctionWithReturnType
+            {
+                compilerRevision = body.compilerRevision,
+                parameters = Array.Empty<Variable>(),
+                typeInfo = body.typeInfo,
+                instructions = new Instruction[]
+                {
+                    new ForEachInstruction
+                    {
+                        type = InstructionKind.ForEach,
+                        binding = new LoopBinding { id = "cell", typeInfo = cellType, isReadonly = true, writability = WritabilityKind.ReadOnly },
+                        collectionPointer = new VariablePointer { type = PointerKind.Variable, variableId = "cells" },
+                        collectionTypeInfo = new CollectionTypeInfo { type = MemberKind.List, required = true, entryTypeInfo = cellType },
+                        instructions = new Instruction[] { new FunctionCallInstruction { type = InstructionKind.FunctionCall, call = put } },
+                    },
+                },
+            };
+            scope["cells"] = cells.Select(c => (object)new NeoVector2Value { x = c.x, y = c.y }).ToArray();
+            scope["link"] = NSGetterEvaluator.UnwrapRow(client.ResolveValueRow("background-link")!, ctx, NeoValueOwnership.Save);
+            long constructed = Measure("NeoScript TrySet(new)", () => NeoScriptExecutor.Execute(client, placement, scope, ctx));
+            Assert.Less(constructed, single * 2);
             Assert.Less(script, single * 3);
             Assert.AreSame(index, grid.LookupCache.TileRanges(layer));
             Assert.Less(set, single * 2);
             Assert.Less(convert, single * 2);
+
+            void Place() => NeoScriptExecutor.Execute(client, placement, scope, ctx);
+            long repeated = Measure("repeated placement", Place, Place);
+            long refill = Measure("refill", Place, () =>
+            {
+                var range = grid.LookupCache.TileRanges(layer)!.ById["class-backed-placement"];
+                var clear = new NeoWritePlan(client);
+                foreach (var cell in cells)
+                    client.StageTileCell(clear, NeoValueOwnership.Save, range, cell, string.Empty);
+                clear.Commit();
+                Assert.IsFalse(grid.LookupCache.RangeCells(layer)!.Contains(cells[0]));
+            });
+            Assert.IsTrue(grid.LookupCache.RangeCells(layer)!.Contains(cells[0]));
+            Assert.Less(repeated, single * 2);
+            Assert.Less(refill, single * 2);
+
+            Place();
+            var wet = grid.LookupCache.TileRanges(layer)!.ById["class-backed-placement"];
+            var offset = cells[0] - wet.Anchor.Cell;
+            wet.State.SetStamp(offset.y * wet.Width + offset.x, 1);
+            int events = 0;
+            using (grid.OnChanged(_ => events++))
+                Place();
+            Assert.Zero(events);
+            Assert.Greater(wet.StampAt(cells[0]), 1d);
+
+            var alias = new VariablePointer { type = PointerKind.Variable, variableId = "held" };
+            var newTileType = new ClassTypeInfo { type = MemberKind.Class, classId = OtherTileClassId, required = true };
+            var held = new FunctionWithReturnType
+            {
+                compilerRevision = body.compilerRevision,
+                parameters = Array.Empty<Variable>(),
+                typeInfo = newTileType,
+                instructions = new Instruction[]
+                {
+                    new VariableInstruction
+                    {
+                        type = InstructionKind.Variable,
+                        variable = new Variable { id = "held", typeInfo = newTileType, pointer = create },
+                    },
+                    new FunctionCallInstruction
+                    {
+                        type = InstructionKind.FunctionCall,
+                        call = new CallFunctionPointer
+                        {
+                            type = PointerKind.CallFunction,
+                            callSiteId = "setHeld",
+                            memberId = setId,
+                            receiver = put.receiver,
+                            args = new Pointer[] { put.args[0], alias },
+                        },
+                    },
+                    new ReturnInstruction { type = InstructionKind.Return, pointer = alias },
+                },
+            };
+            scope["cell"] = new NeoVector2Value { x = cells[0].x, y = cells[0].y };
+            var returned = NeoScriptExecutor.Execute(client, held, scope, ctx).ReturnValue;
+            var placed = NeoLayerLinkRuntime.View(returned, ctx);
+            Assert.AreEqual(OtherTileClassId, placed.classId);
+            Assert.AreEqual(NeoTileRange.CellId("background-link", cells[0]), placed.valueId);
+            var placedRow = (ObjectMemberValue)client.ResolveValueRow(placed.valueId!)!;
+            var actual = (Vector2MemberValue)client.ResolveClassChildRow(placedRow, "Cell")!;
+            Assert.AreEqual(cells[0].x, actual.value!.x);
+            Assert.AreEqual(cells[0].y, actual.value.y);
+
+            // An observing hook still sees the constructed tile and its prior cell.
+            var lifecycle = new RecordingTileSetLifecycle();
+            grid.Lifecycle = lifecycle;
+            scope["cells"] = new object[] { new NeoVector2Value { x = cells[0].x, y = cells[0].y } };
+            NeoScriptExecutor.Execute(client, placement, scope, ctx);
+            Assert.IsNotNull(lifecycle.ExistingInstance);
+            Assert.AreEqual(OtherTileClassId, grid.ResolveTile(layer, cells[0])!.Tile.classId);
+
+            // Outside a range, TrySet needs a new physical placement.
+            grid.Lifecycle = null;
+            var empty = new Vector2Int(101, 120);
+            scope["cells"] = new object[] { new NeoVector2Value { x = empty.x, y = empty.y } };
+            NeoScriptExecutor.Execute(client, placement, scope, ctx);
+            Assert.AreEqual(OtherTileClassId, grid.ResolveTile(layer, empty)!.Tile.classId);
         }
 
         [Test]

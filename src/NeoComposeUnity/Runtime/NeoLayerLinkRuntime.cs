@@ -30,8 +30,10 @@ namespace NeoCompose.Runtime
         public static implicit operator NeoPlacementEntry(NeoGeneratedClassValue view) =>
             new(view.Client, view, null);
 
-        internal static NeoPlacementEntry FromScript(object? argument, bool tile, NSGetterEvaluator.Context ctx)
+        internal static NeoPlacementEntry FromScript(object? argument, bool tile, NSGetterEvaluator.Context ctx, CallFunctionPointer? site = null)
         {
+            if (tile && argument is NeoScriptObject fresh && IsTemporaryTile(fresh, ctx, site))
+                return new NeoPlacementEntry(ctx.client, null, null, fresh);
             if (!tile && argument is NeoScriptObject local && CanPlaceLocal(local, ctx))
                 return new NeoPlacementEntry(ctx.client, null, null, local);
             if (!tile && argument is not (NeoGeneratedClassValue or NeoScriptObject)
@@ -42,8 +44,27 @@ namespace NeoCompose.Runtime
                 && !ctx.client.TryGetGeneratedClassValue(NeoGeneratedTypesSupport.UnplacedClassMemberId(classId),
                     row.id, reference.ownership, out _))
                 return new NeoPlacementEntry(ctx.client, null, row);
+            // Building a generated view can detach it from its script local.
+            // Register the local before the placement moves its Session row.
+            if (tile && argument is NeoScriptObject held)
+            {
+                string id = NSGetterEvaluator.AttachDetached(held, ctx);
+                NSGetterEvaluator.RememberAttachedObject(held, id, ctx);
+            }
             return NeoLayerLinkRuntime.View(argument, ctx);
         }
+
+        // Only a direct constructor argument is disposable. A variable, even
+        // a private local, can still be read after the call and must follow
+        // the placed tile's identity. Keep custom construction on that path too.
+        private static bool IsTemporaryTile(NeoScriptObject fresh, NSGetterEvaluator.Context ctx, CallFunctionPointer? site) =>
+            site is { args.Length: 2 }
+                && site.args[1] is FunctionPointer { function: ClassConstructorFunction { info.fields.Length: 0 } }
+                && fresh.client == ctx.client && fresh.IsPrivateTo(ctx.allocationTracker)
+                && fresh.owner == null && fresh.constructor == null && fresh.constructorArgs == null && fresh.flatClone == null
+                && !fresh.plan.hasInitializers && fresh.plan.runtimePlan.stored.Count == 1
+                && fresh.plan.slots is { Length: 1 } && fresh.plan.slots[0] is { schemaKey: "Cell", member: Vector2IntMember }
+                && fresh.NextActiveSlot(0) == fresh.SlotCount;
 
         private static bool CanPlaceLocal(NeoScriptObject local, NSGetterEvaluator.Context ctx) =>
             local.client == ctx.client && local.owner is null && local.constructorArgs is null
@@ -102,7 +123,7 @@ namespace NeoCompose.Runtime
             }
             ctx.client.CommitScriptWritesForGrid();
             NeoGeneratedClassValue link = View(receiver, ctx);
-            var entry = NeoPlacementEntry.FromScript(args[1], memberId == TrySetId, ctx);
+            var entry = NeoPlacementEntry.FromScript(args[1], memberId == TrySetId, ctx, site);
             NeoPlacementOutcome placed = ctx.client.TryPlaceLayerEntry(link, cell, entry, memberId == TrySetId, aliasContext: ctx);
             result = ConstructResult(placed, ctx, caller, site);
             return true;

@@ -176,26 +176,43 @@ namespace NeoCompose.Runtime
             return target;
         }
 
+        // A newly constructed tile may own a physical Cell row even when the
+        // caller supplied no fields. Only discard that vector together with
+        // its sole parent. Shared rows and other effects require validation.
+        private bool ConsumesTemporaryTile(NeoWritePlan plan, string? tile)
+        {
+            const NeoValueOwnership session = NeoValueOwnership.Session;
+            bool Removed(string id) => plan.Rows.TryGetValue((session, id), out var removed)
+                && removed == null && !HasGridInput(id) && !IsSharedValue(id);
+
+            if (tile == null || !Removed(tile) || !TryGetWritableValue(session, tile, out ObjectMemberValue? root))
+                return false;
+            if (root.StoredFieldId("Cell", expand: false) is not { } cell)
+                return plan.Rows.Count == 2;
+            return plan.Rows.Count == 3 && Removed(cell) && TryGetWritableValue(session, cell, out Vector2MemberValue? _);
+        }
+
         // A class change on one indexed cell preserves the placement graph. Use the
         // same validated delta as ConvertAll when there is a single, current route.
         private void PreparePointRecolor(NeoWritePlan plan, NeoValueOwnership ownership, NeoTileRange range,
             UnityEngine.Vector2Int cell, string targetClassId, string? consumed = null)
         {
             string id = range.Row.id;
-            // A constructed TrySet can also consume the temporary Session tile.
-            // Other writes, including shadowed cells, need the full placement check.
-            if (plan.Rows.Count != 1 && (plan.Rows.Count != 2 || consumed == null ||
-                !plan.Rows.TryGetValue((NeoValueOwnership.Session, consumed), out var removed) ||
-                removed != null || HasGridInput(consumed) || IsSharedValue(consumed)))
+            if (plan.Rows.Count != 1 && !ConsumesTemporaryTile(plan, consumed))
                 return;
             if (ReadersOf(id) is not { Next: null, Layers: 1 } input ||
                 input.Grid.Primitive.CachedPlacementGraph?.Nodes.GetValueOrDefault(range.Anchor.SourceTileLayerLinkId)?.Link
                     is not { IsTileLink: true } link ||
                 input.Grid.TileRanges(link.LayerId) is not { UniqueRows: true } index ||
                 !ReferenceEquals(index.ById.GetValueOrDefault(id), range) ||
-                range.TypeAt(cell) is not { Length: > 0 } prior || prior == targetClassId ||
+                !range.Contains(cell) ||
                 !plan.Rows.TryGetValue((ownership, id), out var staged) ||
                 staged is not ObjectMemberValue { tileState: not null } next)
+                return;
+            string prior = range.TypeAt(cell);
+            // A new placement stamp can change the winner of a contested cell.
+            // Refilling a hole there also needs the full overlap check.
+            if ((prior.Length == 0 || prior == targetClassId) && index.Contested(cell))
                 return;
             string gridId = input.Grid.Primitive.GridValueId;
             if (ResolveValueRow(gridId) is not ObjectMemberValue grid ||
@@ -205,10 +222,12 @@ namespace NeoCompose.Runtime
             plan.Recolor = new NeoTileRecolor(gridId, link.LayerId)
             {
                 Version = plan.Version,
-                ConsumedTile = plan.Rows.Count == 2 ? consumed : null,
-                Cells = { cell },
+                ConsumedRows = plan.Rows.Count - 1,
+                MembershipChanged = prior.Length == 0,
                 Rows = { { id, next } },
             };
+            if (prior != targetClassId)
+                plan.Recolor.Cells.Add(cell);
         }
 
         private bool StageTileConversion(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, string targetClassId, bool single = false)
