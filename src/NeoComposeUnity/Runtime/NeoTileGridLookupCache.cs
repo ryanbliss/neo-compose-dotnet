@@ -366,7 +366,8 @@ namespace NeoCompose.Runtime
                     // The recolor delta already includes those exact positions.
                     convertedTileCells.Remove(edit.LayerId);
                 }
-                publishedRecolor = edit;
+                // A same-class placement updates the stamp without a visual change.
+                publishedRecolor = edit.Cells.Count == 0 ? null : edit;
                 return;
             }
             if (plan.Recolor == null && plan.ValidatedTileConversions is { Count: not 0 } conversions)

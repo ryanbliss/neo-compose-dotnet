@@ -16,12 +16,17 @@ namespace NeoCompose.Tests
 {
     public partial class NeoTileGridRendererTests
     {
-        [Test]
-        public void ScriptTrySetReplacesARangeCellWithoutRebuildingTheGrid()
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ScriptTrySetReplacesARangeCell(bool defaultCell, bool shared)
         {
             var data = BuildClassBackedTileGridProjectData();
             AddPlacementResultSchema(data);
             data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            if (defaultCell)
+                ((Vector2IntMember)data.members["tile-instance-cell-member"]).defaultValue =
+                    new Vector2MemberValueBase { value = new NeoVector2Value() };
             var row = (ObjectMemberValue)data.values["class-backed-placement"];
             row.tileSize = new[] { 64, 64 };
             row.classId = OtherTileClassId;
@@ -34,12 +39,30 @@ namespace NeoCompose.Tests
                 "background-link", NeoValueOwnership.Save), false);
             var cell = new Vector2Int(11, 12);
             var entry = new TestTile(client, NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>()), false);
+            var original = (ObjectMemberValue)client.ResolveValueRow(entry.valueId!)!;
+            string? vector = original.StoredFieldId("Cell", expand: false);
+            if (shared)
+            {
+                Assert.NotNull(vector);
+                client.SetWritableValue(NeoValueOwnership.Session, new ObjectMemberValue
+                {
+                    id = "second-parent",
+                    classId = TileClassId,
+                    value = new Dictionary<string, string> { { "Cell", vector! } },
+                });
+            }
             var changes = new List<Vector2Int>();
             using var sub = grid.OnChanged(args => changes.AddRange(args.TileLayers.Single().ChangedCells));
             Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySetId, link, new object?[] { cell, entry }, ctx, out _));
             Assert.AreEqual(NeoTileRange.CellId("background-link", cell), entry.valueId);
             CollectionAssert.AreEqual(new[] { cell }, changes);
-            Assert.AreSame(index, grid.LookupCache.TileRanges(BackgroundLayerClassId));
+            if (shared)
+            {
+                Assert.IsInstanceOf<Vector2MemberValue>(client.ResolveValueRow(vector!));
+                Assert.AreNotSame(index, grid.LookupCache.TileRanges(BackgroundLayerClassId));
+            }
+            else
+                Assert.AreSame(index, grid.LookupCache.TileRanges(BackgroundLayerClassId));
         }
 
         [Test]

@@ -1016,7 +1016,8 @@ namespace NeoCompose.Runtime
         internal readonly List<Vector2Int> Cells = new();
         internal readonly Dictionary<string, ObjectMemberValue> Rows = new();
         internal int Version, StandaloneCount;
-        internal string? ConsumedTile;
+        internal int ConsumedRows;
+        internal bool MembershipChanged;
         internal NeoTileRecolor(string grid, string layer)
         {
             GridId = grid;
@@ -1024,7 +1025,7 @@ namespace NeoCompose.Runtime
         }
         internal bool IsCurrent(NeoWritePlan plan)
         {
-            if (plan.Version != Version || plan.Bindings.Count != 0 || plan.Rows.Count != Rows.Count + StandaloneCount + (ConsumedTile == null ? 0 : 1))
+            if (plan.Version != Version || plan.Bindings.Count != 0 || plan.Rows.Count != Rows.Count + StandaloneCount + ConsumedRows)
                 return false;
             foreach (var pair in Rows)
                 if (!ReferenceEquals(plan.Resolve(pair.Key), pair.Value))
@@ -1036,6 +1037,8 @@ namespace NeoCompose.Runtime
             foreach (var pair in Rows)
                 if (!index.ById.ContainsKey(pair.Key))
                     return false;
+            if (MembershipChanged)
+                index.Ordered = null;
             foreach (var pair in Rows)
             {
                 var range = index.ById[pair.Key];
