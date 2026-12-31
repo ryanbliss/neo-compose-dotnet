@@ -69,6 +69,19 @@ await renderer.RenderAsync(content, new NeoTileGridRenderOptions
 });
 ```
 
+Keep the same options instance to change the time budget on Unity's main
+thread during a render. The renderer picks up the new budget when it resumes
+after a frame yield, even in the middle of a tile layer. For example, a
+transition can start with a 1 ms budget and raise it once the screen is black.
+
+```csharp
+var options = new NeoTileGridRenderOptions { MaxMillisecondsPerFrame = 1 };
+var rendering = renderer.RenderAsync(content, options);
+await FadeToBlackAsync(); // Your transition, resumed on the main thread.
+options.MaxMillisecondsPerFrame = 8;
+await rendering;
+```
+
 A snapshot or one object spawn can exceed the time budget because it is an
 indivisible operation. Positive infinity disables the time limit. No claim of
 absolute optimality follows from these measurements: reading JSON requires work

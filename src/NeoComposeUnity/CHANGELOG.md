@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.6] - 2026-12-30
+
+- Change `MaxMillisecondsPerFrame` on the options passed to `NeoTileGridRenderer.RenderAsync` from the main thread. The new budget takes effect when rendering resumes after a frame yield, including within a tile layer.
+
 ## [0.116.5] - 2026-12-30
 
 - NeoScript reads and writes now follow the original collection when an index, key or method argument edits it, replaces its field or moves its owner into Save.
