@@ -4683,12 +4683,15 @@ namespace NeoCompose.Runtime
                 }
                 return sourceValueId;
             }
-            return CloneValueGraphToOwnership(
-                plan,
-                targetOwnership,
-                sourceValueId,
-                new Dictionary<string, string>(),
-                sourceMember);
+            var copies = new Dictionary<string, string>();
+            string copy = CloneValueGraphToOwnership(plan, targetOwnership, sourceValueId, copies, sourceMember);
+            // Only a removed entry has changed owners. A copy whose original
+            // is still owned must leave its locals pointing at the original.
+            if (sourceOwnership == PersistedOwnership && targetOwnership == NeoValueOwnership.Session
+                && plan.HeldBy is { HasReleases: true } releasingBatch
+                && releasingBatch.TryGetEntryParent(sourceOwnership, sourceValueId, out var parent) && parent is null)
+                movedValueIds = new HashSet<string>(copies.Keys, System.StringComparer.Ordinal);
+            return copy;
         }
 
         /// <summary>

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.116.5] - 2026-12-30
+
+- NeoScript reads and writes now follow the original collection when an index, key or method argument edits it, replaces its field or moves its owner into Save.
+- After removing an item from a saved list and transferring it to another list, edits through existing locals reach the transferred item and its children. This also works when the destination is in Session.
+
 ## [0.116.4] - 2026-12-30
 
 - Opening a new world area now reuses ownership and parent indexes from loaded areas and shares temporary storage across constructor calls. Areas still load on demand.

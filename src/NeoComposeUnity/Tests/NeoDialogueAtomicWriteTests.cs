@@ -946,6 +946,300 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { "bloom" }, (object?[])Run(reload, NamesTypeJson, read)!);
         }
 
+        private static string ScriptCall(ProjectData data, string id, string resultType, string result, params string[] body)
+        {
+            var action = JsonConvert.DeserializeObject<FunctionWithReturnType>(
+                "{'compilerRevision':" + FunctionWithReturnType.CurrentCompilerRevision + ",'typeInfo':" + resultType
+                + ",'instructions':[" + string.Join(",", body) + ",{'type':'return','pointer':" + result + "}]}")!;
+            action.parameters = new[]
+            {
+                new Variable { id = "__this__", typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null, required = true } },
+                new Variable { id = "__root__", typeInfo = new ClassTypeInfo { type = MemberKind.Class, classId = "root-class", required = true } },
+            };
+            data.members[id] = new NSFunctionMember
+            {
+                id = id,
+                name = id,
+                projectId = data.project.id,
+                kind = MemberKind.NSFunction,
+                returnTypeInfo = action.typeInfo,
+                argumentTypes = Array.Empty<FunctionArgumentTypeInfo>(),
+                Dispatch = NeoFunctionDispatchKind.Synchronous,
+                Modifier = NeoMemberModifierKind.Static,
+                action = action,
+                code = "compiled test function",
+            };
+            data.classes["save"].schema![id] = id;
+            return CallStatic(id);
+        }
+
+        [Test]
+        public void ComputedIndexCanWriteTheEntryItJustAdded()
+        {
+            var data = Schema(false);
+            string items = Field("save", "Items");
+            string grow = ScriptCall(data, "grow", NumberTypeJson, Number(0),
+                Call(items, ItemsTypeJson, "save", "Add", New("first")));
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Run(client, NullTypeJson,
+                Assign(Index(Index(items, grow), Text("Name")), StringTypeJson, "save", Text("edited")));
+            CollectionAssert.AreEqual(new[] { "edited" }, StoredItemNames(client, "items"));
+        }
+
+        [Test]
+        public void ComputedKeyReadsTheOriginalDictionaryAfterReplacement()
+        {
+            var data = Schema(false);
+            string map = Field("save", "ByKey");
+            string replace = ScriptCall(data, "replace", StringTypeJson, Text("k"),
+                Assign(map, ByKeyTypeJson, "save", "{'type':'dictLiteral','typeInfo':" + ByKeyTypeJson + ",'entries':[]}"));
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Run(client, NullTypeJson, Call(map, ByKeyTypeJson, "save", "Add", Text("k"), Text("first")));
+            var result = Run(client, NamesTypeJson, Return(StringTypeJson, Index(map, replace)));
+            CollectionAssert.AreEqual(new[] { "first" }, (object?[])result!);
+            Assert.AreEqual(0, client.save.Get<NeoMemberDictionaryWritable>("ByKey").Count);
+        }
+
+        [Test]
+        public void InsertFollowsTheListWhenItsArgumentSwapsFields()
+        {
+            var data = Schema(false);
+            string items = Field("save", "Items");
+            string others = Field("save", "Others");
+            string swap = ScriptCall(data, "swap", NumberTypeJson, Number(0),
+                Declare("old", ItemsTypeJson, items),
+                Assign(items, ItemsTypeJson, "save", others),
+                Assign(others, ItemsTypeJson, "save", Var("old")));
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Run(client, NullTypeJson, Call(items, ItemsTypeJson, "save", "Add", New("original")));
+            Run(client, NullTypeJson, Call(items, ItemsTypeJson, "save", "Insert", swap, New("inserted")));
+            CollectionAssert.IsEmpty(StoredItemNames(client, "items"));
+            CollectionAssert.AreEqual(new[] { "inserted", "original" }, StoredItemNames(client, "others"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ComputedIndexReadsTheOriginalListAfterTheCall(bool remove)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(Schema(false));
+            Run(client, NullTypeJson, Call(Names, NamesTypeJson, "save", "Add", Text("one")));
+            int calls = 0;
+            client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+            {
+                ["count-names"] = (native, _, _, _) =>
+                {
+                    calls++;
+                    var names = native.save.Get<NeoMemberListWritable>("Names");
+                    if (remove)
+                    {
+                        names.RemoveAt(0);
+                        return 0;
+                    }
+                    names.AddSerialized(NeoValueWritePayload.FromValue("two"));
+                    return 2;
+                },
+            });
+
+            var result = Run(client, NamesTypeJson, Return(StringTypeJson, Index(Names, CallStatic("count-names"))));
+            CollectionAssert.AreEqual(new[] { remove ? "one" : "two" }, (object?[])result!);
+            Assert.AreEqual(1, calls);
+        }
+
+        [Test]
+        public void HeldChildFollowsReleasedSaveEntryToSession()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(Schema(false));
+            string items = Field("save", "Items");
+            string sessionItems = Field("session", "Items");
+            Run(client, NullTypeJson, Call(items, ItemsTypeJson, "save", "Add", New("petal")));
+            Run(client, NullTypeJson,
+                Declare("held", ItemTypeJson, Index(items, Number(0))),
+                Declare("tags", NamesTypeJson, Index(Var("held"), Text("Tags"))),
+                Call(items, ItemsTypeJson, "save", "RemoveAt", Number(0)),
+                Call(sessionItems, ItemsTypeJson, "session", "Add", Var("held")),
+                Call(Var("tags"), NamesTypeJson, "runtime", "Add", Text("changed")));
+            string tags = Index(Index(sessionItems, Number(0)), Text("Tags"));
+            var result = Run(client, NamesTypeJson, Return(StringTypeJson, Index(tags, Number(0))));
+            CollectionAssert.AreEqual(new[] { "changed" }, (object?[])result!);
+        }
+
+        [Test]
+        public void PendingAppendEvaluatesItsIndexOnlyOnce()
+        {
+            var data = Schema(false);
+            string lists = Index(Field("save", "Nests"), Text("a"));
+            string key = ScriptCall(data, "index", NumberTypeJson, Number(0),
+                Call(Names, NamesTypeJson, "save", "Add", Text("called")));
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Run(client, NullTypeJson,
+                Call(Index(lists, Number(0)), NamesTypeJson, "save", "Add", Text("first")),
+                Call(Index(lists, key), NamesTypeJson, "save", "Add", Text("second")));
+            CollectionAssert.AreEqual(new[] { "zero", "called" }, StoredNames(client));
+            CollectionAssert.AreEqual(new[] { "first", "second" }, StoredList(client, "nests-a-0"));
+        }
+
+        [Test]
+        public void ComputedIndexKeepsNestedAppendsPending()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(Schema(false));
+            var commits = CountCommits(client, "nests-a-0");
+            string lists = Index(Field("save", "Nests"), Text("a"));
+            string last = Index(lists, Plus(Count(lists), Number(-1)));
+            string append = Call(last, NamesTypeJson, "save", "Add", Text("a"));
+            Run(client, NullTypeJson, Enumerable.Repeat(append, 32).ToArray());
+            Assert.AreEqual(32, StoredList(client, "nests-a-0").Count());
+            Assert.AreEqual(1, commits());
+        }
+
+        private static string NativeKeyCall(ProjectData data)
+        {
+            var next = NativeFunction("next", "Next", NeoFunctionDispatchKind.Synchronous);
+            next.returnTypeInfo = JsonConvert.DeserializeObject<TypeInfo>(StringTypeJson)!;
+            data.members[next.id] = next;
+            data.classes["save"].schema!["Next"] = next.id;
+            return CallStatic(next.id);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ComputedKeyCanWriteTheClassItJustAdded(bool native)
+        {
+            var data = PartitionAdoptionSchema();
+            string map = Field("save", "ByKey");
+            string key = native ? NativeKeyCall(data) : ScriptCall(data, "add", StringTypeJson, Text("k"),
+                Call(map, ItemMapTypeJson, "save", "Add", Text("k"), New("first")));
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            if (native)
+            {
+                string id = SeedPartitionedItem(client);
+                client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+                {
+                    ["next"] = (n, _, _, _) =>
+                    {
+                        n.save.Get<NeoMemberDictionaryWritable>("ByKey").SetSerialized("k", NeoValueWritePayload.FromValueReference(id));
+                        return "k";
+                    },
+                });
+            }
+            string name = Index(Index(map, key), Text("Name"));
+            Run(client, NullTypeJson, Assign(name, StringTypeJson, "save", Text("edited")));
+            string read = Index(Index(map, Text("k")), Text("Name"));
+            CollectionAssert.AreEqual(new[] { "edited" }, (object?[])Run(client, NamesTypeJson, Return(StringTypeJson, read))!);
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ComputedKeySeesDictionaryEdits(bool native, bool remove)
+        {
+            var data = Schema(false);
+            string map = Field("save", "ByKey");
+            string key = native ? NativeKeyCall(data) : ScriptCall(data, "edit", StringTypeJson, Text("k"), remove
+                    ? Call(map, ByKeyTypeJson, "save", "Remove", Text("k"))
+                    : Call(map, ByKeyTypeJson, "save", "Add", Text("k"), Text("value")));
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            if (remove)
+                Run(client, NullTypeJson, Call(map, ByKeyTypeJson, "save", "Add", Text("k"), Text("old")));
+            if (native)
+                client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+                {
+                    ["next"] = (n, _, _, _) =>
+                    {
+                        var dict = n.save.Get<NeoMemberDictionaryWritable>("ByKey");
+                        if (remove)
+                            dict.Remove("k");
+                        else
+                            dict.SetSerialized("k", NeoValueWritePayload.FromValue("value"));
+                        return "k";
+                    },
+                });
+            object? Read() => Run(client, NamesTypeJson, Return(StringTypeJson, Index(map, key)));
+            if (remove)
+                StringAssert.Contains("not present", Assert.Throws<NeoScriptException>(() => Read())!.Message);
+            else
+                CollectionAssert.AreEqual(new[] { "value" }, (object?[])Read()!);
+        }
+
+        [TestCase("direct", false, false)]
+        [TestCase("direct", true, false)]
+        [TestCase("literal", false, false)]
+        [TestCase("literal", true, false)]
+        [TestCase("local", false, false)]
+        [TestCase("local", true, false)]
+        [TestCase("dictionary", false, false)]
+        [TestCase("dictionary", true, false)]
+        [TestCase("literal", false, true)]
+        [TestCase("literal", true, true)]
+        [TestCase("local", false, true)]
+        [TestCase("local", true, true)]
+        [TestCase("dictionary", false, true)]
+        [TestCase("dictionary", true, true)]
+        public void RemovedEntryFollowsCollectionTransfer(string shape, bool session, bool declared)
+        {
+            var data = Schema(false);
+            if (shape == "dictionary")
+                data.members["children-member"] = new DictionaryMember
+                {
+                    id = "children-member",
+                    name = "Children",
+                    kind = MemberKind.Dictionary,
+                    entryMemberId = "entry",
+                    KeyKind = NeoDictionaryKeyKind.String,
+                    Requirement = NeoMemberRequirementKind.Required,
+                };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            string items = Field("save", "Items");
+            string store = session ? "session" : "save";
+            string destination = Field(store, session ? "Items" : "Others");
+            string empty = "{'type':'dictLiteral','typeInfo':" + ItemMapTypeJson + ",'entries':[]}";
+            string petal = New("petal", shape == "dictionary" ? empty : null);
+            Run(client, NullTypeJson, Call(items, ItemsTypeJson, "save", "Add", petal));
+            string placed = Index(destination, Number(0));
+            string held = Var("held");
+            var transfer = new List<string>
+            {
+                Declare("held", ItemTypeJson, Index(items, Number(0))),
+                Call(items, ItemsTypeJson, "save", "RemoveAt", Number(0)),
+            };
+            bool nested = shape != "direct";
+            if (nested)
+            {
+                string children = ListLiteral(ItemsTypeJson, held);
+                if (shape == "local")
+                {
+                    transfer.Add(Declare("kids", ItemsTypeJson, ListLiteral(ItemsTypeJson)));
+                    transfer.Add(Call(Var("kids"), ItemsTypeJson, "runtime", "Add", held));
+                    children = Var("kids");
+                }
+                if (shape == "dictionary")
+                    children = "{'type':'dictLiteral','typeInfo':" + ItemMapTypeJson + ",'entries':[{'key':" + Text("k") + ",'value':" + held + "}]}";
+                string drop = New("drop", children);
+                if (declared)
+                {
+                    // The compiler emits a separate assignment after the constructor.
+                    string instance = New("drop", shape == "dictionary" ? empty : null, declared: true);
+                    string type = shape == "dictionary" ? ItemMapTypeJson : ItemsTypeJson;
+                    drop = "{'type':'objectInitializer','receiver':{'id':'self','typeInfo':" + ItemTypeJson
+                        + ",'pointer':" + instance + "},'assignments':["
+                        + Assign(Index(Var("self"), Text("Children")), type, "session", children) + "]}";
+                }
+                transfer.Add(Declare("drop", ItemTypeJson, drop));
+                placed = Index(Index(placed, Text("Children")), shape == "dictionary" ? Text("k") : Number(0));
+            }
+            transfer.Add(Call(destination, ItemsTypeJson, store, "Add", nested ? Var("drop") : held));
+            transfer.Add(Assign(Index(held, Text("Name")), StringTypeJson, "runtime", Text("bloom")));
+            Run(client, NullTypeJson, transfer.ToArray());
+
+            CollectionAssert.IsEmpty(StoredItemNames(client, "items"));
+            string read = Return(StringTypeJson, Index(placed, Text("Name")));
+            CollectionAssert.AreEqual(new[] { "bloom" }, (object?[])Run(client, NamesTypeJson, read)!);
+            if (session)
+                return;
+            using var reload = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: client.SerializeSaveData());
+            CollectionAssert.AreEqual(new[] { "bloom" }, (object?[])Run(reload, NamesTypeJson, read)!);
+        }
+
         [Test]
         public void MovingSessionEntriesIntoSaveStaysPending()
         {
@@ -984,7 +1278,7 @@ namespace NeoCompose.Tests
             // Save.Names.Add("a"); var seen = CountNames(); Save.Names.Add("b"); return [seen];
             object? result = Run(client, ListTypeJson(NumberTypeJson),
                 Call(Names, NamesTypeJson, "save", "Add", Text("a")),
-                Declare("seen", NumberTypeJson, CallNative("count-names")),
+                Declare("seen", NumberTypeJson, CallStatic("count-names")),
                 Call(Names, NamesTypeJson, "save", "Add", Text("b")),
                 Return(NumberTypeJson, Var("seen")));
 
@@ -1012,7 +1306,7 @@ namespace NeoCompose.Tests
             // Save.Names.Add("a"); await DeferredCount(); Save.Names.Add("b"); Save.Names.Add("c");
             NeoScriptExecutionResult execution = Start(client, NeoScriptExecutionOptions.ForDirectFunction(client),
                 Call(Names, NamesTypeJson, "save", "Add", Text("a")),
-                Declare("awaited", NumberTypeJson, CallNative("deferred-count")),
+                Declare("awaited", NumberTypeJson, CallStatic("deferred-count")),
                 Call(Names, NamesTypeJson, "save", "Add", Text("b")),
                 Call(Names, NamesTypeJson, "save", "Add", Text("c")));
             Assert.IsTrue(execution.IsPaused);
@@ -1061,7 +1355,7 @@ namespace NeoCompose.Tests
             try
             {
                 var result = Start(client, NeoScriptExecutionOptions.ForDirectFunction(client),
-                    Call(Field("save", "Groups"), GroupsTypeJson, "save", "Add", CallNative(key.id), CallNative(load.id)));
+                    Call(Field("save", "Groups"), GroupsTypeJson, "save", "Add", CallStatic(key.id), CallStatic(load.id)));
                 Assert.IsTrue(result.IsPaused);
                 Assert.AreEqual(1, keyCalls);
                 Assert.AreEqual(1, argumentCalls);
@@ -1383,7 +1677,7 @@ namespace NeoCompose.Tests
             Run(client, NullTypeJson,
                 Call(Names, NamesTypeJson, "save", "Add", Text("a")),
                 Assign(Index(Field("save", "Part"), Text("Name")), StringTypeJson, "save", Text("renamed")),
-                Declare("seen", NumberTypeJson, CallNative("count-names")),
+                Declare("seen", NumberTypeJson, CallStatic("count-names")),
                 Call(Names, NamesTypeJson, "save", "Add", Text("b")));
 
             CollectionAssert.AreEqual(new[] { 4, 4 }, counts, "A handler runs once the execution exits, never inside a C# write it called.");
@@ -1411,7 +1705,7 @@ namespace NeoCompose.Tests
             // Save.Names.Add("a"); return [CountNames()];
             object? result = Run(client, ListTypeJson(NumberTypeJson),
                 Call(Names, NamesTypeJson, "save", "Add", Text("a")),
-                Return(NumberTypeJson, CallNative("count-names")));
+                Return(NumberTypeJson, CallStatic("count-names")));
 
             CollectionAssert.AreEqual(new object?[] { 2d }, (object?[])result!);
         }
@@ -1431,7 +1725,7 @@ namespace NeoCompose.Tests
             // Save.Names.Add("a"); try { await DeferredCount(); } catch (e) { Save.Names.Add("b"); Save.Names.Add("c"); }
             NeoScriptExecutionResult execution = Start(client, NeoScriptExecutionOptions.ForDirectFunction(client),
                 Call(Names, NamesTypeJson, "save", "Add", Text("a")),
-                "{'type':'try','instructions':[" + Declare("awaited", NumberTypeJson, CallNative("deferred-count")) + "],"
+                "{'type':'try','instructions':[" + Declare("awaited", NumberTypeJson, CallStatic("deferred-count")) + "],"
                     + "'catches':[{'binding':{'id':'e','typeInfo':" + StringTypeJson + ",'readonly':true},'instructions':["
                     + Call(Names, NamesTypeJson, "save", "Add", Text("b")) + ","
                     + Call(Names, NamesTypeJson, "save", "Add", Text("c")) + "]}]}");
@@ -1452,6 +1746,7 @@ namespace NeoCompose.Tests
         private const string ItemTypeJson = "{'type':7,'required':true,'classId':'item'}";
         private const string NamesTypeJson = "{'type':6,'required':true,'entryTypeInfo':" + StringTypeJson + "}";
         private const string ItemsTypeJson = "{'type':6,'required':true,'entryTypeInfo':" + ItemTypeJson + "}";
+        private const string ItemMapTypeJson = "{'type':5,'required':true,'entryTypeInfo':" + ItemTypeJson + "}";
         private const string ByKeyTypeJson = "{'type':5,'required':true,'entryTypeInfo':" + StringTypeJson + "}";
         private const string GroupsTypeJson = "{'type':5,'required':true,'entryTypeInfo':" + NamesTypeJson + "}";
         private static readonly string Names = Field("save", "Names");
@@ -1476,15 +1771,16 @@ namespace NeoCompose.Tests
         private static string Contains(string collection, string value) =>
             "{'type':'function','function':{'type':'contains','info':{'collectionPointer':" + collection + ",'valuePointer':" + value + "}}}";
 
-        private static string CallNative(string id) =>
+        private static string CallStatic(string id) =>
             "{'type':'callFunction','memberId':'" + id + "','receiver':{'kind':'static','memberId':'" + id + "'},'args':[],'callSiteId':'" + id + "-site'}";
 
-        private static string New(string name) =>
-            "{'type':'function','function':{'type':'classConstructor','info':{'schemaClassInfo':" + ItemTypeJson
+        private static string New(string name, string? children = null, bool declared = false) =>
+            "{'type':'function','function':{'type':'" + (declared ? "declaredConstructor" : "classConstructor")
+            + "','info':{'args':[],'schemaClassInfo':" + ItemTypeJson
             + ",'fields':[{'schemaKey':'Name','memberId':'name','valuePointer':" + Text(name) + "},"
             + "{'schemaKey':'Tags','memberId':'tags-member','valuePointer':" + ListLiteral(NamesTypeJson) + "},"
             + "{'schemaKey':'Notes','memberId':'notes-member','valuePointer':{'type':'dictLiteral','typeInfo':" + ByKeyTypeJson + ",'entries':[]}},"
-            + "{'schemaKey':'Children','memberId':'children-member','valuePointer':" + ListLiteral(ItemsTypeJson) + "}]}}}";
+            + "{'schemaKey':'Children','memberId':'children-member','valuePointer':" + (children ?? ListLiteral(ItemsTypeJson)) + "}]}}}";
 
         private static string ListLiteral(string type, params string[] entries) =>
             "{'type':'listLiteral','typeInfo':" + type + ",'entries':[" + string.Join(",", entries) + "]}";
