@@ -4,6 +4,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
@@ -44,7 +45,7 @@ namespace NeoCompose.Runtime
         {
             private readonly TypeBinding binding;
             private readonly Family family;
-            private readonly int position;
+            internal readonly int position;
 
             internal ViewKey(TypeBinding binding, Family family, int position)
             {
@@ -73,9 +74,9 @@ namespace NeoCompose.Runtime
         }
 
         private static readonly object Gate = new object();
-        private static readonly Dictionary<ViewKey, Interned> ByKey = new Dictionary<ViewKey, Interned>();
-        private static readonly Dictionary<string, (Member Member, TypeBinding Binding, Family Family)> ById =
-            new Dictionary<string, (Member Member, TypeBinding Binding, Family Family)>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<ViewKey, Interned> ByKey = new();
+        private static readonly ConcurrentDictionary<string, (Member Member, TypeBinding Binding, Family Family)> ById =
+            new(StringComparer.Ordinal);
         private static readonly Dictionary<string, string> StableIds = new Dictionary<string, string>(StringComparer.Ordinal);
         private static int nextId;
 
@@ -88,8 +89,7 @@ namespace NeoCompose.Runtime
                 return ComparerSlotMember;
             if (!IsViewId(id))
                 return null;
-            lock (Gate)
-                return ById.TryGetValue(id, out (Member Member, TypeBinding Binding, Family Family) view) ? view.Member : null;
+            return ById.TryGetValue(id, out var view) ? view.Member : null;
         }
 
         /// <summary>The binding a view id stands for, or null.</summary>
@@ -97,8 +97,7 @@ namespace NeoCompose.Runtime
         {
             if (!IsViewId(id))
                 return null;
-            lock (Gate)
-                return ById.TryGetValue(id, out (Member Member, TypeBinding Binding, Family Family) view) ? view.Binding : null;
+            return ById.TryGetValue(id, out var view) ? view.Binding : null;
         }
 
         /// <summary>
@@ -126,8 +125,7 @@ namespace NeoCompose.Runtime
         {
             if (!IsViewId(id))
                 return false;
-            lock (Gate)
-                return ById.TryGetValue(id, out (Member Member, TypeBinding Binding, Family Family) view) && view.Family == Family.Payload;
+            return ById.TryGetValue(id, out var view) && view.Family == Family.Payload;
         }
 
         /// <summary>
@@ -136,18 +134,12 @@ namespace NeoCompose.Runtime
         /// reads as a Generic member. Throws for a binding no member
         /// represents (void, an opaque type, a definition).
         /// </summary>
-        internal static Member View(TypeBinding argument) => Get(argument, Family.Declared);
+        internal static Member View(TypeBinding argument) =>
+            TryView(argument, out string invalid) ?? throw new InvalidOperationException(invalid);
 
         /// <summary><see cref="View"/>, or null with <paramref name="invalid"/> when no member represents the binding.</summary>
-        internal static Member? TryView(TypeBinding argument, out string invalid)
-        {
-            lock (Gate)
-            {
-                Interned interned = Intern(new ViewKey(argument, Family.Declared, -1), argument, Family.Declared, null);
-                invalid = interned.Invalid ?? "";
-                return interned.Member;
-            }
-        }
+        internal static Member? TryView(TypeBinding argument, out string invalid) =>
+            Get(argument, Family.Declared, out invalid);
 
         /// <summary>The id of <see cref="View"/>.</summary>
         internal static string Id(TypeBinding argument) => View(argument).id;
@@ -159,23 +151,21 @@ namespace NeoCompose.Runtime
         /// delegates validate by shape. Null with <paramref name="invalid"/>
         /// when the binding has no stored form.
         /// </summary>
-        internal static Member? PayloadView(TypeBinding binding, out string invalid)
-        {
-            lock (Gate)
-            {
-                Interned interned = Intern(new ViewKey(binding, Family.Payload, -1), binding, Family.Payload, null);
-                invalid = interned.Invalid ?? "";
-                return interned.Member;
-            }
-        }
+        internal static Member? PayloadView(TypeBinding binding, out string invalid) =>
+            Get(binding, Family.Payload, out invalid);
 
-        private static Member Get(TypeBinding binding, Family family)
+        private static Member? Get(TypeBinding binding, Family family, out string invalid)
         {
-            lock (Gate)
+            // Replay repeatedly reads the same views. Only a miss needs to
+            // serialize recursive construction and the assignment of new ids.
+            var key = new ViewKey(binding, family, -1);
+            if (!ByKey.TryGetValue(key, out Interned interned))
             {
-                Interned interned = Intern(new ViewKey(binding, family, -1), binding, family, null);
-                return interned.Member ?? throw new InvalidOperationException(interned.Invalid);
+                lock (Gate)
+                    interned = Intern(key, binding, family, null);
             }
+            invalid = interned.Invalid ?? "";
+            return interned.Member;
         }
 
         /// <summary>Interns the view at <paramref name="key"/>, building it on first use; a tuple position copies its element's fields.</summary>
@@ -189,7 +179,7 @@ namespace NeoCompose.Runtime
                 Member member = fields is null ? Fields(binding, family) : Copy(fields);
                 member.id = Prefix + nextId++;
                 member.projectId = "";
-                member.name = NeoTypeNames.Of(binding);
+                member.name = fields is null ? NeoTypeNames.Of(binding) : $"Item{key.position + 1}";
                 member.DeclaredRequirement = RequirementOf(binding, family);
                 ById[member.id] = (member, binding, family);
                 interned = new Interned(member, null);
@@ -310,7 +300,6 @@ namespace NeoCompose.Runtime
                             TypeBinding element = binding.At(index);
                             Member elementFields = Nested(element, family);
                             Member position = Intern(new ViewKey(binding, family, index), element, family, elementFields).Member!;
-                            position.name = $"Item{index + 1}";
                             ids[index] = position.id;
                         }
                         return new TupleMember { kind = MemberKind.Tuple, elementMemberIds = ids };
