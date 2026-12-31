@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.8] - 2026-12-30
+
+- `RenderAsync` can draw plain tile ranges from matching imported sprites without constructing each tile class on first entry. Smart tiles and explicit renderer asset databases keep their existing behavior.
+
 ## [0.116.7] - 2026-12-30
 
 - Loading an area with Save or Session changes uses less temporary memory to order constructors and resolve their parent rows.

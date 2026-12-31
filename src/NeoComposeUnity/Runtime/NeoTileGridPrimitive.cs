@@ -1656,21 +1656,25 @@ namespace NeoCompose.Runtime
             return winners;
         }
 
-        // Keep generated values lazy so the frame budget covers hydration.
-        internal IEnumerable<NeoTileProjection> EnumerateTileProjections(
-            string layerId, out int cellCount, string expectedTileFamilyClassId = "")
+        internal IEnumerable<Vector2Int>? RenderRangeCells(string layerId, out int cellCount)
         {
             if (LookupCache.TileRanges(layerId) is { Exclusive: true, Items.Count: 1 } single)
             {
                 var range = single.Items[0];
                 cellCount = range.State.Count(range.Width, range.Height);
-                return RenderCells(range.Cells());
+                return range.Cells();
             }
-            if (LookupCache.RangeCells(layerId) is { } positions)
-            {
-                cellCount = positions.Count;
+            var positions = LookupCache.RangeCells(layerId);
+            cellCount = positions?.Count ?? 0;
+            return positions;
+        }
+
+        // Keep generated values lazy so the frame budget covers hydration.
+        internal IEnumerable<NeoTileProjection> EnumerateTileProjections(
+            string layerId, out int cellCount, string expectedTileFamilyClassId = "")
+        {
+            if (RenderRangeCells(layerId, out cellCount) is { } positions)
                 return RenderCells(positions);
-            }
             IEnumerable<NeoTileProjection> RenderCells(IEnumerable<Vector2Int> positions)
             {
                 foreach (var p in positions)
