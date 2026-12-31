@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.13] - 2026-12-31
+
+- Speed up animation loading by resolving direct children through the list's ID index. Selecting a later child no longer loads the animation data of earlier siblings.
+
 ## [0.116.12] - 2026-12-31
 
 - Reuse constructor declarations across area loads and look up nested defaults only when needed.

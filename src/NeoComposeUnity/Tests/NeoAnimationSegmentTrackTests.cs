@@ -391,6 +391,40 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void DirectSelectorLeavesEarlierSiblingsUnopened()
+        {
+            ProjectData data = BuildEquipProjectData();
+            data.values["c-children"] = ArrayValue("c-children");
+            data.values["p-children"] = ArrayValue("p-children", "g-value", "c-value");
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            using var target = OpenRig(client);
+            var children = target.BackingNode.Get<NeoMemberList>("Children");
+            var sibling = (NeoMemberClass)children[0];
+            int bound = sibling.BoundChildren.Count;
+
+            using var definition = NeoAnimationCompiler.Compile(target, "Clip");
+            definition.PreparePlayback();
+            definition.ApplyFrame(0, useResolvedState: false);
+
+            Assert.AreEqual("a0", ReadLabel(client, "c-sprite"));
+            Assert.AreEqual(bound, sibling.BoundChildren.Count);
+        }
+
+        [Test]
+        public void SelectorCanReachAGrandchild()
+        {
+            ProjectData data = BuildEquipProjectData();
+            data.values["track-0-child"] = SelectorValue("track-0-child", "g-value", RigClassId);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            using var target = OpenRig(client);
+            using var definition = NeoAnimationCompiler.Compile(target, "Clip");
+            definition.PreparePlayback();
+            definition.ApplyFrame(0, useResolvedState: false);
+
+            Assert.AreEqual("a0", ReadLabel(client, "g-sprite"));
+        }
+
+        [Test]
         public void DelegateSelector_ResolvesAuthoredReferenceToPlacedChildByProvenance()
         {
             ProjectData data = BuildEquipProjectData();
