@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.15] - 2026-12-31
+
+- Reduce temporary memory use when entering areas with many constructed objects and collections.
+
 ## [0.116.14] - 2026-12-31
 
 - Inspect visible tile positions and types with `layer.GetTileCells()`, `layer.GetTileCell(cell)` and `tile.Is<TTile>()`. Scanning a range no longer requires opening each tile value.

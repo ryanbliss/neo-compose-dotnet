@@ -240,7 +240,9 @@ namespace NeoCompose.Runtime
             public void Dispose() => client.departedReads = previous;
         }
 
-        internal bool IsDeparted(string id) => departedNodes.Count != 0 && departedNodes.ContainsKey(id);
+        internal bool HasDepartedRows => departedNodes.Count != 0;
+
+        internal bool IsDeparted(string id) => HasDepartedRows && departedNodes.ContainsKey(id);
 
         /// <summary>A lifecycle hook may not write a row that left the data (P98 §2.4).</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
