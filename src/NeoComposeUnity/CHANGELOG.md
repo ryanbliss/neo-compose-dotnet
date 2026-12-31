@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.4] - 2026-12-30
+
+- Opening a new world area now reuses ownership and parent indexes from loaded areas and shares temporary storage across constructor calls. Areas still load on demand.
+
 ## [0.116.3] - 2026-12-30
 
 - Local saves and user files now replace the previous file only after the new content has been written. Keep keys to a single filename and reserve the `save-` prefix for save files.

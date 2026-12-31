@@ -28,6 +28,15 @@ namespace NeoCompose.Runtime
         /// a save holds without walking the authored graph.
         /// </summary>
         internal readonly Dictionary<string, Member> storedSlots = new(StringComparer.Ordinal);
+
+        // A grid's Children slot can name a row in an unopened partition.
+        // Preserve the original traversal order and the generic slot context.
+        internal List<(string id, Member? member, NeoValueOwnership inherited,
+            MemberValue? parent, Member? parentMember)> missingSlots = new();
+
+        // Unloading frees dictionary slots that later loads reuse before
+        // appending. Parent inference preserves dictionary enumeration order.
+        internal int removedRows;
         internal NeoClassHierarchy? hierarchy;
 
         // Built and dropped under a lock on this instance, because clients of

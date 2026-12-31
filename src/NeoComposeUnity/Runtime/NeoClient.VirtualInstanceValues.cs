@@ -979,15 +979,20 @@ namespace NeoCompose.Runtime
             }
             finally
             {
-                isInitializingVirtualInstanceValues = false;
                 partitionRowsAwaitingReplay = null;
-                spareExpansion = null;
-                replayedEmptyRoots.Clear();
-                ReleaseReplayScratch();
-                spareDefaultGraph = null;
-                spareSavedValueScope = null;
-                replayFrameFamily = null;
+                FinishVirtualReplay();
             }
+        }
+
+        private void FinishVirtualReplay()
+        {
+            isInitializingVirtualInstanceValues = false;
+            spareExpansion = null;
+            replayedEmptyRoots.Clear();
+            ReleaseReplayScratch();
+            spareDefaultGraph = null;
+            spareSavedValueScope = null;
+            replayFrameFamily = null;
         }
 
         // Declarations belong to a load or change batch. Paths are pure
@@ -1591,7 +1596,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         private Dictionary<string, string> BuildParentByValueId(MemberValue[] rows)
         {
-            var parentByValueId = new Dictionary<string, string>(StringComparer.Ordinal);
+            var parentByValueId = new Dictionary<string, string>(rows.Length, StringComparer.Ordinal);
             foreach (var step in BuildParentByValueIdSteps(rows, parentByValueId))
             {
             }
@@ -1800,8 +1805,18 @@ namespace NeoCompose.Runtime
 
         private void InitializeVirtualInstanceValuesForLoadedRows(IEnumerable<MemberValue> loadedRows)
         {
-            foreach (var step in ReplayPartitionRoots(loadedRows, failClosed: true))
+            bool outermost = !isInitializingVirtualInstanceValues;
+            isInitializingVirtualInstanceValues = true;
+            try
             {
+                foreach (var step in ReplayPartitionRoots(loadedRows, failClosed: true))
+                {
+                }
+            }
+            finally
+            {
+                if (outermost)
+                    FinishVirtualReplay();
             }
         }
 
