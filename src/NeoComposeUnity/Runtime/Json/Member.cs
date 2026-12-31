@@ -333,10 +333,20 @@ namespace NeoCompose.Runtime.Json
             return value is not null || !string.IsNullOrEmpty(extendsMemberId);
         }
 
-        public bool ShouldSerializedefaultValue() =>
+        /// <summary>Whether this record states a default instead of reading its base's.</summary>
+        internal bool DeclaresDefaultValue =>
             DeclaresWireField("defaultValue")
             && TryReadOriginalChainResolvedField("defaultValue", out object? declarationDefault)
             && declarationDefault is not null;
+
+        internal void ClearInheritedDefault()
+        {
+            ChainDefault = null;
+            RecordMaterializedChainResolvedField("defaultValue", null);
+            resolvedShape?.SetChainResolvedValue("defaultValue", null);
+        }
+
+        public bool ShouldSerializedefaultValue() => DeclaresDefaultValue;
         public bool ShouldSerializestorageKey() => ShouldSerializeChainResolvedField("storageKey");
         public bool ShouldSerializeminValue() => ShouldSerializeChainResolvedField("minValue");
         public bool ShouldSerializemaxValue() => ShouldSerializeChainResolvedField("maxValue");

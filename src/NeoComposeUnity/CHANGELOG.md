@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.17] - 2026-12-31
+
+- An override with a narrower type no longer starts with an object of its base's type. A field `Tall Data` that overrides `Stack Data = new()` has no default unless it states one.
+
 ## [0.116.16] - 2026-12-31
 
 - Use less temporary memory when opening saves and loading areas by avoiding duplicate copies of world and area data.

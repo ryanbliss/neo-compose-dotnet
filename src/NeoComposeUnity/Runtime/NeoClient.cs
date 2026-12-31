@@ -989,6 +989,7 @@ namespace NeoCompose.Runtime
             {
                 NeoMemberShapeResolution.ResolveAll(data.members);
                 NormalizeClassSchemas();
+                ClearInheritedDefaultsThatDoNotFit();
                 data.clientSchemaPrepared = true;
             }
             ClassHierarchy = authoredIndexes.hierarchy ??= new NeoClassHierarchy(data);
@@ -3229,6 +3230,32 @@ namespace NeoCompose.Runtime
             {
                 // Minimal legacy fixtures treat an omitted schema as empty.
                 schemaClass.schema ??= new Dictionary<string, string>();
+            }
+        }
+
+        /// <summary>
+        /// An override that narrows its base's type can inherit a default it
+        /// can't hold. It has no default then, and its class settles it.
+        /// </summary>
+        private void ClearInheritedDefaultsThatDoNotFit()
+        {
+            foreach (Member member in data.members.Values)
+            {
+                if (member.extendsMemberId is null || member.DeclaresDefaultValue)
+                {
+                    continue;
+                }
+                bool fits = member switch
+                {
+                    ClassMember { DeclaredClassId: { } slotClassId, defaultValue: { value: not null } } slot =>
+                        ClassExtendsClass(slot.RowClassId(slot.defaultValue.classId), slotClassId),
+                    GenericMember { defaultValue: { value: JObject } } => false,
+                    _ => true,
+                };
+                if (!fits)
+                {
+                    member.ClearInheritedDefault();
+                }
             }
         }
 
