@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.1] - 2026-12-30
+
+- Fix a NeoScript bug that could leave a missing field after moving a list entry into a new object. A held reward now survives `RemoveAt`, `TrySpawn` and save reload without a `Clone()` call.
+
 ## [0.116.0] - 2026-12-30
 
 - Remove `NeoSaveOptions.ResolveLegacyTile` and `NeoTileSaveLocation`. Remove the callback from your game and start a fresh save if an existing save depends on a previous terrain export.
