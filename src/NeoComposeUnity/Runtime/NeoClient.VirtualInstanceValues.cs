@@ -1071,10 +1071,11 @@ namespace NeoCompose.Runtime
             foreach (var step in BuildParentByValueIdSteps(allRows, parentByValueId))
                 yield return step;
             var roots = OrderedReplayRoots(allRows, parentByValueId, filterByOwner: true);
-            // Estimate the initial population from mounted rows. Replaying
-            // their defaults grows this same index, including during play.
+            // Reserve one extra slot per replay root for its virtual defaults.
+            // Counting only stored rows can put the next resize on the first
+            // area transition, copying the whole index during play.
             if (roots.Count != 0 && !IsUserClient)
-                rowIndex.EnsureCapacity(allRows.Length);
+                rowIndex.EnsureCapacity(allRows.Length + roots.Count);
             partitionRowsAwaitingReplay = new List<MemberValue>();
             foreach (var step in ReplayRoots(roots, parentByValueId, failClosed))
                 yield return step;

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.116.9] - 2026-12-31
+
+- Reserve room for virtual defaults when opening a client to reduce large allocations on first entry to a new area.
+- Reuse existing type binding views without taking the creation lock on every lookup.
+
 ## [0.116.8] - 2026-12-30
 
 - `RenderAsync` can draw plain tile ranges from matching imported sprites without constructing each tile class on first entry. Smart tiles and explicit renderer asset databases keep their existing behavior.

@@ -22,6 +22,31 @@ namespace NeoCompose.Tests
     {
         private const string Int = "{\"kind\":0,\"type\":{\"type\":2,\"required\":true}}";
 
+        [Test]
+        public void ConcurrentTupleViewsShareCompleteMembersWithinEachFamily()
+        {
+            var views = new TupleMember[32];
+            System.Threading.Tasks.Parallel.For(0, views.Length, i =>
+            {
+                var element = TestTypeBindings.Class("ConcurrentTupleElement");
+                var binding = TestTypeBindings.Tuple(element, element);
+                var tuple = (TupleMember)(i % 2 == 0
+                    ? NeoTypeBindingViews.View(binding)
+                    : NeoTypeBindingViews.PayloadView(binding, out _)!);
+                views[i] = tuple;
+                for (int index = 0; index < 2; index++)
+                {
+                    string id = tuple.elementMemberIds[index];
+                    Assert.That(NeoTypeBindingViews.Member(id)!.name, Is.EqualTo($"Item{index + 1}"));
+                    Assert.That(NeoTypeBindingViews.BindingOf(id), Is.EqualTo(element));
+                    Assert.That(NeoTypeBindingViews.IsPayloadViewId(id), Is.EqualTo(i % 2 != 0));
+                }
+            });
+            Assert.That(views[0], Is.Not.SameAs(views[1]));
+            for (int i = 2; i < views.Length; i++)
+                Assert.That(views[i], Is.SameAs(views[i % 2]));
+        }
+
         [TestCase("{\"kind\":0,\"type\":{\"type\":2,\"required\":false}}")]
         [TestCase("{\"kind\":0,\"type\":{\"type\":7,\"required\":true,\"classId\":\"box\"},\"bindings\":{\"t\":" + Int + "}}")]
         [TestCase("{\"kind\":0,\"type\":{\"type\":22,\"required\":true,\"interfaceId\":\"i\"}}")]
