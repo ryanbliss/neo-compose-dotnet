@@ -25,7 +25,9 @@ namespace NeoCompose.Runtime
         /// Cooperative CPU budget shared by all layers. A tile snapshot or one
         /// object spawn can exceed it; the renderer yields before starting more
         /// work. Positive infinity disables the time limit. Explicit tile and
-        /// object count limits still apply.
+        /// object count limits still apply. Keep the options passed to RenderAsync
+        /// and change this property on the main thread to adjust an in-progress
+        /// render. The renderer reads it again when it resumes each frame.
         /// </summary>
         public double MaxMillisecondsPerFrame { get; set; } = 8;
 
@@ -1117,14 +1119,74 @@ namespace NeoCompose.Runtime
             }
 
             var frameBudget = System.Diagnostics.Stopwatch.StartNew();
+            // SetTiles is synchronous. At 1 ms, cap each submission at 128
+            // writes. Larger budgets can use batches of up to 512.
+            double budget = 0;
+            int limit = 0;
+            int batchSize = 0;
+            var cells = Array.Empty<Vector3Int>();
+            var tiles = Array.Empty<TileBase>();
+            int count = 0;
+
+            void RefreshTileBudget()
+            {
+                budget = options.NormalizedMaxMillisecondsPerFrame;
+                // Keep buffered cells intact until the next flush. It can split
+                // them across submissions if the new budget is smaller.
+                batchSize = Math.Min(limit, (int)Math.Max(1, Math.Min(512, budget * 128)));
+            }
+            void ResizeBatch()
+            {
+                if (batchSize == cells.Length)
+                    return;
+                cells = new Vector3Int[batchSize];
+                tiles = new TileBase[batchSize];
+            }
+
             int tilesThisFrame = 0;
             int objectsThisFrame = 0;
             async Awaitable YieldRenderFrameAsync()
             {
                 await YieldNextFrameAsync(token);
                 frameBudget.Restart();
+                RefreshTileBudget();
                 tilesThisFrame = 0;
                 objectsThisFrame = 0;
+            }
+
+            bool BatchFull() => count >= batchSize || count == cells.Length || tilesThisFrame + count >= limit;
+
+            double lastSubmission = 0;
+
+            async Awaitable FlushAsync(Tilemap map)
+            {
+                int offset = 0;
+                var pendingCells = cells;
+                var pendingTiles = tiles;
+                while (offset < count)
+                {
+                    token.ThrowIfCancellationRequested();
+                    // Reserve the last submission's cost, but don't let a
+                    // single slow sample waste most of the next frame.
+                    double elapsed = frameBudget.Elapsed.TotalMilliseconds;
+                    if (elapsed >= budget || (elapsed > budget / 2 && elapsed + lastSubmission > budget))
+                    {
+                        await YieldRenderFrameAsync();
+                        elapsed = 0;
+                    }
+                    ResizeBatch();
+                    int size = Math.Min(batchSize, count - offset);
+                    if (pendingCells != cells)
+                    {
+                        Array.Copy(pendingCells, offset, cells, 0, size);
+                        Array.Copy(pendingTiles, offset, tiles, 0, size);
+                    }
+                    SetTileBatch(map, cells, tiles, size);
+                    lastSubmission = frameBudget.Elapsed.TotalMilliseconds - elapsed;
+                    tilesThisFrame += size;
+                    offset += size;
+                }
+                count = 0;
             }
 
             var grid = EnsureGrid();
@@ -1167,37 +1229,12 @@ namespace NeoCompose.Runtime
                     Lifecycle?.OnTileLayerCreated(new NeoTileLayerContext(this, layer, tilemap));
                     token.ThrowIfCancellationRequested();
 
-                    // SetTiles is synchronous. Keep each submission small relative
-                    // to the time budget, reusing both buffers across all orders.
-                    double budget = options.NormalizedMaxMillisecondsPerFrame;
-                    int limit = options.NormalizedMaxTilesPerFrame;
-                    // At 1 ms, 128 writes leave several opportunities to yield
-                    // within the old 512-cell batch. Larger budgets keep that cap.
-                    int capacity = Math.Min(limit, (int)Math.Max(1, Math.Min(512, budget * 128)));
-                    var cells = new Vector3Int[capacity];
-                    var tiles = new TileBase[capacity];
+                    limit = options.NormalizedMaxTilesPerFrame;
+                    RefreshTileBudget();
+                    ResizeBatch();
                     var projections = NeoWorldLayerRuntimeSupport.EnumerateRenderTiles(layer, out int cellCount);
                     var renderedTiles = new Dictionary<Vector2Int, TileBase>(cellCount);
-                    int count = 0;
-                    double lastSubmission = 0;
-
-                    async Awaitable FlushAsync(Tilemap map)
-                    {
-                        if (count == 0)
-                            return;
-                        // Reserve the last submission's cost, but don't let a
-                        // single slow sample waste most of the next frame.
-                        double elapsed = frameBudget.Elapsed.TotalMilliseconds;
-                        if (elapsed >= budget || (elapsed > budget / 2 && elapsed + lastSubmission > budget))
-                        {
-                            await YieldRenderFrameAsync();
-                            elapsed = 0;
-                        }
-                        SetTileBatch(map, cells, tiles, count);
-                        lastSubmission = frameBudget.Elapsed.TotalMilliseconds - elapsed;
-                        tilesThisFrame += count;
-                        count = 0;
-                    }
+                    lastSubmission = 0;
 
                     foreach (var tile in projections)
                     {
@@ -1214,7 +1251,7 @@ namespace NeoCompose.Runtime
                             continue;
                         cells[count] = (Vector3Int)tile.Cell;
                         tiles[count++] = tileBase;
-                        if (count == capacity || tilesThisFrame + count >= limit)
+                        if (BatchFull())
                             await FlushAsync(tilemap);
                     }
                     if (registration.HalfOffset)
@@ -1223,7 +1260,7 @@ namespace NeoCompose.Runtime
                         foreach (var entry in CornerTiles(registration, renderedTiles))
                         {
                             token.ThrowIfCancellationRequested();
-                            if (entry.tile is not null && (!ReferenceEquals(map, entry.map) || count == capacity || tilesThisFrame + count >= limit))
+                            if (entry.tile is not null && (!ReferenceEquals(map, entry.map) || BatchFull()))
                             {
                                 await FlushAsync(map);
                                 map = entry.map;
@@ -1254,7 +1291,7 @@ namespace NeoCompose.Runtime
                                     await YieldRenderFrameAsync();
                                 cells[count] = (Vector3Int)tile.Key;
                                 tiles[count++] = OrderedTile(tile.Value, pair.Key);
-                                if (count == capacity || tilesThisFrame + count >= limit)
+                                if (BatchFull())
                                     await FlushAsync(pair.Value);
                             }
                             await FlushAsync(pair.Value);

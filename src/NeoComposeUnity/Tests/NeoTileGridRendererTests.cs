@@ -7027,18 +7027,18 @@ namespace NeoCompose.Tests
             }
         }
 
-        [UnityTest]
-        public IEnumerator RenderAsync_HydratesGeneratedTilesWithinTheFrameBudget()
+        private static ProjectData AsyncTileGrid(int count, bool alternate = false)
         {
-            yield return new EnterPlayMode();
             var data = BuildClassBackedTileGridProjectData();
-            for (int i = 0; i < 10; i++)
+            if (alternate)
+                data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            for (int i = 0; i < count; i++)
             {
                 string id = "async-tile-" + i;
                 data.values[id] = new ObjectMemberValue
                 {
                     id = id,
-                    classId = TileClassId,
+                    classId = alternate && i % 2 == 1 ? OtherTileClassId : TileClassId,
                     containerId = "background-link-tiles",
                     value = new Dictionary<string, string> { ["Cell"] = id + "-cell" },
                 };
@@ -7048,6 +7048,76 @@ namespace NeoCompose.Tests
                     value = new NeoVector2Value { x = i + 100, y = 100 },
                 };
             }
+            return data;
+        }
+
+        [UnityTest]
+        public IEnumerator RenderAsync_ResamplesTimeBudgetWhileFillingOneLayer()
+        {
+            yield return new EnterPlayMode();
+            using var client = NeoTestSaveStack.ClientFromSchema(AsyncTileGrid(24, alternate: true));
+            var options = new NeoTileGridRenderOptions
+            {
+                MaxMillisecondsPerFrame = 8,
+                YieldBeforeRender = false,
+                LiveSync = false,
+            };
+            var sprite = CreateTestSprite("live-budget");
+            var alternate = CreateTestSprite("alternate");
+            var factories = BuildClassBackedReadOnlyFactories(sprite);
+            var factory = factories[TileClassId];
+            var frames = new List<int>();
+            factories[OtherTileClassId] = factories[TileClassId] = (owner, node) =>
+            {
+                var tile = (TestTile)factory(owner, node);
+                if (node.value?.id.StartsWith("async-tile-", StringComparison.Ordinal) == true)
+                {
+                    tile.Sprite = node.value.classId == OtherTileClassId ? alternate : sprite;
+                    frames.Add(Time.frameCount);
+                    if (frames.Count == 3)
+                    {
+                        // Force a yield with multiple cells buffered. The new
+                        // budget then permits only one cell per submission.
+                        options.MaxMillisecondsPerFrame = 0.000001;
+                        Thread.Sleep(20);
+                    }
+                    if (frames.Count == 14)
+                        options.MaxMillisecondsPerFrame = double.PositiveInfinity;
+                }
+                return tile;
+            };
+            var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", factories, BuildClassBackedWritableFactories());
+            var go = new GameObject("Live tile budget");
+            try
+            {
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                var render = renderer.RenderAsync(primitive, new[] { new TestGeneratedTileLayerRuntime(primitive) },
+                    options: options).GetAwaiter();
+                for (int i = 0; i < 100 && !render.IsCompleted; i++)
+                    yield return null;
+                Assert.IsTrue(render.IsCompleted);
+                render.GetResult();
+                Assert.AreEqual(24, frames.Count);
+                Assert.AreEqual(5, frames.Skip(8).Take(5).Distinct().Count(), "The lower limit spreads hydration across frames.");
+                Assert.Less(frames.Skip(17).Distinct().Count(), 7, "Raising the limit resumes batching.");
+                var map = go.GetComponentInChildren<Tilemap>();
+                for (int i = 0; i < frames.Count; i++)
+                    Assert.AreSame(i % 2 == 0 ? sprite : alternate, map.GetSprite(new Vector3Int(100 + i, 100, 0)));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                DestroyTestSprite(sprite);
+                DestroyTestSprite(alternate);
+            }
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator RenderAsync_HydratesGeneratedTilesWithinTheFrameBudget()
+        {
+            yield return new EnterPlayMode();
+            var data = AsyncTileGrid(10);
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             var sprite = CreateTestSprite("async-hydration");
             var factories = BuildClassBackedReadOnlyFactories(sprite);
