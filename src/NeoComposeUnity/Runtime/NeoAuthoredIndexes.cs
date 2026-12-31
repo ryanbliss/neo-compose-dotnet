@@ -40,14 +40,12 @@ namespace NeoCompose.Runtime
         internal NeoClassHierarchy? hierarchy;
 
         // Built and dropped under a lock on this instance, because clients of
-        // one project can run on different threads. Neither changes once
-        // built, so readers hold no lock. A client that edits the schema in
+        // one project can run on different threads. Each published map is
+        // read-only, so readers hold no lock. A client that edits the schema in
         // place drops both.
         internal Dictionary<NeoValueOwnership, List<Member>>? staticMembers;
         internal NeoGeneratedTypesSupport.ConstructorInitializerIndex? initializers;
 
-        /// <summary><see cref="ProjectData.valuesEpoch"/> when <see cref="initializers"/> read the default rows.</summary>
-        internal int initializersEpoch;
         internal bool membershipBuilt;
         internal bool ownershipBuilt;
         internal int ownershipEpoch;

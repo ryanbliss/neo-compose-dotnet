@@ -16,9 +16,20 @@ namespace NeoCompose.Runtime
         internal sealed class ConstructorInitializerIndex
         {
             internal readonly Dictionary<InitializerBody, string> membersByInitializer = new();
-            internal readonly Dictionary<string, string> membersByActionValue = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, List<string>> declaringClasses = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, string> containerMembers = new(StringComparer.Ordinal);
+            internal DefaultRowIndex? rows;
+        }
+
+        // Only initializers nested in aggregate defaults and action rows
+        // depend on which value partitions are currently loaded.
+        internal sealed class DefaultRowIndex
+        {
+            internal readonly int epoch;
+            internal readonly Dictionary<InitializerBody, string> membersByInitializer = new();
+            internal readonly Dictionary<string, string> membersByActionValue = new(StringComparer.Ordinal);
+
+            internal DefaultRowIndex(int epoch) => this.epoch = epoch;
         }
 
         /// <summary>
@@ -127,7 +138,9 @@ namespace NeoCompose.Runtime
         private static string? ResolveInitializerOwner(NeoClient client, InitializerBody init, Member member, IList<NeoSchemaClass>? chain)
         {
             ConstructorInitializerIndex index = InitializerIndex(client);
-            string? memberId = index.membersByInitializer.TryGetValue(init, out string? lexical) ? lexical : member.id;
+            string? memberId = index.membersByInitializer.GetValueOrDefault(init)
+                ?? DefaultRows(client, index).membersByInitializer.GetValueOrDefault(init)
+                ?? member.id;
             // Most initializers resolve at their own member, so the cycle
             // guard is only built once the walk moves to a second member.
             HashSet<string>? seen = null;
@@ -222,7 +235,7 @@ namespace NeoCompose.Runtime
 
         internal static string? InitializerActionOwnerMember(NeoClient client, MemberValue row)
         {
-            ConstructorInitializerIndex index = InitializerIndex(client);
+            DefaultRowIndex index = DefaultRows(client, InitializerIndex(client));
             string? lexicalMember = null;
             var visited = new HashSet<string>(StringComparer.Ordinal);
             while (visited.Add(row.id))
@@ -243,15 +256,18 @@ namespace NeoCompose.Runtime
         {
             NeoAuthoredIndexes shared = client.AuthoredIndexes;
             lock (shared)
+                return shared.initializers ??= BuildConstructorInitializerIndex(client);
+        }
+
+        private static DefaultRowIndex DefaultRows(NeoClient client, ConstructorInitializerIndex index)
+        {
+            lock (client.AuthoredIndexes)
             {
-                // Any client can load or unload a partition of default rows.
+                // Another client of the same project can load or unload default rows.
                 int epoch = client.ProjectDataForRuntime.valuesEpoch;
-                if (shared.initializers is null || shared.initializersEpoch != epoch)
-                {
-                    shared.initializers = BuildConstructorInitializerIndex(client);
-                    shared.initializersEpoch = epoch;
-                }
-                return shared.initializers;
+                if (index.rows is null || index.rows.epoch != epoch)
+                    index.rows = BuildDefaultRowIndex(client, epoch);
+                return index.rows;
             }
         }
 
@@ -278,6 +294,12 @@ namespace NeoCompose.Runtime
                 if (member is DictionaryMember { keyMemberId: string keyId })
                     index.containerMembers.TryAdd(keyId, member.id);
             }
+            return index;
+        }
+
+        private static DefaultRowIndex BuildDefaultRowIndex(NeoClient client, int epoch)
+        {
+            var index = new DefaultRowIndex(epoch);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var member in client.members.Values)
             {

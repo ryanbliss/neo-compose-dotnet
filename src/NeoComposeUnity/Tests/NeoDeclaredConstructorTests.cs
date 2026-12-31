@@ -459,6 +459,9 @@ namespace NeoCompose.Tests
                 Array.Empty<FunctionClassConstructorField>())), ctx);
             ObjectMemberValue root = RequireConstructedRoot(client, ctx, result);
             Assert.AreEqual("base-value", ReadString(client, root, "Tag"));
+            Assert.NotNull(client.AuthoredIndexes.initializers);
+            Assert.IsNull(client.AuthoredIndexes.initializers!.rows,
+                "A declared initializer must not traverse aggregate defaults.");
         }
 
         [TestCase(false)]
