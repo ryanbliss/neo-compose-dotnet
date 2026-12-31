@@ -1656,7 +1656,7 @@ namespace NeoCompose.Runtime
             return winners;
         }
 
-        internal IEnumerable<Vector2Int>? RenderRangeCells(string layerId, out int cellCount)
+        internal IEnumerable<Vector2Int>? VisibleRangeCells(string layerId, out int cellCount)
         {
             if (LookupCache.TileRanges(layerId) is { Exclusive: true, Items.Count: 1 } single)
             {
@@ -1673,7 +1673,7 @@ namespace NeoCompose.Runtime
         internal IEnumerable<NeoTileProjection> EnumerateTileProjections(
             string layerId, out int cellCount, string expectedTileFamilyClassId = "")
         {
-            if (RenderRangeCells(layerId, out cellCount) is { } positions)
+            if (VisibleRangeCells(layerId, out cellCount) is { } positions)
                 return RenderCells(positions);
             IEnumerable<NeoTileProjection> RenderCells(IEnumerable<Vector2Int> positions)
             {
@@ -1713,18 +1713,9 @@ namespace NeoCompose.Runtime
         internal IReadOnlyList<NeoGeneratedClassValue> GetTileValues(
             string layerId, string expectedTileFamilyClassId = "")
         {
-            if (LookupCache.TileRanges(layerId) is { Exclusive: true, Items.Count: 1 } ranges)
+            if (VisibleRangeCells(layerId, out int count) is { } positions)
             {
-                var range = ranges.Items[0];
-                var result = new List<NeoGeneratedClassValue>(range.State.Count(range.Width, range.Height));
-                foreach (var cell in range.Cells())
-                    if (ResolveTile(layerId, cell, expectedTileFamilyClassId) is { } item)
-                        result.Add(item.Tile);
-                return result;
-            }
-            if (LookupCache.RangeCells(layerId) is { } positions)
-            {
-                var result = new List<NeoGeneratedClassValue>(positions.Count);
+                var result = new List<NeoGeneratedClassValue>(count);
                 foreach (var cell in positions)
                     if (ResolveTile(layerId, cell, expectedTileFamilyClassId) is { } item)
                         result.Add(item.Tile);

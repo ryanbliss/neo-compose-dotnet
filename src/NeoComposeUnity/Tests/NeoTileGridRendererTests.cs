@@ -425,6 +425,68 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void TileCellsSnapshotRangeTypesWithoutOpeningVirtualValues()
+        {
+            var data = BuildGridGetterProjectData();
+            ((ArrayMemberValue)data.values["town-grid-children"]).value = new[] { "background-link" };
+            ((ObjectMemberValue)data.values["class-backed-placement"]).tileSize = new[] { 4, 3 };
+            data.internalRecordRelations["wet-import"] = Relation("wet-import", InternalRecordRelationKinds.WorldGridTileImport, GridClassId, OtherTileClassId);
+            data.internalRecordRelations["wet-layer"] = Relation("wet-layer", InternalRecordRelationKinds.WorldTileCompatibleLayer, OtherTileClassId, BackgroundLayerClassId);
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var allowed = new[] { TileClassId, OtherTileClassId };
+            var layer = grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, allowed);
+            var first = new Vector2Int(2, 3);
+            var snapshot = layer.GetTileCells();
+            Assert.AreEqual(12, snapshot.Count);
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                var cell = first + new Vector2Int(i % 4, i / 4);
+                Assert.AreEqual(cell, snapshot[i].Cell);
+                Assert.IsTrue(snapshot[i].Is<TestTile>());
+                Assert.IsTrue(layer.GetTileCell(cell)!.Value.Is<NeoGeneratedClassValue>());
+                Assert.IsFalse(client.TryTileAddress(NeoTileRange.CellId("background-link", cell), out _));
+            }
+            Assert.IsNull(layer.GetTileCell(first + Vector2Int.left));
+            Assert.IsTrue(grid.TryRemove(NeoTileRange.CellId("background-link", first)).Ok);
+            Assert.IsNull(layer.GetTileCell(first));
+            Assert.AreEqual(11, layer.GetTileCells().Count);
+            Assert.IsTrue(grid.TrySet(BackgroundLayerClassId, first, OtherTileClassId, allowed).Ok);
+            Assert.IsTrue(layer.GetTileCell(first)!.Value.Is<TestOtherTile>());
+            Assert.IsTrue(layer.GetTileCells()[0].Is<TestOtherTile>());
+            Assert.IsTrue(snapshot[0].Is<TestTile>());
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void TileCellsMatchValueWinnersAcrossLinks(bool groundRange, bool carriedRange)
+        {
+            var data = OverlappingTerrain(2, carriedRange ? 2 : 0);
+            if (!groundRange)
+                ((ObjectMemberValue)data.values["class-backed-placement"]).tileSize = null;
+            ((Vector2MemberValue)data.values["class-backed-placement-cell"]).value = new NeoVector2Value { x = 14, y = 21 };
+            ((ObjectMemberValue)data.values["part-tile"]).classId = OtherTileClassId;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var layer = grid.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId, OtherTileClassId });
+            var cells = layer.GetTileCells();
+            Assert.AreEqual(groundRange ? 4 : 1, cells.Count);
+            Assert.AreEqual(new Vector2Int(14, 21), cells[0].Cell);
+            Assert.IsTrue(cells[0].Is<TestOtherTile>());
+            var tiles = layer.GetTiles();
+            Assert.AreEqual(tiles.Count, cells.Count);
+            for (int i = 0; i < cells.Count; i++)
+            {
+                Assert.AreEqual(tiles[i] is TestOtherTile, cells[i].Is<TestOtherTile>());
+                Assert.AreEqual(layer.GetTile(cells[i].Cell) is TestOtherTile, layer.GetTileCell(cells[i].Cell)!.Value.Is<TestOtherTile>());
+            }
+        }
+
+        [Test]
         public void RangeCellsKeepIdentityAcrossRemovalReplacementAndSave()
         {
             var data = BuildGridGetterProjectData();

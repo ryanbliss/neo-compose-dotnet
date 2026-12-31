@@ -878,7 +878,33 @@ namespace NeoCompose.Runtime
 
     public partial class NeoReadOnlyTileGridPrimitive
     {
-        private readonly Dictionary<string, NeoGeneratedClassValue> rangeSprites = new();
+        private readonly Dictionary<string, NeoGeneratedClassValue> rangeClassDefaults = new();
+
+        internal NeoTileCell? GetTileCell(string layer, Vector2Int cell)
+        {
+            // Captured reads must still observe the actual placement. Standalone
+            // winners and conflicts with no range winner use normal value resolution.
+            if (client.ReadsUnobserved && LookupCache.TileRanges(layer) is { } ranges)
+            {
+                if (ranges.WinnerAt(cell, out var single, out var type) != null)
+                    return new NeoTileCell(cell, RangeClassDefault(type));
+                if (single == null)
+                    return null;
+            }
+            var tile = GetTile<NeoGeneratedClassValue>(layer, cell, string.Empty);
+            return tile == null ? null : new NeoTileCell(cell, tile);
+        }
+
+        private NeoGeneratedClassValue RangeClassDefault(string type)
+        {
+            if (!rangeClassDefaults.TryGetValue(type, out var tile))
+            {
+                tile = NeoGeneratedTypesSupport.CreateReadOnlyClassDefault(client, type, readOnlyFactories);
+                rangeClassDefaults.Add(type, tile);
+            }
+            return tile;
+        }
+
         internal NeoTileProjection? RenderProjection(string layer, Vector2Int cell, string expected = "")
         {
             var range = LookupCache.RenderRange(layer, cell);
@@ -887,13 +913,7 @@ namespace NeoCompose.Runtime
             string type = range.TypeAt(cell);
             if (!ClassExtendsClass(type, expected))
                 return null;
-            if (!rangeSprites.TryGetValue(type, out var tile))
-            {
-                tile = ResolveGeneratedClassDefault(type);
-                if (tile == null)
-                    return ResolveTileCached(layer, cell, expected);
-                rangeSprites.Add(type, tile);
-            }
+            var tile = RangeClassDefault(type);
             var anchor = range.Anchor;
             return new NeoTileProjection(string.Empty, layer, cell, tile, anchor.Order, NeoTileOutputSourceKind.TileLayerLink, anchor.SourceObjectInstanceId, anchor.SourceTileLayerLinkId);
         }
