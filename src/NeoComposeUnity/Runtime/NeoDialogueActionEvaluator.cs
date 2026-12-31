@@ -7466,6 +7466,12 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx)
             {
+                // Importing across stores can read the former collection and commit
+                // its removal. Let the held class rebind before taking its row id.
+                if (client.HoldsScriptReleases && member is ClassMember or ObjectMember
+                    && NSGetterEvaluator.FindRowReference(value, ctx, observe: false) is { } source
+                    && source.ownership != ownership)
+                    client.CommitRemovedScriptReference(source.ownership, source.valueId);
                 client.CommitLetGoCollections(value, ctx);
                 PrepareWrite(client, plan =>
                 {

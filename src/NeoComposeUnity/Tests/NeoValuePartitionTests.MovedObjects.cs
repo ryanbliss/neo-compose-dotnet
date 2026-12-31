@@ -350,7 +350,7 @@ namespace NeoCompose.Tests
             client.EnsureWritableShadow(NeoValueOwnership.Save, "walker");
             var walker = (ObjectMemberValue)client.saveValues["walker"];
             Assert.AreEqual(from, walker.containerId);
-            client.SetSaveValue(walker.WithContainer(null));
+            client.SetSaveValue(walker.WithContainer(MemberValue.NoContainer));
             List(client, "tile-layer-link-tiles-member", to, NeoValueOwnership.Save)
                 .AddSerialized(NeoValueWritePayload.FromValueReference("walker"));
         }

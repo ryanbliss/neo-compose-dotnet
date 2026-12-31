@@ -911,6 +911,41 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { "a", "b" }, StoredItemNames(client, "others"));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RemovedEntryCanMoveThroughAClassField(bool constructDrop)
+        {
+            var data = Schema(false);
+            data.classes["item"].schema["Part"] = "part-member";
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            string items = Field("save", "Items");
+            string drops = Field("save", "Others");
+            Run(client, NullTypeJson, Call(items, ItemsTypeJson, "save", "Add", New("petal")));
+            if (!constructDrop)
+                Run(client, NullTypeJson, Call(drops, ItemsTypeJson, "save", "Add", New("drop")));
+
+            // var held = Save.Items[0]; Save.Items.RemoveAt(0);
+            // var drop = new Item { Part = held }; Save.Others.Add(drop);
+            string placed = Index(drops, Number(0));
+            var transfer = new List<string>
+            {
+                Declare("held", ItemTypeJson, Index(items, Number(0))),
+                Call(items, ItemsTypeJson, "save", "RemoveAt", Number(0)),
+                Declare("drop", ItemTypeJson, constructDrop ? New("drop") : placed),
+                Assign(Index(Var("drop"), Text("Part")), ItemTypeJson, constructDrop ? "session" : "save", Var("held")),
+            };
+            if (constructDrop)
+                transfer.Add(Call(drops, ItemsTypeJson, "save", "Add", Var("drop")));
+            transfer.Add(Assign(Index(Var("held"), Text("Name")), StringTypeJson, "runtime", Text("bloom")));
+            Run(client, NullTypeJson, transfer.ToArray());
+
+            CollectionAssert.IsEmpty(StoredItemNames(client, "items"));
+            string read = Return(StringTypeJson, Index(Index(placed, Text("Part")), Text("Name")));
+            CollectionAssert.AreEqual(new[] { "bloom" }, (object?[])Run(client, NamesTypeJson, read)!);
+            using var reload = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: client.SerializeSaveData());
+            CollectionAssert.AreEqual(new[] { "bloom" }, (object?[])Run(reload, NamesTypeJson, read)!);
+        }
+
         [Test]
         public void MovingSessionEntriesIntoSaveStaysPending()
         {
