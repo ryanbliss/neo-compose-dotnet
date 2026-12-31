@@ -1227,63 +1227,75 @@ namespace NeoCompose.Runtime
             return unresolved;
         }
 
-        private MemberValue[] SnapshotVirtualRows(bool userOnly)
+        private MemberValue[] SnapshotVirtualRows(bool userOnly) =>
+            SnapshotVirtualRows(data.values, PersistedData.values.Values, sessionData.values.Values,
+                userOnly ? new List<MemberValue>(AuthoredUserRows()) : null);
+
+        internal static MemberValue[] SnapshotVirtualRows(
+            Dictionary<string, MemberValue> authored,
+            Dictionary<string, MemberValue>.ValueCollection saved,
+            Dictionary<string, MemberValue>.ValueCollection session,
+            List<MemberValue>? userRows = null)
         {
-            // A lone authored store is already unique by id. Keep the
-            // grouping path for malformed rows whose ids differ from their keys.
-            if (!userOnly && PersistedData.values.Count == 0 && sessionData.values.Count == 0)
+            int sourceCount = userRows?.Count ?? authored.Count;
+            int overlayCount = saved.Count + session.Count;
+            var rows = new MemberValue[sourceCount + overlayCount];
+            saved.CopyTo(rows, sourceCount);
+            session.CopyTo(rows, sourceCount + saved.Count);
+
+            // A keyed authored store is already unique. Only ids that occur
+            // in an overlay need a position for a later row to replace.
+            // With as many changes as authored rows, grouping everything
+            // directly avoids an extra pass over the larger set.
+            bool sparse = userRows == null && overlayCount < sourceCount;
+            var positions = new Dictionary<string, int>(sparse ? overlayCount : rows.Length, StringComparer.Ordinal);
+            int count = 0;
+            if (sparse)
             {
-                var authored = new MemberValue[data.values.Count];
-                int index = 0;
-                foreach (var pair in data.values)
+                for (int i = sourceCount; i < rows.Length; i++)
+                    if (rows[i].id is { } id)
+                        positions[id] = -1;
+                foreach (var pair in authored)
                 {
                     if (pair.Key != pair.Value.id)
+                    {
+                        // Malformed ids can repeat even within the authored store.
+                        authored.Values.CopyTo(rows, 0);
+                        positions.Clear();
+                        count = 0;
                         break;
-                    authored[index++] = pair.Value;
+                    }
+                    if (overlayCount != 0 && positions.ContainsKey(pair.Key))
+                        positions[pair.Key] = count;
+                    rows[count++] = pair.Value;
                 }
-                if (index == authored.Length)
-                    return authored;
             }
-            MemberValue[] rows = SnapshotStoredRows(userOnly);
-            // Keep each id's first position, but the last store's row. Like
-            // GroupBy, retain a single null-id group for malformed input.
-            var positions = new Dictionary<string, int>(rows.Length, StringComparer.Ordinal);
+            else if (userRows != null)
+                userRows.CopyTo(rows, 0);
+            else
+                authored.Values.CopyTo(rows, 0);
+
+            // Keep the first position and the last row, including for a null id.
             int nullPosition = -1;
-            int count = 0;
-            foreach (MemberValue row in rows)
+            for (int i = count; i < rows.Length; i++)
             {
+                MemberValue row = rows[i];
                 if (row.id is null)
                 {
                     if (nullPosition < 0)
                         nullPosition = count++;
                     rows[nullPosition] = row;
                 }
-                else if (positions.TryGetValue(row.id, out int position))
+                else if (positions.TryGetValue(row.id, out int position) && position >= 0)
                     rows[position] = row;
                 else
                 {
-                    positions.Add(row.id, count);
+                    positions[row.id] = count;
                     rows[count++] = row;
                 }
             }
             if (count != rows.Length)
                 Array.Resize(ref rows, count);
-            return rows;
-        }
-
-        private MemberValue[] SnapshotStoredRows(bool userOnly)
-        {
-            var persisted = PersistedData.values.Values;
-            var session = sessionData.values.Values;
-            var authored = userOnly ? new List<MemberValue>(AuthoredUserRows()) : null;
-            int count = authored?.Count ?? data.values.Count;
-            var rows = new MemberValue[count + persisted.Count + session.Count];
-            if (authored is null)
-                data.values.Values.CopyTo(rows, 0);
-            else
-                authored.CopyTo(rows, 0);
-            persisted.CopyTo(rows, count);
-            session.CopyTo(rows, count + persisted.Count);
             return rows;
         }
 
@@ -1606,7 +1618,13 @@ namespace NeoCompose.Runtime
         private IEnumerable<byte> BuildParentByValueIdSteps(
             MemberValue[] snapshot, Dictionary<string, string> parentByValueId)
         {
-            var arrayById = new Dictionary<string, ArrayMemberValue>(StringComparer.Ordinal);
+            // Size the temporary index to the arrays in this snapshot. Growing
+            // it through each capacity allocates several copies on every load.
+            int arrayCount = 0;
+            foreach (MemberValue row in snapshot)
+                if (row is ArrayMemberValue)
+                    arrayCount++;
+            var arrayById = new Dictionary<string, ArrayMemberValue>(arrayCount, StringComparer.Ordinal);
             var lookupByConflictingArrayId =
                 new Dictionary<string, bool?>(StringComparer.Ordinal);
             // Object and explicit container edges identify the owning graph
