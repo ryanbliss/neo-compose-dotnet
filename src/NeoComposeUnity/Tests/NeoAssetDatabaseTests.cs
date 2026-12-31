@@ -35,6 +35,51 @@ namespace NeoCompose.Tests
         public void TearDown() => AssetDatabase.DeleteAsset(directory);
 
         [Test]
+        public void AssetIndexFollowsRenamesAndPreservesFirstEntryWhenIdsCollide()
+        {
+            var db = ScriptableObject.CreateInstance<NeoAssetDatabase>();
+            var tile = ScriptableObject.CreateInstance<UnityEngine.Tilemaps.Tile>();
+            try
+            {
+                db.SetFile("a", "a", "a", "", "", "", null, "", "");
+                db.SetFile("b", "b", "b", "", "", "", null, "", "");
+                Assert.AreSame(db.Files[1], db.TryGetEntry("b"));
+                db.Files[0].FileId = "b";
+                Assert.AreSame(db.Files[0], db.TryGetEntry("b"));
+                Assert.IsNull(db.TryGetEntry("a"));
+                db.Files[0].FileId = "c";
+                Assert.AreSame(db.Files[1], db.TryGetEntry("b"));
+                Assert.AreSame(db.Files[0], db.TryGetEntry("c"));
+                JsonUtility.FromJsonOverwrite(@"{""fileId"":""overwritten""}", db.Files[0]);
+                Assert.IsNull(db.TryGetEntry("c"));
+                Assert.AreSame(db.Files[0], db.TryGetEntry("overwritten"));
+                db.RemoveFile("overwritten");
+                Assert.IsNull(db.TryGetEntry("overwritten"));
+
+                db.SetTileClassAsset("one", "a", "", tile);
+                var first = db.TryGetTileEntryForClass("one")!;
+                first.TileClassId = "two";
+                Assert.IsNull(db.TryGetTileEntryForClass("one"));
+                Assert.AreSame(first, db.TryGetTileEntryForClass("two"));
+                JsonUtility.FromJsonOverwrite(@"{""tileClassId"":""three""}", first);
+                Assert.IsNull(db.TryGetTileEntryForClass("two"));
+                Assert.AreSame(first, db.TryGetTileEntryForClass("three"));
+                db.RemoveTileClassAsset("three");
+                Assert.IsNull(db.TryGetTileEntryForClass("three"));
+                first.TileClassId = "two";
+                db.ReplaceTileAssets(new() { first });
+                Assert.AreSame(first, db.TryGetTileEntryForClass("two"));
+                db.ReplaceTileAssets(new());
+                Assert.IsNull(db.TryGetTileEntryForClass("two"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(tile);
+                Object.DestroyImmediate(db);
+            }
+        }
+
+        [Test]
         public async Task LegacyDatabaseDefersAudioUntilPreloadedAndKeepsItsReference()
         {
             string clipPath = WriteClip("legacy");

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.116.3] - 2026-12-30
+
+- Local saves and user files now replace the previous file only after the new content has been written. Keep keys to a single filename and reserve the `save-` prefix for save files.
+- Regional locale names such as `pt_BR` select the right language variant. Overlapping streaming requests share a load, and mislabeled translations no longer overwrite a fallback locale.
+- File and tile lookups use indexes that follow edits to the asset database. Audio preload skips non-audio files.
+- Unity checks the project and version before ingest, keeps the previous asset on failed rename imports and waits for all assets before running post-sync work.
+- The editor tracks workspace changes separately from project data. Builds recheck the local export stamp even when timestamps are preserved.
+
 ## [0.116.2] - 2026-12-30
 
 - NeoScript delegates now call the receiver’s override when a base method supplies the callback.

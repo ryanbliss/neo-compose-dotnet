@@ -4,6 +4,7 @@
 #nullable enable
 
 using System.IO;
+using System.Linq;
 
 namespace NeoCompose.Unity.Editor
 {
@@ -11,7 +12,7 @@ namespace NeoCompose.Unity.Editor
     {
         public static bool TryNormalizeAssetDirectory(string path, out string normalized, out string error)
         {
-            normalized = NormalizeSeparators(path).Trim();
+            normalized = NormalizeSeparators(path ?? "").Trim();
             error = "";
 
             if (string.IsNullOrWhiteSpace(normalized))
@@ -26,8 +27,8 @@ namespace NeoCompose.Unity.Editor
                 return false;
             }
 
-            normalized = normalized.TrimEnd('/');
-            if (normalized != "Assets" && !normalized.StartsWith("Assets/"))
+            normalized = string.Join("/", normalized.Split('/').Where(part => part.Length > 0 && part != "."));
+            if (normalized != "Assets" && !normalized.StartsWith("Assets/", System.StringComparison.Ordinal))
             {
                 error = $"Directory path must start with Assets/: {path}";
                 return false;
@@ -52,7 +53,7 @@ namespace NeoCompose.Unity.Editor
                 return false;
             }
 
-            if (normalized != "Assets/Resources" && !normalized.StartsWith("Assets/Resources/"))
+            if (normalized != "Assets/Resources" && !normalized.StartsWith("Assets/Resources/", System.StringComparison.Ordinal))
             {
                 error = $"Directory path must be under Assets/Resources/: {path}";
                 return false;
@@ -68,7 +69,7 @@ namespace NeoCompose.Unity.Editor
                 return false;
             }
 
-            if (normalized != "Assets/StreamingAssets" && !normalized.StartsWith("Assets/StreamingAssets/"))
+            if (normalized != "Assets/StreamingAssets" && !normalized.StartsWith("Assets/StreamingAssets/", System.StringComparison.Ordinal))
             {
                 error = $"Directory path must be under Assets/StreamingAssets/: {path}";
                 return false;

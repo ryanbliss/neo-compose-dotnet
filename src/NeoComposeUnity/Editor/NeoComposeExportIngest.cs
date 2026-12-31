@@ -89,14 +89,23 @@ namespace NeoCompose.Unity.Editor
             string path = Path.Combine(projectRoot, SidecarPath);
             if (!File.Exists(path))
                 return null;
-            NeoComposeExportSidecar sidecar = JsonConvert.DeserializeObject<NeoComposeExportSidecar>(File.ReadAllText(path, Encoding.UTF8))
+            using var stream = File.OpenText(path);
+            using var reader = new JsonTextReader(stream) { DateParseHandling = DateParseHandling.None };
+            NeoComposeExportSidecar sidecar = JsonSerializer.Create().Deserialize<NeoComposeExportSidecar>(reader)
                 ?? throw new InvalidOperationException($"{SidecarPath} is empty. Run `neo export` again.");
             if (sidecar.schemaVersion != SidecarSchemaVersion)
             {
                 throw new InvalidOperationException(
                     $"{SidecarPath} is schema {sidecar.schemaVersion}, but this SDK reads schema {SidecarSchemaVersion}. Update the Neo CLI and the NeoCompose SDK to matching versions.");
             }
+            ValidateSidecar(sidecar);
             return sidecar;
+        }
+
+        private static void ValidateSidecar(NeoComposeExportSidecar sidecar)
+        {
+            if (string.IsNullOrWhiteSpace(sidecar.exportId) || sidecar.config == null || sidecar.files == null)
+                throw new InvalidOperationException($"Incomplete {SidecarPath}. Run `neo export` again.");
         }
 
         internal static bool IsIngested(string projectRoot, NeoComposeExportSidecar sidecar)
@@ -119,6 +128,7 @@ namespace NeoCompose.Unity.Editor
             INeoComposeConfirmationService confirmations,
             INeoComposeEditorAssetService assets)
         {
+            ValidateSidecar(sidecar);
             // 1. The export must be of the project and version this Unity project is on.
             if (config.projectId != sidecar.projectId)
             {
@@ -131,8 +141,24 @@ namespace NeoCompose.Unity.Editor
                     $"`neo export` wrote version '{sidecar.versionId}', but this Unity project's Neo Compose config is on version '{config.versionId}'. Run `neo branch switch {config.versionId}` in the workspace, then `neo export`.");
             }
 
-            // 2. Apply config.
+            // A new CLI export can replace project.json before writing its sidecar.
             NormalizeOutputDirectories(config);
+            string projectJsonPath = NeoComposePathUtility.CombineAssetPath(
+                config.projectJsonDirectory,
+                NeoComposeEditorDefaults.ProjectJsonFileName);
+            ProjectData projectData = NeoJsonProjectDataSource
+                .FromFile(Path.Combine(projectRoot, projectJsonPath))
+                .ReadProjectData();
+            if (projectData.metadata?.projectId != sidecar.projectId
+                || projectData.metadata?.versionId != sidecar.versionId
+                || projectData.project.id != sidecar.projectId)
+                throw new InvalidOperationException("project.json and its export sidecar name different projects or versions. Run `neo export` again.");
+
+            // A manual retry can have the same export id as a previous success.
+            string markerPath = Path.Combine(projectRoot, IngestedMarkerPath);
+            File.Delete(markerPath);
+
+            // 2. Apply config.
             string namespaceForGeneratedTypes = sidecar.config.namespaceForGeneratedTypes ?? "";
             config.namespaceForGeneratedTypes = string.IsNullOrWhiteSpace(namespaceForGeneratedTypes)
                 ? NeoComposeDefaults.NamespaceForGeneratedTypes
@@ -152,12 +178,6 @@ namespace NeoCompose.Unity.Editor
             assets.Refresh();
 
             // 4. Project files, from the workspace.
-            string projectJsonPath = NeoComposePathUtility.CombineAssetPath(
-                config.projectJsonDirectory,
-                NeoComposeEditorDefaults.ProjectJsonFileName);
-            ProjectData projectData = NeoJsonProjectDataSource
-                .FromFile(Path.Combine(projectRoot, projectJsonPath))
-                .ReadProjectData();
             string[] fileErrors = NeoComposeFileSynchronizer.Synchronize(
                 confirmations,
                 assets,
@@ -165,13 +185,10 @@ namespace NeoCompose.Unity.Editor
                 projectData,
                 sidecar);
 
-            // 5. Post-synchronize survives the domain reload new generated code causes.
-            assets.SchedulePostSynchronize(config, projectJsonPath);
-
-            // 6. Last, so an interrupted or failed ingest runs again.
+            // Never generate tiles or run project callbacks against partial assets.
             if (fileErrors.Length == 0)
             {
-                string markerPath = Path.Combine(projectRoot, IngestedMarkerPath);
+                assets.SchedulePostSynchronize(config, projectJsonPath);
                 File.WriteAllText(markerPath, sidecar.exportId, new UTF8Encoding(false));
             }
             return fileErrors;
@@ -320,7 +337,7 @@ namespace NeoCompose.Unity.Editor
                     new NeoComposeEditorAssetService());
                 if (fileErrors.Length > 0)
                 {
-                    string message = "Neo Compose export ingested, but some project files failed:\n" + string.Join("\n", fileErrors);
+                    string message = "Neo Compose export incomplete. Fix the files and run `neo export` again:\n" + string.Join("\n", fileErrors);
                     Debug.LogError(message);
                     NeoComposePostSynchronizeProcessor.SetStatus(message, MessageType.Error);
                     return;

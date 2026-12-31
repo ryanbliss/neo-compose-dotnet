@@ -25,10 +25,17 @@ namespace NeoCompose.Runtime
         [SerializeField]
         private List<NeoAssetDatabaseTileEntry> tileAssets = new();
 
-        // Entries by file id, built on a lookup. Entry ids are settable, so a
-        // hit is checked against its entry and a miss scans.
-        [NonSerialized]
-        private Dictionary<string, NeoAssetDatabaseEntry>? filesById;
+        // Entry ids are editable. A stamp lets setters invalidate an index
+        // without retaining the database or its other assets.
+        internal sealed class IndexStamp
+        {
+            internal bool dirty;
+        }
+
+        [NonSerialized] private Dictionary<string, NeoAssetDatabaseEntry>? filesById;
+        [NonSerialized] private Dictionary<string, NeoAssetDatabaseTileEntry>? tilesById;
+        [NonSerialized] private IndexStamp fileStamp = new();
+        [NonSerialized] private IndexStamp tileStamp = new();
 
         /// <summary>
         /// Loads the default synchronized asset database from Resources.
@@ -79,7 +86,8 @@ namespace NeoCompose.Runtime
             cancellationToken.ThrowIfCancellationRequested();
             foreach (var entry in files)
             {
-                await entry.PreloadAudioAsync(cancellationToken);
+                if (entry.HasAudio)
+                    await entry.PreloadAudioAsync(cancellationToken);
             }
         }
 
@@ -206,52 +214,46 @@ namespace NeoCompose.Runtime
         {
             if (string.IsNullOrWhiteSpace(fileId))
                 return null;
-            if (filesById is not null
-                && filesById.TryGetValue(fileId, out var indexed)
-                && indexed.FileId == fileId)
+            if (filesById is null || fileStamp.dirty)
             {
-                return indexed;
-            }
-            foreach (var entry in files)
-            {
-                if (entry.FileId == fileId)
+                filesById = new Dictionary<string, NeoAssetDatabaseEntry>(files.Count, StringComparer.Ordinal);
+                fileStamp = new();
+                foreach (var entry in files)
                 {
-                    IndexFiles();
-                    return entry;
+                    entry.stamp = fileStamp;
+                    if (entry.FileId != null)
+                        filesById.TryAdd(entry.FileId, entry);
                 }
             }
-
-            return null;
-        }
-
-        private void IndexFiles()
-        {
-            filesById = new Dictionary<string, NeoAssetDatabaseEntry>(files.Count, StringComparer.Ordinal);
-            foreach (var entry in files)
-            {
-                if (entry.FileId is not null)
-                    filesById.TryAdd(entry.FileId, entry);
-            }
+            return filesById.GetValueOrDefault(fileId);
         }
 
         void ISerializationCallbackReceiver.OnBeforeSerialize()
         {
         }
 
-        void ISerializationCallbackReceiver.OnAfterDeserialize() => filesById = null;
+        void ISerializationCallbackReceiver.OnAfterDeserialize()
+        {
+            filesById = null;
+            tilesById = null;
+        }
 
         public NeoAssetDatabaseTileEntry? TryGetTileEntryForClass(string tileClassId)
         {
             if (string.IsNullOrWhiteSpace(tileClassId))
                 return null;
-            foreach (var entry in tileAssets)
+            if (tilesById is null || tileStamp.dirty)
             {
-                if (entry.TileClassId == tileClassId)
+                tilesById = new Dictionary<string, NeoAssetDatabaseTileEntry>(tileAssets.Count, StringComparer.Ordinal);
+                tileStamp = new();
+                foreach (var entry in tileAssets)
                 {
-                    return entry;
+                    entry.stamp = tileStamp;
+                    if (entry.TileClassId != null)
+                        tilesById.TryAdd(entry.TileClassId, entry);
                 }
             }
-            return null;
+            return tilesById.GetValueOrDefault(tileClassId);
         }
 
         /// <summary>
@@ -284,11 +286,11 @@ namespace NeoCompose.Runtime
             var entry = TryGetEntry(fileId);
             if (entry == null)
             {
-                entry = new NeoAssetDatabaseEntry();
+                entry = new NeoAssetDatabaseEntry { FileId = fileId, stamp = fileStamp };
+                filesById!.Add(fileId, entry);
                 files.Add(entry);
             }
 
-            entry.FileId = fileId;
             entry.FileName = fileName;
             entry.AssetPath = assetPath;
             entry.FileUpdatedAt = updatedAt;
@@ -321,10 +323,10 @@ namespace NeoCompose.Runtime
             var entry = TryGetTileEntryForClass(tileClassId);
             if (entry == null)
             {
-                entry = new NeoAssetDatabaseTileEntry();
+                entry = new NeoAssetDatabaseTileEntry { TileClassId = tileClassId, stamp = tileStamp };
+                tilesById!.Add(tileClassId, entry);
                 tileAssets.Add(entry);
             }
-            entry.TileClassId = tileClassId;
             entry.AssetPath = assetPath;
             entry.ContentHash = contentHash;
             entry.TileBase = tileBase;
@@ -366,11 +368,22 @@ namespace NeoCompose.Runtime
             filesById = null;
         }
 
-        internal void ReplaceTileAssets(List<NeoAssetDatabaseTileEntry> entries) => tileAssets = entries;
+        internal void RemoveFiles(ISet<string> ids)
+        {
+            files.RemoveAll(entry => ids.Contains(entry.FileId));
+            filesById = null;
+        }
+
+        internal void ReplaceTileAssets(List<NeoAssetDatabaseTileEntry> entries)
+        {
+            tileAssets = entries;
+            tilesById = null;
+        }
 
         public void RemoveTileClassAsset(string tileClassId)
         {
             tileAssets.RemoveAll(entry => entry.TileClassId == tileClassId);
+            tilesById = null;
         }
     }
 
@@ -382,6 +395,7 @@ namespace NeoCompose.Runtime
     {
         [SerializeField]
         private string fileId = "";
+        [NonSerialized] internal NeoAssetDatabase.IndexStamp? stamp;
         [SerializeField]
         private string fileName = "";
         [SerializeField]
@@ -410,7 +424,12 @@ namespace NeoCompose.Runtime
         public string FileId
         {
             get => fileId;
-            set => fileId = value;
+            set
+            {
+                if (stamp != null && fileId != value)
+                    stamp.dirty = true;
+                fileId = value;
+            }
         }
 
         /// <summary>Original Neo Compose file name.</summary>
@@ -499,6 +518,8 @@ namespace NeoCompose.Runtime
             }
         }
 
+        internal bool HasAudio => audioClip.isSet;
+
         internal bool HasAudioClip(AudioClip clip)
         {
 #if UNITY_6000_3_OR_NEWER
@@ -547,17 +568,33 @@ namespace NeoCompose.Runtime
         void ISerializationCallbackReceiver.OnBeforeSerialize()
         {
         }
-        void ISerializationCallbackReceiver.OnAfterDeserialize() => loadedAudioClip = null;
+        void ISerializationCallbackReceiver.OnAfterDeserialize()
+        {
+            loadedAudioClip = null;
+            if (stamp != null)
+                stamp.dirty = true;
+        }
     }
 
     /// <summary>
     /// Serialized mapping for an editor-generated Tile/RuleTile asset.
     /// </summary>
     [Serializable]
-    public sealed class NeoAssetDatabaseTileEntry
+    public sealed class NeoAssetDatabaseTileEntry : ISerializationCallbackReceiver
     {
+        void ISerializationCallbackReceiver.OnBeforeSerialize()
+        {
+        }
+
+        void ISerializationCallbackReceiver.OnAfterDeserialize()
+        {
+            if (stamp != null)
+                stamp.dirty = true;
+        }
+
         [SerializeField]
         private string tileClassId = "";
+        [NonSerialized] internal NeoAssetDatabase.IndexStamp? stamp;
         [SerializeField]
         private string assetPath = "";
         [SerializeField]
@@ -569,7 +606,12 @@ namespace NeoCompose.Runtime
         public string TileClassId
         {
             get => tileClassId;
-            set => tileClassId = value;
+            set
+            {
+                if (stamp != null && tileClassId != value)
+                    stamp.dirty = true;
+                tileClassId = value;
+            }
         }
 
         /// <summary>Project-relative generated Unity asset path.</summary>

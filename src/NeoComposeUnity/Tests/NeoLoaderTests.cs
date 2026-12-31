@@ -936,11 +936,75 @@ namespace NeoCompose.Tests
             return json.ToString(Formatting.None);
         }
 
+        private static ProjectLocalizationExport RegionalLocales() => new()
+        {
+            mainLocale = "en-US",
+            supportedLocales = new ProjectLocalizationLocale[]
+            {
+                new() { locale = "en-US" },
+                new() { locale = "pt-PT" },
+                new() { locale = "pt-BR" },
+            },
+        };
+
+        [Test]
+        public void UnderscoreLocaleKeepsItsRegion()
+        {
+            var localization = NeoLocalization.CreateEmpty(RegionalLocales());
+            localization.SetLocale("pt_BR");
+            Assert.AreEqual("pt-BR", localization.CurrentLocale);
+        }
+
+        [Test]
+        public void LocaleFileCasingDoesNotCauseRepeatedLoads()
+        {
+            var source = new FakeLocalizationLocaleFileSource();
+            source.files["en-US"] = LocaleFile("en-us", null, ("key", "ok"));
+            var localization = NeoLocalization.LoadMain(RegionalLocales(), source);
+            Assert.IsTrue(localization.LoadLocale("en-US"));
+            Assert.IsTrue(localization.LoadLocale("en-US"));
+            Assert.AreEqual(1, source.loadCounts["en-US"]);
+        }
+
+        [Test]
+        public async Task WrongLocaleCannotReplaceFallbackText()
+        {
+            var source = new FakeLocalizationLocaleFileSource();
+            source.files["en-US"] = LocaleFile("en-US", null, ("key", "original"));
+            source.streamingFiles["pt-BR"] = LocaleFile("en-US", null, ("key", "wrong"));
+            var localization = NeoLocalization.LoadMain(RegionalLocales(), source,
+                new NeoLocalizationOptions { useStreamingAssetsForNonMainLocales = true, localeOverride = "pt-BR" });
+            Assert.IsFalse(await localization.LoadLocaleAsync("pt-BR"));
+            Assert.AreEqual("original", localization.ResolveTextTemplate("key"));
+            source.files["pt-BR"] = source.streamingFiles["pt-BR"];
+            var resource = NeoLocalization.LoadMain(RegionalLocales(), source);
+            Assert.IsFalse(resource.LoadLocale("pt-BR"));
+        }
+
+        [Test]
+        public async Task StreamingLoadsShareInflightWorkAndAllowRetry()
+        {
+            var source = new FakeLocalizationLocaleFileSource { pending = new() };
+            var localization = NeoLocalization.LoadMain(RegionalLocales(), source,
+                new NeoLocalizationOptions { useStreamingAssetsForNonMainLocales = true });
+            var first = localization.LoadLocaleAsync("pt-BR");
+            var second = localization.LoadLocaleAsync("pt-br");
+            source.pending.SetResult(null);
+            Assert.IsFalse(await first);
+            Assert.IsFalse(await second);
+            Assert.AreEqual(1, source.streamingLoadCounts["pt-BR"]);
+            source.pending = null;
+            source.streamingFiles["pt-BR"] = LocaleFile("pt-BR", null, ("key", "Brazil"));
+            Assert.IsTrue(await localization.LoadLocaleAsync("pt-BR"));
+            Assert.AreEqual(2, source.streamingLoadCounts["pt-BR"]);
+        }
+
         private sealed class FakeLocalizationLocaleFileSource : INeoLocalizationLocaleFileSource
         {
             public readonly Dictionary<string, ProjectLocalizationLocaleFile> files = new();
             public readonly Dictionary<string, ProjectLocalizationLocaleFile> streamingFiles = new();
             public readonly Dictionary<string, int> loadCounts = new();
+            public TaskCompletionSource<ProjectLocalizationLocaleFile?>? pending;
             public readonly Dictionary<string, int> streamingLoadCounts = new();
 
             public bool TryLoadResourcesLocale(
@@ -960,6 +1024,8 @@ namespace NeoCompose.Tests
                 streamingLoadCounts[locale] = streamingLoadCounts.TryGetValue(locale, out var count)
                     ? count + 1
                     : 1;
+                if (pending != null)
+                    return pending.Task;
                 streamingFiles.TryGetValue(locale, out var file);
                 return System.Threading.Tasks.Task.FromResult<ProjectLocalizationLocaleFile?>(file);
             }

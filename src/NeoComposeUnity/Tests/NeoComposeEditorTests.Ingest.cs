@@ -22,6 +22,135 @@ namespace NeoCompose.Tests
         private const string HeroAssetPath = "Assets/Resources/Neo/Files/Sprites/file-1-hero.png";
 
         [Test]
+        public void Ingest_RejectsMixedExportsBeforeWritingConfig()
+        {
+            using var fixture = new IngestFixture("");
+            fixture.config.versionId = fixture.sidecar.versionId = "another-version";
+            Assert.Throws<InvalidOperationException>(() => fixture.Ingest());
+            Assert.IsFalse(fixture.assets.savedConfig);
+            Assert.IsFalse(fixture.assets.refreshed);
+            Assert.IsNull(fixture.Marker);
+        }
+
+        [Test]
+        public void Ingest_RejectsBlankExportIdentity()
+        {
+            using var fixture = new IngestFixture("");
+            fixture.sidecar.exportId = "";
+            Assert.Throws<InvalidOperationException>(() => fixture.Ingest());
+            Assert.IsFalse(fixture.assets.savedConfig);
+        }
+
+        [Test]
+        public void Ingest_FailedRetryCannotLeaveSuccessfulMarkerOrSchedulePartialAssets()
+        {
+            using var fixture = new IngestFixture(HeroFileJson());
+            fixture.AddWorkspaceFile("file-1", "hero.png", new byte[] { 1, 2, 3 });
+            CollectionAssert.IsEmpty(fixture.Ingest());
+            fixture.assets.binaryFiles.Clear();
+            fixture.assets.postSynchronizeProjectJsonPath = null;
+            fixture.sidecar.files.Clear();
+            Assert.AreEqual(1, fixture.Ingest().Length);
+            Assert.IsFalse(NeoComposeExportIngest.IsIngested(fixture.projectRoot, fixture.sidecar));
+            Assert.IsNull(fixture.assets.postSynchronizeProjectJsonPath);
+        }
+
+        [Test]
+        public void Ingest_AllowsPlatformFileNamesWithinTheWorkspace()
+        {
+            using var fixture = new IngestFixture(HeroFileJson());
+            string name = System.Array.IndexOf(Path.GetInvalidFileNameChars(), ':') < 0 ? "Take: 2.png" : "Take 2.png";
+            fixture.AddWorkspaceFile("file-1", "Images/" + name, new byte[] { 1, 2, 3 });
+            CollectionAssert.IsEmpty(fixture.Ingest());
+            CollectionAssert.AreEqual(new[] { HeroAssetPath }, fixture.assets.writtenPaths);
+        }
+
+        [Test]
+        public void Ingest_RejectsFilesOutsideTheWorkspaceEvenWhenTheirDigestMatches()
+        {
+            using var fixture = new IngestFixture(HeroFileJson());
+            fixture.AddWorkspaceFile("file-1", "../outside.png", new byte[] { 1, 2, 3 });
+            Assert.AreEqual(1, fixture.Ingest().Length);
+            Assert.IsEmpty(fixture.assets.writtenPaths);
+        }
+
+        [Test]
+        public void Ingest_RetainsPreviousAssetUntilReplacementImports()
+        {
+            using var fixture = new IngestFixture(HeroFileJson());
+            fixture.AddWorkspaceFile("file-1", "hero.png", new byte[] { 1, 2, 3 });
+            const string old = "Assets/file-1-previous.png";
+            fixture.assets.assetDatabase.SetFile("file-1", "previous.png", old, "", "", "", null, "", "");
+            fixture.assets.binaryFiles[old] = new byte[] { 7 };
+            fixture.assets.failImport = HeroAssetPath;
+            Assert.AreEqual(1, fixture.Ingest().Length);
+            Assert.IsTrue(fixture.assets.FileExists(old));
+            Assert.AreEqual(old, fixture.assets.assetDatabase.TryGetAssetPath("file-1"));
+            fixture.assets.failImport = null;
+            CollectionAssert.IsEmpty(fixture.Ingest());
+            Assert.IsFalse(fixture.assets.FileExists(old));
+        }
+
+        [Test]
+        public void Ingest_StaleDeletionFailureKeepsItsMappingAndOtherFilesStillSync()
+        {
+            using var fixture = new IngestFixture(HeroFileJson());
+            fixture.AddWorkspaceFile("file-1", "hero.png", new byte[] { 1, 2, 3 });
+            foreach (string id in new[] { "keep", "remove" })
+                fixture.assets.assetDatabase.SetFile(id, id, "Assets/" + id, "", "", "", null, "", "");
+            fixture.assets.failDelete = "Assets/keep";
+            Assert.AreEqual(1, fixture.Ingest(true).Length);
+            Assert.IsNotNull(fixture.assets.assetDatabase.TryGetEntry("keep"));
+            Assert.IsNull(fixture.assets.assetDatabase.TryGetEntry("remove"));
+            Assert.IsTrue(fixture.assets.FileExists(HeroAssetPath));
+            Assert.IsNull(fixture.Marker);
+        }
+
+        [Test]
+        public void Ingest_InvalidAssetIdDoesNotAbortOtherFiles()
+        {
+            using var fixture = new IngestFixture(HeroFileJson("../bad") + "," + HeroFileJson());
+            fixture.AddWorkspaceFile("../bad", "bad.png", new byte[] { 1 });
+            fixture.AddWorkspaceFile("file-1", "hero.png", new byte[] { 2 });
+            Assert.AreEqual(1, fixture.Ingest().Length);
+            CollectionAssert.AreEqual(new[] { HeroAssetPath }, fixture.assets.writtenPaths);
+        }
+
+        [Test]
+        public void LocalExport_RefreshesWorkspaceWhenOnlyTheSidecarChanges()
+        {
+            using var fixture = new IngestFixture("");
+            var project = Path.Combine(fixture.projectRoot, fixture.config.projectJsonDirectory, "project.json");
+            WriteProjectJson(project, @"{""metadata"":{""localExport"":true}}", 1);
+            Assert.IsTrue(NeoComposeLocalExport.TryGetLocalWorkspace(fixture.projectRoot, fixture.config, out var missing));
+            Assert.IsEmpty(missing);
+            var sidecar = Path.Combine(fixture.projectRoot, NeoComposeExportIngest.SidecarPath);
+            File.WriteAllText(sidecar, Newtonsoft.Json.JsonConvert.SerializeObject(fixture.sidecar));
+            Assert.IsTrue(NeoComposeLocalExport.TryGetLocalWorkspace(fixture.projectRoot, fixture.config, out var workspace));
+            Assert.AreEqual(fixture.workspaceRoot, workspace);
+        }
+
+        [Test]
+        public void BuildGuard_RechecksLocalStampEvenWhenTimestampsArePreserved()
+        {
+            using var fixture = new IngestFixture("");
+            var project = Path.Combine(fixture.projectRoot, fixture.config.projectJsonDirectory, "project.json");
+            WriteProjectJson(project, @"{""metadata"":{""localExport"":false}}", 1);
+            Assert.IsFalse(NeoComposeLocalExport.TryGetLocalWorkspace(fixture.projectRoot, fixture.config, out _));
+            WriteProjectJson(project, @"{""metadata"":{""localExport"":true }}", 1);
+            Assert.Throws<UnityEditor.Build.BuildFailedException>(() =>
+                NeoComposeLocalExportBuildProcessor.RefuseLocalExport(fixture.projectRoot, fixture.config));
+        }
+
+        [Test]
+        public void OutputDirectories_CanonicalizeDotAndEmptySegments()
+        {
+            Assert.IsTrue(NeoComposePathUtility.TryNormalizeResourcesDirectory(
+                "Assets//./Resources//Neo/.", out var path, out _));
+            Assert.AreEqual("Assets/Resources/Neo", path);
+        }
+
+        [Test]
         public void Ingest_AppliesTheExportConfigAndSchedulesPostSynchronize()
         {
             using var fixture = new IngestFixture("");
@@ -480,6 +609,8 @@ namespace NeoCompose.Tests
                 NeoTestExport.Write(
                     ProjectJsonDirectory,
                     ProjectJsonWithFiles(filesJson)
+                        .Replace("project-1", this.config.projectId)
+                        .Replace("version-1", this.config.versionId)
                         .Replace(@"""textureTemplates"": {}", @"""textureTemplates"": {" + textureTemplatesJson + "}"));
                 sidecar = new NeoComposeExportSidecar
                 {
