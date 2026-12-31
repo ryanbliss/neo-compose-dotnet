@@ -6588,6 +6588,14 @@ namespace NeoCompose.Runtime.NeoScript
             object? key = constantKey is { primitiveResolved: true }
                 ? constantKey.primitive
                 : EvalPointer(keyOf.key, scope, ctx);
+            if (constantKey is null && receiver is NeoObjectRecord { detachedTo: { } released })
+            {
+                receiver = RuntimeCollection(released, ctx);
+                receiverRow = null;
+                storedReceiver = receiver as NeoObjectRecord;
+                if (reportReceiver)
+                    reportedReceiver = receiver;
+            }
             if (receiver is null)
             {
                 throw new NSGetterRuntimeError(
@@ -6670,19 +6678,25 @@ namespace NeoCompose.Runtime.NeoScript
                 if ((storedDictionary ?? FindRowReference(receiver, ctx)) is { } dictionaryReference
                     && dictionaryReference.CollectionMember(ctx.client) is DictionaryMember declaration
                     && (!keyOf.storedKey || declaration.keyMemberId is not null)
-                    && ctx.client.ReadValue(dictionaryReference.ownership, dictionaryReference.valueId, ref dictionaryReference.node) is ObjectMemberValue dictionaryRow
-                    && (dictionaryRow.comparer is not null || declaration.keyMemberId is not null))
+                    && ctx.client.ReadValue(dictionaryReference.ownership, dictionaryReference.valueId, ref dictionaryReference.node) is ObjectMemberValue dictionaryRow)
                 {
-                    string? matched = StoredDictionaryKey(dictionaryRow, dictionaryReference.ownership, key, ctx, out _, declaration);
-                    if (matched is null && declaration.keyMemberId is not null)
+                    // A key can call native code outside this context. Its
+                    // dictionary view may still point at the previous row.
+                    if (storedReceiver is not null && !ReferenceEquals(storedReceiver.Source, dictionaryRow))
+                        storedReceiver.Refresh(dictionaryRow);
+                    if (dictionaryRow.comparer is not null || declaration.keyMemberId is not null)
                     {
-                        if (missingAsNull)
-                            return null;
-                        throw NeoCollectionErrors.KeyNotFound(PayloadText(key, DictionaryKeyType(declaration, ctx.client, dictionaryRow), ctx));
+                        string? matched = StoredDictionaryKey(dictionaryRow, dictionaryReference.ownership, key, ctx, out _, declaration);
+                        if (matched is null && declaration.keyMemberId is not null)
+                        {
+                            if (missingAsNull)
+                                return null;
+                            throw NeoCollectionErrors.KeyNotFound(PayloadText(key, DictionaryKeyType(declaration, ctx.client, dictionaryRow), ctx));
+                        }
+                        k = matched ?? k;
+                        // A scripted comparer may have run.
+                        storedDictionary = null;
                     }
-                    k = matched ?? k;
-                    // A scripted comparer may have run.
-                    storedDictionary = null;
                 }
                 if (storedDictionary is null)
                 {
@@ -6753,30 +6767,12 @@ namespace NeoCompose.Runtime.NeoScript
                 return ReadListEntry(current, keyPointer, scope, ctx);
             // A primitive entry is its own value: only a value id
             // resolves through the list's row.
-            object? entry = RawListEntry(list, keyPointer, scope, ctx, out int index);
+            object? entry = RawListEntry(ref list, keyPointer, scope, ctx, out int index);
             if (entry is not string)
                 return ReadNestedCollectionAlias(entry, ctx);
-            if (TryReadReplacedEntry(list, keyPointer, index, ctx, out object? held))
-                return held;
             if (FindRowReference(list, ctx) is { } listRef)
                 return ReadListEntry(list, listRef, index, entry, ctx);
             return HoldsValues(list) ? entry : ResolveValueIfId(entry, ctx, null, CollectionEntryMember(null, list, ctx));
-        }
-
-        /// <summary>
-        /// Reads an entry of a list the index's own code replaced: the list
-        /// then holds its entries itself, or in another row once stored again.
-        /// </summary>
-        private static bool TryReadReplacedEntry(object?[] list, Pointer keyPointer, int index, Context ctx, out object? value)
-        {
-            value = null;
-            if (!RunsCode(keyPointer) || CurrentList(list, ctx) is not object?[] now || ReferenceEquals(now, list))
-                return false;
-            object? entry = now[ListPosition(now.Length, index)];
-            value = entry is string && FindRowReference(now, ctx) is { } row
-                ? ReadListEntry(now, row, index, entry, ctx)
-                : ReadNestedCollectionAlias(entry, ctx);
-            return true;
         }
 
         private static object? ReadListEntry(object?[] list, RowReference listRef, int index, object entry, Context ctx)
@@ -6890,9 +6886,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         // A selection mutation needs the row id before the read resolves the selection.
         internal static object? RawListEntry(object?[] list, Pointer keyPointer, NeoScriptScope scope, Context ctx) =>
-            RawListEntry(list, keyPointer, scope, ctx, out _);
+            RawListEntry(ref list, keyPointer, scope, ctx, out _);
 
-        private static object? RawListEntry(object?[] list, Pointer keyPointer, NeoScriptScope scope, Context ctx, out int idx)
+        private static object? RawListEntry(ref object?[] list, Pointer keyPointer, NeoScriptScope scope, Context ctx, out int idx)
         {
             // A number variable indexes without boxing its value.
             if (keyPointer is VariablePointer indexVariable && scope.TryReadNumber(indexVariable, out double position))
@@ -6902,6 +6898,10 @@ namespace NeoCompose.Runtime.NeoScript
             else
             {
                 var key = EvalPointer(keyPointer, scope, ctx);
+                // Evaluate the key once. Its code can change the size or order
+                // of this list, or move it to another slot.
+                if (RunsCode(keyPointer) && CurrentList(list, ctx) is object?[] current)
+                    list = ReadNestedCollectionAlias(current, ctx) as object?[] ?? current;
                 if (key is string valueId)
                 {
                     Dictionary<string, int> identity = ListIdentityIndexes.GetValue(
@@ -7068,11 +7068,25 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 // An entry of a stored list can be pending when the list isn't.
                 if (AsList(receiver) is { } list && !ctx.client.CommitRemovedScriptAlias(list, ctx)
-                    && ctx.CollectionRowReference(list) is { } listRef
-                    && RawListEntry(list, keyOf.keyOf.key, scope, ctx, out int index) is string id)
+                    && ctx.CollectionRowReference(list) is { } listRef)
                 {
-                    if (TryReadReplacedEntry(list, keyOf.keyOf.key, index, ctx, out value))
+                    object? raw = RawListEntry(ref list, keyOf.keyOf.key, scope, ctx, out int index);
+                    if (raw is not string id)
+                    {
+                        value = ReadNestedCollectionAlias(raw, ctx);
                         return null;
+                    }
+                    if (RunsCode(keyOf.keyOf.key))
+                    {
+                        // The index has already run. Follow the original list,
+                        // even if its field now points to a different one.
+                        if (ctx.CollectionRowReference(list) is not { } current)
+                        {
+                            value = HoldsValues(list) ? raw : ResolveValueIfId(raw, ctx, null, CollectionEntryMember(null, list, ctx));
+                            return null;
+                        }
+                        listRef = current;
+                    }
                     owner = (listRef.ownership, id);
                     if (ctx.client.PendingScriptWrites is { } held && Answers(held, listRef.ownership, id, read) is { } entry)
                     {
@@ -9369,7 +9383,7 @@ namespace NeoCompose.Runtime.NeoScript
             for (int i = 0; i < info.args.Length; i++)
             {
                 NeoClient.LocalTaint taint = argumentTaint is null ? default : NeoClient.BeginLocalTaint();
-                argumentValues[resolved.argumentPositions[i]] = EvalPointer(
+                argumentValues[resolved.argumentPositions[i]] = EvalConstructorInput(
                     info.args[i].valuePointer,
                     scope,
                     ctx);
@@ -9613,6 +9627,36 @@ namespace NeoCompose.Runtime.NeoScript
             return CreatedCollection(KeepDerivedOf(dictionary, copy, entryType), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type), (NeoTypeRules.Plain(type) as CollectionTypeInfo)?.keyTypeInfo);
         }
 
+        // Both constructor paths can capture an entry before its previous
+        // owner publishes the removal. Settle only a collection containing
+        // that entry, before the constructor can copy it into another store.
+        private static object? EvalConstructorInput(Pointer pointer, NeoScriptScope scope, Context ctx)
+        {
+            object? value = EvalPointer(pointer, scope, ctx);
+            ObserveTransferredEntries(value, ctx);
+            return value;
+        }
+
+        internal static void ObserveTransferredEntries(object? value, Context ctx)
+        {
+            if (!ctx.client.HoldsScriptReleases)
+                return;
+            bool Released(object? item) => item is NeoObjectRecord { valueId: { } id } record
+                && ctx.client.CommitRemovedScriptReference(record.valueOwnership, id);
+            if (value is object?[] list)
+            {
+                foreach (object? entry in list)
+                    if (Released(entry))
+                        break;
+            }
+            else if (value is RuntimeDictionary dictionary)
+            {
+                foreach (int slot in dictionary.Table.Slots())
+                    if (Released(dictionary.Table.ValueAt(slot)))
+                        break;
+            }
+        }
+
         /// <summary>
         /// P43 §6.1 step 4 — the call-site initializer block is evaluated
         /// AFTER the body, as in C# where an object initializer's expressions
@@ -9628,7 +9672,7 @@ namespace NeoCompose.Runtime.NeoScript
             NeoScriptScope scope) => (constructionCtx, index) =>
         {
             NeoClient.LocalTaint taint = NeoClient.BeginLocalTaint();
-            fields[index].value = EvalPointer(info.fields[index].valuePointer, scope, constructionCtx);
+            fields[index].value = EvalConstructorInput(info.fields[index].valuePointer, scope, constructionCtx);
             fields[index].readMutable = NeoClient.EndValueTaint(taint);
         };
 
@@ -10244,7 +10288,7 @@ namespace NeoCompose.Runtime.NeoScript
                     // this IR has no body, so there is nothing for a field
                     // expression to observe, and both runtimes pin the
                     // legacy order here.
-                    fields[i].value = EvalPointer(
+                    fields[i].value = EvalConstructorInput(
                         constructor.info.fields[i].valuePointer,
                         scope,
                         ctx);
@@ -14617,11 +14661,11 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueNode? node)
         {
             var rowCacheKey = RowCacheRowKey(ownership, row.id);
-            // Private contexts miss publication. Keep a retained set array bound
+            // Private contexts miss publication. Keep a retained array bound
             // to its original row, but rebuild the canonical view for a new row.
             if (ctx.rowUnwrapCache.TryGetValue(rowCacheKey, out var rowKeys) && rowKeys.TryGet(memberId, out var cached)
-                && !(member is null or SetMember && cached is object?[] && ctx.TryRowReference(cached, out var set)
-                    && set.member is SetMember && !ReferenceEquals(set.CollectionSource, row)))
+                && !(member is null or SetMember or ListMember && cached is object?[] && ctx.TryRowReference(cached, out var collection)
+                    && collection.member is SetMember or ListMember && !ReferenceEquals(collection.CollectionSource, row)))
             {
                 // Private and retired graphs miss native commit notifications.
                 // A memo miss gives us the current row, so refresh a stale
@@ -14682,9 +14726,9 @@ namespace NeoCompose.Runtime.NeoScript
                     member);
                 if (node is { live: true } && SameId(node.id, row.id))
                     reference.node = node;
-                // Even a node-less set snapshot needs its exact source row.
-                // The reader compares that identity before using the live index.
-                if (member is SetMember || node is { live: true } && member is ListMember or DictionaryMember)
+                // A private context may miss a native write. Even without a node,
+                // compare the source row before reusing an array snapshot.
+                if (member is SetMember or ListMember || node is { live: true } && member is DictionaryMember)
                     reference.RecordCollectionSource(ctx.client, row);
                 // Records and arrays are built per unwrap; a vector, colour,
                 // or delegate is the row's own instance and may already be
@@ -15019,7 +15063,7 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     array[i] = arrayRow.value[i];
                 }
-                if (ctx.TryRowReference(array, out var patched) && patched.member is SetMember)
+                if (ctx.TryRowReference(array, out var patched) && patched.member is SetMember or ListMember)
                     patched.RecordCollectionSource(ctx.client, row);
                 return true;
             }
@@ -15604,6 +15648,7 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueOwnership targetOwnership,
             string targetId)
         {
+            ctx.client.MoveCalledCollection(sourceOwnership, sourceId, targetOwnership, targetId);
             RowKey sourceRowKey = RowCacheRowKey(sourceOwnership, sourceId);
             if (!ctx.rowUnwrapCache.TryGetValue(
                     sourceRowKey,

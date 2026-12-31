@@ -3736,6 +3736,12 @@ namespace NeoCompose.Runtime
                     args[0] = option[0];
                 if (call?.replaced is { } replaced)
                     mutate = CollectionMutation.Local(replaced);
+                else if (call is not null && mutate.Stored is { } original
+                    && (call.ownership != original.ownership || call.valueId != original.rowId))
+                {
+                    mutate = CollectionMutation.Target(ResolveCollectionRow(client, instruction.target.typeInfo,
+                        call.ownership, call.valueId, original.Declaration, null));
+                }
                 if (detachedCall)
                 {
                     detachedCall = false;
@@ -5110,12 +5116,18 @@ namespace NeoCompose.Runtime
             {
                 throw new NSGetterRuntimeError("Collection mutation target is not backed by a Neo value row.");
             }
+            return ResolveCollectionRow(client, target.typeInfo, ownership, rowId, member, preparedPlan);
+        }
+
+        private static NeoResolvedCollectionTarget ResolveCollectionRow(NeoClient client, TypeInfo typeInfo,
+            NeoValueOwnership ownership, string rowId, JsonMember? member, NeoWritePlan? preparedPlan)
+        {
             ownership = client.ConstructionOwnership(ownership, rowId);
             if (preparedPlan is null && client.PendingScriptWrites?.Target(ownership, rowId) is NeoResolvedCollectionTarget pending)
                 return pending;
-            if (member is null && target.typeInfo.type is MemberKind.List or MemberKind.Set or MemberKind.Lookup)
+            if (member is null && typeInfo.type is MemberKind.List or MemberKind.Set or MemberKind.Lookup)
                 client.TryInferMemberForValueId(rowId, out member);
-            if (target.typeInfo is not LookupTypeInfo
+            if (typeInfo is not LookupTypeInfo
                 && member is ListMember listMember && client.IsUnorderedList(listMember))
             {
                 if (ownership == NeoValueOwnership.Asset
@@ -5133,13 +5145,13 @@ namespace NeoCompose.Runtime
             {
                 // A Set<T> target holds an owned Set or a lookup set: the
                 // stored member picks the semantics, not the static type.
-                if (target.typeInfo is LookupTypeInfo lookupTypeInfo && member is not SetMember)
+                if (typeInfo is LookupTypeInfo lookupTypeInfo && member is not SetMember)
                 {
                     return new NeoLookupSetWriteTarget(rowId, lookupTypeInfo, ownership, preparedPlan, member as EnumMember);
                 }
                 return new NeoListWriteTarget(
                     rowId,
-                    EntryTypeInfo(target.typeInfo),
+                    EntryTypeInfo(typeInfo),
                     client.TryResolveCollectionEntryMember(member, row),
                     ownership,
                     preparedPlan,
@@ -5150,7 +5162,7 @@ namespace NeoCompose.Runtime
             }
             if (row is ObjectMemberValue)
             {
-                return new NeoDictionaryWriteTarget(rowId, EntryTypeInfo(target.typeInfo),
+                return new NeoDictionaryWriteTarget(rowId, EntryTypeInfo(typeInfo),
                     client.TryResolveCollectionEntryMember(member, row), ownership, preparedPlan)
                 {
                     Declaration = member
@@ -6766,10 +6778,19 @@ namespace NeoCompose.Runtime
                     out HashSet<string>? movedIds, currentDestinationValueId, destinationParentId: destinationParentId, requestedSlot: (destinationParentId, destinationKey));
                 if (movedIds is not null && hadSourceOwnership)
                 {
-                    Action retarget = () => NSGetterEvaluator.RetargetCachedRowsAfterMove(ctx, sourceOwnership, ownership, movedIds);
-                    NSGetterEvaluator.AfterHeldCommit(plan, retarget);
-                    // A held write moves the aliases now, so a refusal moves them back.
-                    plan.HeldBy?.OnRollback(() => NSGetterEvaluator.RetargetCachedRowsAfterMove(ctx, ownership, sourceOwnership, movedIds));
+                    void Retarget(NeoValueOwnership from, NeoValueOwnership to)
+                    {
+                        if (sourceOwnership == client.PersistedOwnership && ownership == NeoValueOwnership.Session)
+                        {
+                            var scratch = new List<object>();
+                            foreach (string id in movedIds)
+                                NSGetterEvaluator.RetargetCachedRowAfterShadow(ctx, null, from, id, to, id, scratch);
+                        }
+                        else
+                            NSGetterEvaluator.RetargetCachedRowsAfterMove(ctx, from, to, movedIds);
+                    }
+                    NSGetterEvaluator.AfterHeldCommit(plan, () => Retarget(sourceOwnership, ownership));
+                    plan.HeldBy?.OnRollback(() => Retarget(ownership, sourceOwnership));
                 }
                 return importedId;
             }
@@ -7472,6 +7493,8 @@ namespace NeoCompose.Runtime
                     && NSGetterEvaluator.FindRowReference(value, ctx, observe: false) is { } source
                     && source.ownership != ownership)
                     client.CommitRemovedScriptReference(source.ownership, source.valueId);
+                if (member is ListMember or DictionaryMember)
+                    NSGetterEvaluator.ObserveTransferredEntries(value, ctx);
                 client.CommitLetGoCollections(value, ctx);
                 PrepareWrite(client, plan =>
                 {

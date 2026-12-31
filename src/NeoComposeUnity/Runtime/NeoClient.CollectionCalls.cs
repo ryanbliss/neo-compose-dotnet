@@ -17,8 +17,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal sealed class CollectionCallTarget
         {
-            internal readonly NeoValueOwnership ownership;
-            internal readonly string valueId;
+            internal NeoValueOwnership ownership;
+            internal string valueId;
             internal object? replaced;
 
             internal CollectionCallTarget(NeoValueOwnership ownership, string valueId)
@@ -47,6 +47,21 @@ namespace NeoCompose.Runtime
         }
 
         internal void EndCollectionCall(CollectionCallTarget call) => collectionCalls.Remove(call);
+
+        // An argument can move the receiver into another field or store.
+        // Follow the same row transition as a local holding the receiver.
+        internal void MoveCalledCollection(NeoValueOwnership source, string sourceId, NeoValueOwnership target, string targetId)
+        {
+            for (int i = 0; i < collectionCalls.Count; i++)
+            {
+                var call = collectionCalls[i];
+                if (call.replaced is null && call.ownership == source && call.valueId == sourceId)
+                {
+                    call.ownership = target;
+                    call.valueId = targetId;
+                }
+            }
+        }
 
         internal bool HasCollectionCall(NeoValueOwnership ownership, string valueId)
         {
