@@ -1703,6 +1703,37 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void NeoScriptGridQuery_RejectedPlacementStaysObservableWithoutCreatingAnAlias()
+        {
+            const string id = "class-backed-placement";
+            var data = BuildCellPatternTileGridProjectData();
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
+            var filter = new ClassTypeInfo { type = MemberKind.Class, classId = OtherTileClassId, required = true };
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Asset, "shop-1", "filtered", NeoValueOwnership.Asset);
+            var enclosing = client.BeginGetterReadCapture();
+            Assert.IsFalse(NeoWorldQuerySequence.TryRead(client, id, filter, ctx, out var rejected));
+            Assert.IsNull(rejected);
+            client.MemoizeGetter(key, 0, null, client.EndGetterReadCapture(enclosing));
+            Assert.IsFalse(ctx.rowUnwrapCache.ContainsKey(new NSGetterEvaluator.RowKey(NeoValueOwnership.Asset, id)));
+            Assert.IsTrue(client.FindMemoizedGetter(key)!.reads!.Contains(id));
+
+            var tile = (ObjectMemberValue)data.values[id];
+            client.SetWritableValue(NeoValueOwnership.Save, new ObjectMemberValue
+            {
+                id = id,
+                classId = OtherTileClassId,
+                containerId = tile.containerId,
+                value = tile.value,
+            });
+            Assert.IsNull(client.FindMemoizedGetter(key));
+            Assert.IsTrue(NeoWorldQuerySequence.TryRead(client, id, filter, ctx, out var accepted));
+            Assert.AreEqual(id, NSGetterEvaluator.FindRowIdByReference(accepted, ctx));
+            Assert.IsTrue(ctx.rowUnwrapCache.ContainsKey(new NSGetterEvaluator.RowKey(NeoValueOwnership.Save, id)));
+        }
+
+        [Test]
         public void NeoScriptGridQuery_ATypeArgumentKeepsOrSkipsEachCellsWinner()
         {
             ProjectData data = BuildCellPatternTileGridProjectData();
