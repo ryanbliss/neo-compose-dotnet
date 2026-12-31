@@ -34,9 +34,10 @@ namespace NeoCompose.Runtime
             Asset,
         }
 
-        // Keep the two common layers directly, without building a node for
-        // every saved field and virtual default that no hook will read.
-        private readonly Dictionary<string, (NeoValueNode? node, MemberValue? save, MemberValue? row, NeoValueOwnership store)>
+        // Most departures have at most one Session or Save row over a
+        // virtual default. Keep those rows directly until a hook reads them.
+        private readonly Dictionary<string, (NeoValueNode? node, MemberValue? stored, RowLayer layer,
+            MemberValue? virtualRow, NeoValueOwnership virtualOwnership)>
             departedNodes = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Dictionary<string, string>> departedClassChildren = new(StringComparer.Ordinal);
         // Nodes made for a departed id's replacement. They stay out of
@@ -94,7 +95,7 @@ namespace NeoCompose.Runtime
             if (!retain || removed.node == null && (saveData.values.ContainsKey(id) || sessionData.values.ContainsKey(id)
                 || data.values.ContainsKey(id) || userSource.userData.values.ContainsKey(id)))
                 return true;
-            if (removed.row is { IsRemoved: false } row && departedNodes.TryAdd(id, (null, null, row, removed.owner)))
+            if (removed.row is { IsRemoved: false } row && departedNodes.TryAdd(id, (null, null, default, row, removed.owner)))
                 CaptureDepartedClass(id, row);
             return true;
         }
@@ -158,10 +159,10 @@ namespace NeoCompose.Runtime
                     || after is ObjectMemberValue { classId: var classId } && classId == old.classId))
                 return;
             CaptureDepartedClass(id, previous, detached);
-            if (session is null && user is null && asset is null)
-                departedNodes.Add(id, (null, save, virtualRow, virtualOwnership));
+            if (user is null && asset is null && (session is null || save is null))
+                departedNodes.Add(id, (null, session ?? save, session is null ? RowLayer.Save : RowLayer.Session, virtualRow, virtualOwnership));
             else
-                departedNodes.Add(id, (NeoValueNode.Departed(id, session, save, user, asset, virtualRow, virtualOwnership), null, null, default));
+                departedNodes.Add(id, (NeoValueNode.Departed(id, session, save, user, asset, virtualRow, virtualOwnership), null, default, null, default));
             // Holders resolve the id again, and meet the departed rows or the
             // replacement.
             if (node is not null)
@@ -198,8 +199,11 @@ namespace NeoCompose.Runtime
             var entry = departedNodes[id];
             if (entry.node is not null)
                 return entry.node;
-            var node = NeoValueNode.Departed(id, null, entry.save, null, null, entry.row, entry.store);
-            departedNodes[id] = (node, null, null, default);
+            var node = NeoValueNode.Departed(id,
+                entry.layer == RowLayer.Session ? entry.stored : null,
+                entry.layer == RowLayer.Save ? entry.stored : null,
+                null, null, entry.virtualRow, entry.virtualOwnership);
+            departedNodes[id] = (node, null, default, null, default);
             return node;
         }
 

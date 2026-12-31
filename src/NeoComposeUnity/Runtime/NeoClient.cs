@@ -12427,8 +12427,8 @@ namespace NeoCompose.Runtime
                 // A hook can request a literal even after the owner left Save.
                 // Never install such a child into a live store or a grid index.
                 departedNodes.Add(row.id, owner == NeoValueOwnership.Save
-                    ? (null, row, null, default)
-                    : (null, null, row, owner));
+                    ? (null, row, RowLayer.Save, null, default)
+                    : (null, null, default, row, owner));
                 return;
             }
             if (owner == NeoValueOwnership.Save && row.containerId == null && row.comparer == null

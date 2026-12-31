@@ -537,6 +537,36 @@ namespace NeoCompose.Tests
             Assert.AreEqual(105, Convert.ToInt32(plant.Get<NeoMemberNSProperty>("Tally").Compute("plant-0").value));
         }
 
+        [TestCase(NeoValueOwnership.Session)]
+        [TestCase(NeoValueOwnership.Save)]
+        public void DepartureHookReadsTheOriginalStoreAfterRemoval(NeoValueOwnership store)
+        {
+            using Fixture fixture = BuildHooked(plants: 0);
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            const string id = "temporary-plant";
+            client.SetWritableValues(store, new MemberValue[]
+            {
+                Plant(id, "class-plant", containerId: null),
+                Number(id + "-count", 7),
+                Number(id + "-runs", 0),
+            });
+            fixture.recorded.Clear();
+            // A queued hook can run after its receiver and children have
+            // left the store. Only the hook can still read those rows.
+            var node = client.ResolveClassNode("class-plant");
+            var hook = client.EffectFunction(node.HookMember(NeoLifecycleHooks.OnUnload), store);
+            client.RunTransaction(() =>
+            {
+                client.RemoveTemporaryWritableValueGraph(store, id);
+                Assert.IsTrue(client.IsDeparted(id));
+                Assert.IsFalse(client.TryGetValue(store, id, out MemberValue? _));
+                client.RunLifecycleHook(node, NeoLifecycleHooks.OnUnload, hook, id, Array.Empty<object?>(), departure: true);
+            });
+            CollectionAssert.AreEqual(new[] { (id, 2007) }, fixture.recorded);
+            Assert.IsFalse(client.IsDeparted(id));
+        }
+
         [Test]
         public void APartitionUnloadRunsOnUnloadOverItsDepartedRows()
         {

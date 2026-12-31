@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.116.12] - 2026-12-31
+
+- Reuse constructor declarations across area loads and look up nested defaults only when needed.
+- Reduce allocations during area changes by waiting until a lifecycle hook reads a removed Session row to build its value node.
+
 ## [0.116.11] - 2026-12-31
 
 - Reduce the time and memory spent ordering stored values for constructor replay when loading an area.

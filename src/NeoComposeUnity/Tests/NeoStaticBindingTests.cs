@@ -62,9 +62,13 @@ namespace NeoCompose.Tests
             using var reading = NeoTestSaveStack.ClientFromSchema(loading.ProjectDataForRuntime);
             MemberValue row = loading.ProjectDataForRuntime.valuePartitions.Load("actions").Rows["profile-tag-default"];
             Assert.IsNull(NeoGeneratedTypesSupport.InitializerActionOwnerMember(reading, row));
+            var declarations = reading.AuthoredIndexes.initializers;
+            Assert.NotNull(declarations);
 
             loading.LoadValuePartition("actions");
             Assert.AreEqual("profile-tags", NeoGeneratedTypesSupport.InitializerActionOwnerMember(reading, row));
+            Assert.AreSame(declarations, reading.AuthoredIndexes.initializers,
+                "Loading default rows must not rebuild the project declarations.");
         }
 
         [Test]
