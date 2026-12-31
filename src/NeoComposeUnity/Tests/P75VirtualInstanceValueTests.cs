@@ -4330,6 +4330,10 @@ namespace NeoCompose.Tests
             AddList("list-after", "list-after-values");
             AddLookup("lookup-before", "lookup-before-values", "list-after");
             AddArray("lookup-before-values", "lookup-first-child");
+            // A late conflict must retract the lookup's earlier tentative
+            // edge and stop it claiming subsequent entries.
+            ((ArrayMemberValue)data.values["lookup-before-values"]).value =
+                new[] { "earlier-reference", "lookup-first-child", "later-reference" };
             AddArray("list-after-values", "lookup-first-child");
             AddList("list-before", "list-before-values");
             AddLookup("lookup-after", "lookup-after-values", "list-before");
@@ -4342,6 +4346,8 @@ namespace NeoCompose.Tests
                 client,
                 new object[] { data.values.Values.ToArray() })!;
             stopwatch.Stop();
+            Assert.IsFalse(parents.ContainsKey("earlier-reference"));
+            Assert.IsFalse(parents.ContainsKey("later-reference"));
             Assert.AreEqual("list-after-values", parents["lookup-first-child"]);
             Assert.AreEqual("list-before-values", parents["list-first-child"]);
             TestContext.WriteLine(
