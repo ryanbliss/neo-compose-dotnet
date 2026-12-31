@@ -2008,7 +2008,7 @@ namespace NeoCompose.Runtime.Json
 
         /// <summary>
         /// The <see cref="containerId"/> of an authored entry that a script
-        /// removed while a constructor argument still holds it.
+        /// removed while a reference still holds it.
         /// </summary>
         internal const string NoContainer = "";
 
@@ -2127,8 +2127,6 @@ namespace NeoCompose.Runtime.Json
     /// </summary>
     public sealed class NullMemberValue : MemberValue<object?>
     {
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        internal NeoTileSaveLocation? tileEdit;
     }
 
     /// <summary>Stored value for a Bool member.</summary>
@@ -2184,8 +2182,6 @@ namespace NeoCompose.Runtime.Json
     /// <summary>Stored value for a Dictionary / Class member.</summary>
     public sealed class ObjectMemberValue : MemberValue<Dictionary<string, string>?>
     {
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        internal NeoTileSaveLocation? tileEdit;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public int[]? tileSize;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public double? tilePlacedAt;

@@ -104,7 +104,7 @@ namespace NeoCompose.Runtime
                     || next.hasInstanceAppliedVariant
                     || next.genericBindings is not null
                     || next.mark is not null
-                    || next.containerId != previous.containerId
+                    || EffectiveContainer(next) != EffectiveContainer(previous)
                     || next.mapKey != previous.mapKey
                     || next.sourceValueId != previous.sourceValueId
                     || !next.createdAt.Equals(previous.createdAt)
@@ -221,8 +221,9 @@ namespace NeoCompose.Runtime
         {
             var pending = new Queue<string>();
             pending.Enqueue(placement.id);
-            if (!string.IsNullOrEmpty(placement.containerId))
-                pending.Enqueue(placement.containerId!);
+            var owner = EffectiveContainer(placement);
+            if (!string.IsNullOrEmpty(owner))
+                pending.Enqueue(owner!);
             var visited = new HashSet<string>();
             var grids = new HashSet<string>();
             var links = new HashSet<string>();
@@ -240,7 +241,7 @@ namespace NeoCompose.Runtime
                     if (HasWorldKind(objectRow.classId, "tileLayerLink"))
                         links.Add(id);
                 }
-                string? containerId = row?.containerId;
+                string? containerId = EffectiveContainer(row);
                 if (!string.IsNullOrEmpty(containerId))
                     pending.Enqueue(containerId!);
                 // Containment only, as the validator walks: a row that
@@ -262,7 +263,7 @@ namespace NeoCompose.Runtime
             if (primitive == null || linkValueId == null)
                 return false;
             link = primitive.ResolveGridLink(linkValueId);
-            if (link is { IsTileLink: true } && link.ListValueId == placement.containerId)
+            if (link is { IsTileLink: true } && link.ListValueId == owner)
                 return true;
             if (ranges == null)
                 return false;
@@ -272,9 +273,9 @@ namespace NeoCompose.Runtime
             // graph, including rows which have only a forward containment edge.
             if (!primitive.PlacementGraph.Nodes.TryGetValue(linkValueId, out var node) || !node.Enabled ||
                 node.Link is not { IsTileLink: true, ListValueId: { } listId } candidate ||
-                (placement.containerId != null && placement.containerId != listId))
+                (owner != null && owner != listId))
                 return false;
-            if (placement.containerId == null)
+            if (owner == null)
             {
                 membership ??= new();
                 if (!membership.TryGetValue(listId, out var entries))

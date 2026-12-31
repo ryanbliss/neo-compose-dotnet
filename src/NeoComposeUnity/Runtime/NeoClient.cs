@@ -2858,7 +2858,7 @@ namespace NeoCompose.Runtime
                     return StoredMemberPath(member);
                 if (visiting.Add(rowId))
                 {
-                    if (TryGetValue(rowId, out MemberValue? row) && row.containerId is string parentId
+                    if (TryGetValue(rowId, out MemberValue? row) && EffectiveContainer(row) is { Length: > 0 } parentId
                         && TryGetValue(parentId, out MemberValue? parent)
                         && ChildPath(rowId, parentId, parent) is string stampedPath)
                         return stampedPath;
@@ -5322,13 +5322,12 @@ namespace NeoCompose.Runtime
             }
             foreach (string memberId in authoredMembers)
             {
-                // A row in the selected writable overlay replaces its authored
-                // counterpart, including moving it to another container or
-                // tombstoning it. The membership indexes let this remain O(the
-                // members of this container), rather than O(all value rows).
-                if (store is not null && store.values.ContainsKey(memberId))
+                // A stamped overlay already supplied its own membership above.
+                if (store is not null && store.values.TryGetValue(memberId, out var overlay)
+                    && (overlay.IsRemoved || overlay.containerId != null))
                     continue;
-                yield return memberId;
+                if (!ReleasesEntry(sourceOwnership, memberId))
+                    yield return memberId;
             }
         }
 
@@ -5379,10 +5378,9 @@ namespace NeoCompose.Runtime
             }
             if (candidateReadPlan?.Rows.TryGetValue((childOwnership, childValueId), out MemberValue? proposedChild) == true)
                 child = proposedChild;
-            if (child is not null && !child.IsRemoved
-                && !string.IsNullOrEmpty(child.containerId))
+            if (EffectiveContainer(child) is { Length: > 0 } ownerId)
             {
-                parentValueId = child.containerId;
+                parentValueId = ownerId;
                 if (TryFindContainerOwnership(parentValueId!, childOwnership, out NeoValueOwnership containerOwnership))
                     parentOwnership = containerOwnership;
                 return true;
@@ -5762,7 +5760,7 @@ namespace NeoCompose.Runtime
                     ownership,
                     childValueId,
                     out MemberValue? child)
-                && child.containerId == parentValueId)
+                && EffectiveContainer(child) == parentValueId)
             {
                 return true;
             }
@@ -7273,8 +7271,8 @@ namespace NeoCompose.Runtime
                     return true;
                 }
                 if (TryReadInferenceRow(valueId, out MemberValue? containedValue)
-                    && !string.IsNullOrEmpty(containedValue.containerId)
-                    && TryInferMemberForValueId(containedValue.containerId!, Visiting(), out Member? containerMember, ownership)
+                    && EffectiveContainer(containedValue) is { Length: > 0 } containerId
+                    && TryInferMemberForValueId(containerId, Visiting(), out Member? containerMember, ownership)
                     && TryResolveCollectionEntryMember(containerMember) is Member containedMember)
                 {
                     member = containedMember;
@@ -8981,7 +8979,6 @@ namespace NeoCompose.Runtime
                 }
             }
 
-            // Refuse an unrecoverable legacy edit before installing any of the partition.
             bool rebased = RebaseTileEdits(mapKey, rows);
             authoredValueInferenceIndex = null;
             authoredClassOwnedRoots = null;
@@ -9389,6 +9386,10 @@ namespace NeoCompose.Runtime
                 return ReferenceEquals(index.Inline?.Source, inline) ? index.Inline : null;
             return index.Snapshot;
         }
+
+        // An unstamped override inherits membership. NoContainer explicitly ends it.
+        private string? EffectiveContainer(MemberValue? row) =>
+            row is { IsRemoved: false } ? row.containerId ?? authoredContainerByRow.GetValueOrDefault(row.id) : null;
 
         // Resolve only changed edges. A null stamp can inherit membership
         // from a lower store, while a tombstone hides it in every store.
@@ -13130,7 +13131,7 @@ namespace NeoCompose.Runtime
                     return false;
 
                 if ((TryGetWritableValue(ownership, id, out MemberValue? row)
-                        || TryGetOverlaidValue(ownership, id, out row)) && row.containerId is string container)
+                        || TryGetOverlaidValue(ownership, id, out row)) && EffectiveContainer(row) is { Length: > 0 } container)
                     pending.Enqueue(container);
                 // The collector treats all ids in a live expansion as edges
                 // from its root, in addition to ordinary class-field links.
@@ -13451,13 +13452,16 @@ namespace NeoCompose.Runtime
                 {
                     if (store.values.TryGetValue(id, out var overlayRow))
                     {
-                        // A removal marker remains reachable containment state
-                        // for this authored membership. Any live overlay row
-                        // replaces the authored stamp and is emitted only from
-                        // its current indexed container below.
-                        if (overlayRow.IsRemoved && emitted.Add(id))
-                            yield return id;
-                        continue;
+                        // Both removal markers and NoContainer suppress the authored
+                        // entry. Collecting either would put it back in the list.
+                        if (overlayRow.IsRemoved || overlayRow.containerId == MemberValue.NoContainer)
+                        {
+                            if (emitted.Add(id))
+                                yield return id;
+                            continue;
+                        }
+                        if (overlayRow.containerId != null)
+                            continue;
                     }
                     if (!ReleasesEntry(ownership, id) && emitted.Add(id))
                         yield return id;

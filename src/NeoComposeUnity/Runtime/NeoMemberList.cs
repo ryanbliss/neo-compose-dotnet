@@ -1606,7 +1606,10 @@ namespace NeoCompose.Runtime
                 if (NSGetterEvaluator.HasClassAliases(script, entryOwnership, entryValueId)
                     || tombstone && NSGetterEvaluator.HasClassAliases(script, NeoValueOwnership.Asset, entryValueId))
                 {
-                    var detached = root.containerId is null ? root : root.WithContainer(null);
+                    // A suspended script can outlive its active context. End authored
+                    // membership on the row so other readers see the removal too.
+                    string? stamp = tombstone ? MemberValue.NoContainer : null;
+                    var detached = root.containerId == stamp ? root : root.WithContainer(stamp);
                     if (joined && root.containerId != null && !tombstone)
                     {
                         plan.DetachedList = this;

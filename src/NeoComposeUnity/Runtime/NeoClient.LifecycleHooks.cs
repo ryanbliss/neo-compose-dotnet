@@ -143,7 +143,7 @@ namespace NeoCompose.Runtime
                     || (instance.node.Hooks & NeoLifecycleHooks.OnUnload) == 0)
                     return;
                 if (plan.Resolve(id) is ObjectMemberValue { IsRemoved: false } next && next.classId == instance.node.Id
-                    && (next.containerId != null || instance.containerId == null || plan.DetachedObjects?.ContainsKey(id) != true))
+                    && (!string.IsNullOrEmpty(next.containerId) || instance.containerId == null || plan.DetachedObjects?.ContainsKey(id) != true))
                     return;
                 (outgoing ??= new()).Add(instance);
             }

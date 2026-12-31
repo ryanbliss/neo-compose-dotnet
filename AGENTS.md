@@ -8,6 +8,7 @@ NeoCompose supports Unity 6000.0 and later. HelloWorld uses Unity 7000.0.0b1. Pa
 
 - Avoid changes that reduce existing reuse across shared schemas, contracts, or utilities unless explicitly requested.
 - When simplifying outputs or logic, prefer preserving shared abstractions and references over duplicating equivalent inline structures.
+- Never add or keep legacy compatibility code or runtime data repairs, even for local saves.
 
 <!-- END:code-style -->
 

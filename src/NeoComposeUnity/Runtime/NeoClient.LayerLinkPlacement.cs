@@ -608,8 +608,8 @@ namespace NeoCompose.Runtime
 
         private string? PlacementParent(string id, MemberValue? child)
         {
-            if (!string.IsNullOrEmpty(child?.containerId))
-                return child.containerId;
+            if (EffectiveContainer(child) is { Length: > 0 } container)
+                return container;
             if (TryResolveVirtualPlacement(id, out var virtualPlacement))
                 return virtualPlacement.parentValueId;
             string? found = null;

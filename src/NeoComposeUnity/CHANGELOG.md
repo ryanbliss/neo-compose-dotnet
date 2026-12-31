@@ -1,9 +1,14 @@
 # Changelog
 
+## [0.116.0] - 2026-12-30
+
+- Remove `NeoSaveOptions.ResolveLegacyTile` and `NeoTileSaveLocation`. Remove the callback from your game and start a fresh save if an existing save depends on a previous terrain export.
+- Keep standalone tile edits tied to their authored placement. A removed tile stays out of its list across deferred calls, save reloads and garbage collection.
+- Speed up repeated NeoScript `link.TrySet(cell, new Tile())` calls by updating the affected cell without rebuilding the grid index.
+
 ## [0.115.0] - 2026-12-30
 
 - Regenerate with System 0.3.0 to use `link.ConvertAll<TFrom, TTo>()` or `link.ConvertAll<TFrom, TTo>(pattern, cell)`. Both use the link’s own Tiles storage. Layer-wide conversions now skip immutable winners and leave tiles beneath them alone. Explicit point edits can still create overlays.
-- New standalone conversions and removals record the original tile location so they survive later compaction. For older saves, use `NeoSaveOptions.ResolveLegacyTile` with the previous export. A missing location blocks an old class override. Old removal markers carry only an ID, so a retired tile can reappear if the lookup is missing.
 - Reduce repeated point-write costs in NeoScript and C# transactions, allow gameplay conversions before rendering, and release cached row views when a client closes.
 
 ## [0.114.0] - 2026-12-30

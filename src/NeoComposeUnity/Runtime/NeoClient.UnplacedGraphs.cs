@@ -296,7 +296,7 @@ namespace NeoCompose.Runtime
             if (IsBindingOwner(owner.id))
                 return TryFindBindingOwner(ownership, id, out string? binding) && binding == owner.id;
             // An unordered list's entry names its list instead.
-            if (TryGetValue(ownership, id, out MemberValue? child) && !child.IsRemoved && child.containerId == owner.id)
+            if (TryGetValue(ownership, id, out MemberValue? child) && EffectiveContainer(child) == owner.id)
                 return true;
             if (TryResolveVirtualPlacement(id, out VirtualClassPlacement virtualPlacement)
                 && virtualPlacement.parentValueId == owner.id
@@ -441,8 +441,7 @@ namespace NeoCompose.Runtime
             List<(string id, NeoValueOwnership ownership)> into)
         {
             if (TryGetValue(childOwnership, childValueId, out MemberValue? child)
-                && !child.IsRemoved
-                && child.containerId is string containerId)
+                && EffectiveContainer(child) is { Length: > 0 } containerId)
             {
                 into.Add((containerId, TryFindContainerOwnership(containerId, childOwnership, out NeoValueOwnership containerOwnership)
                     ? containerOwnership
@@ -664,7 +663,7 @@ namespace NeoCompose.Runtime
                     var entries = new HashSet<string>(EnumerateContainerMemberValueIds(ownership, parentId), System.StringComparer.Ordinal);
                     entries.UnionWith(plan.ContainerCandidates(parentId));
                     foreach (string entryId in entries)
-                        if (PlanRow(plan, ownership, entryId)?.containerId == parentId)
+                        if (EffectiveContainer(PlanRow(plan, ownership, entryId)) == parentId)
                             ReachPlacedChild(plan, ownership, walk, parentId, entryId, entryMember);
                 }
             }
