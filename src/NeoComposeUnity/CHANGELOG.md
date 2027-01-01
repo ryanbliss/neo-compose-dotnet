@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.116.18] - 2026-12-31
+
+- Load projects whose animation clips and segments compute numbers with code, such as `Duration = Timing.Steps(4)`. Playing a clip checks the numbers that its code returns.
+
 ## [0.116.17] - 2026-12-31
 
 - An override with a narrower type no longer starts with an object of its base's type. A field `Tall Data` that overrides `Stack Data = new()` has no default unless it states one.

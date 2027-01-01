@@ -293,6 +293,21 @@ namespace NeoCompose.Runtime
         internal string? KeyForChild(string memberId) => classNode?.KeyForChild(memberId);
 
         /// <summary>
+        /// Whether an initializer computes the field in this declaration. Such a
+        /// field may have no child until an instance is constructed.
+        /// </summary>
+        internal bool IsComputedField(string key)
+        {
+            string? rowId = value?.StoredFieldId(key, expand: false);
+            if (rowId is null && overrideValueId is null)
+                member.defaultValue?.value?.TryGetValue(key, out rowId);
+            if (rowId is not null)
+                return client.TryGetValue(rowId, out MemberValue? row) && row.init is not null;
+            return classNode?.SurfaceMember(key)?.member is { } declared
+                && MemberValueFactory.InitializerOf(declared) is not null;
+        }
+
+        /// <summary>
         /// Whether <paramref name="child"/> is the child bound at
         /// <paramref name="key"/>: <see cref="TryGetSchemaKeyForChild"/> for a
         /// known key, without walking every child.

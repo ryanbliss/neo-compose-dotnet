@@ -1741,7 +1741,12 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private static (int fps, int duration) ValidateExportClip(
+        /// <summary>
+        /// Checks what the export states. Anything an initializer computes may
+        /// depend on the object that plays the clip, so <see cref="Compile{T}"/>
+        /// checks it when the clip plays.
+        /// </summary>
+        private static void ValidateExportClip(
             NeoClient client,
             NeoSchemaClass targetClass,
             string clipKey,
@@ -1749,6 +1754,8 @@ namespace NeoCompose.Runtime
             HashSet<string> validated,
             HashSet<string> stack)
         {
+            if (MemberValueFactory.InitializerOf(clipMember) is not null)
+                return;
             string validationKey = $"{targetClass.id}\u001f{clipMember.id}";
             if (!stack.Add(validationKey))
             {
@@ -1758,8 +1765,8 @@ namespace NeoCompose.Runtime
             try
             {
                 var clipNode = new NeoMemberClass(client, clipMember, null);
-                int fps = ReadRequiredInt(clipNode, "FPS", clipKey);
-                int duration = ReadRequiredInt(clipNode, "Duration", clipKey);
+                int? fps = ReadStatedInt(clipNode, "FPS", clipKey);
+                int? duration = ReadStatedInt(clipNode, "Duration", clipKey);
                 if (fps < 1)
                 {
                     throw new InvalidOperationException(
@@ -1771,7 +1778,7 @@ namespace NeoCompose.Runtime
                         $"Animation clip '{clipKey}' Duration must be at least 1; found {duration}.");
                 }
                 if (!validated.Add(validationKey))
-                    return (fps, duration);
+                    return;
 
                 var frameIndexes = new HashSet<int>();
                 if (clipNode.TryGet("Frames", out NeoMemberList? frames))
@@ -1790,8 +1797,14 @@ namespace NeoCompose.Runtime
                         if (validation is null)
                             continue;
                         NeoMemberClass frame = validation.Value;
-                        int frameIndex = ReadRequiredInt(frame, "Index", clipKey);
-                        if (frameIndex < 0 || frameIndex >= duration)
+                        if (ReadStatedInt(frame, "Index", clipKey) is not int frameIndex)
+                            continue;
+                        if (frameIndex < 0)
+                        {
+                            throw new InvalidOperationException(
+                                $"Animation clip '{clipKey}' frame index {frameIndex} is negative.");
+                        }
+                        if (frameIndex >= duration)
                         {
                             throw new InvalidOperationException(
                                 $"Animation clip '{clipKey}' frame index {frameIndex} is outside [0, {duration - 1}].");
@@ -1850,7 +1863,6 @@ namespace NeoCompose.Runtime
                             stack);
                     }
                 }
-                return (fps, duration);
             }
             finally
             {
@@ -1879,7 +1891,7 @@ namespace NeoCompose.Runtime
             NeoClient client,
             NeoMemberClass track,
             string clipKey,
-            int duration,
+            int? duration,
             HashSet<string> validated,
             HashSet<string> stack)
         {
@@ -1896,7 +1908,7 @@ namespace NeoCompose.Runtime
             _ = ValidateSelector(track, label);
             ReadSelectorRefresh(track, label);
 
-            int startFrame = ReadRequiredInt(track, "StartFrame", clipKey);
+            int? startFrame = ReadStatedInt(track, "StartFrame", clipKey);
             if (startFrame < 0)
             {
                 throw new InvalidOperationException(
@@ -3962,6 +3974,17 @@ namespace NeoCompose.Runtime
                 return;
             }
             NeoGeneratedTypesSupport.SetValue(owner, key, payload);
+        }
+
+        /// <summary>Null for an int that an initializer computes.</summary>
+        private static int? ReadStatedInt(
+            NeoMemberClass node,
+            string key,
+            string clipKey)
+        {
+            if (node.IsComputedField(key))
+                return null;
+            return ReadRequiredInt(node, key, clipKey);
         }
 
         private static int ReadRequiredInt(

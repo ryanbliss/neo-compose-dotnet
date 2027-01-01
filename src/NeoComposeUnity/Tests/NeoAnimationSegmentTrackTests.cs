@@ -1309,9 +1309,109 @@ namespace NeoCompose.Tests
             Assert.AreEqual("a0", ReadLabel(client, "c-sprite"));
         }
 
+        /// <summary>
+        /// A clip's numbers may come from calls, either in the clip's own
+        /// initializer or in the class it names. The load can't check those, and
+        /// playing the clip reads what they return.
+        /// </summary>
+        [TestCase("FPS", true)]
+        [TestCase("FPS", false)]
+        [TestCase("Duration", true)]
+        [TestCase("Duration", false)]
+        public void ComputedClipNumber_LoadsAndPlays(string key, bool inClassDefault)
+        {
+            ProjectData data = BuildEquipProjectData();
+            ObjectMemberValueBase clip = DeclareClipDefault(data);
+            string rowId = clip.value![key];
+            if (inClassDefault)
+            {
+                clip.value!.Remove(key);
+                string memberId = data.classes[ClipClassId].schema[key];
+                ((IntMember)data.members[memberId]).defaultValue =
+                    new NumberMemberValueBase { init = ComputedInt(5) };
+            }
+            else
+            {
+                data.values[rowId] = new NumberMemberValue { id = rowId, init = ComputedInt(5) };
+            }
+
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            using var target = OpenRig(client);
+            using NeoAnimationDefinition definition =
+                NeoAnimationCompiler.Compile(target, "Clip");
+
+            Assert.AreEqual(5, key == "FPS" ? definition.FPS : definition.Duration);
+        }
+
+        [TestCase(0, "FPS must be at least 1; found 0")]
+        [TestCase(8, "frame index -1 is negative")]
+        public void StatedClipNumber_BesideAComputedOne_IsCheckedAtLoad(int fps, string message)
+        {
+            ProjectData data = BuildEquipProjectData();
+            data.values["clip-duration"] =
+                new NumberMemberValue { id = "clip-duration", init = ComputedInt(5) };
+            data.values["clip-fps"] = Number("clip-fps", fps);
+            data.values["parent-frames"] = ArrayValue("parent-frames", "frame-0");
+            data.values["frame-0"] = ObjectValue(
+                "frame-0",
+                FrameClassId,
+                new Dictionary<string, string> { ["Index"] = "frame-0-index" });
+            data.values["frame-0-index"] = Number("frame-0-index", -1);
+
+            var error = Assert.Throws<InvalidOperationException>(
+                () => NeoTestSaveStack.ClientFromSchema(data));
+
+            StringAssert.Contains(message, error!.Message);
+        }
+
         // ------------------------------------------------------------------
         // Fixture helpers
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Moves the rig's clip into its member's default, as an export stores
+        /// it, so constructing the rig evaluates what the clip computes.
+        /// </summary>
+        private static ObjectMemberValueBase DeclareClipDefault(ProjectData data)
+        {
+            var row = (ObjectMemberValue)data.values["parent-clip-value"];
+            data.values.Remove("parent-clip-value");
+            var clip = new ObjectMemberValueBase { classId = row.classId, value = row.value };
+            var member = (ClassMember)data.members["clip-member"];
+            member.valueId = null;
+            member.defaultValue = clip;
+            var rig = (ObjectMemberValue)data.values["p-value"];
+            rig.constructorArgs = new Dictionary<string, JToken?>();
+            rig.instanceConstructorId = null;
+            return clip;
+        }
+
+        private static InitializerBody ComputedInt(int value)
+        {
+            var type = new PrimitiveTypeInfo { type = MemberKind.Int, required = true };
+            return new InitializerBody
+            {
+                code = "Computed()",
+                compiled = new FunctionWithReturnType
+                {
+                    compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
+                    parameters = Array.Empty<Variable>(),
+                    typeInfo = type,
+                    instructions = new Instruction[]
+                    {
+                        new ReturnInstruction
+                        {
+                            type = InstructionKind.Return,
+                            pointer = new ValuePointer
+                            {
+                                type = PointerKind.Value,
+                                value = new Value { typeInfo = type, value = value },
+                            },
+                        },
+                    },
+                },
+            };
+        }
 
         private static IEnumerable<string> ParityCaseLabels()
         {
